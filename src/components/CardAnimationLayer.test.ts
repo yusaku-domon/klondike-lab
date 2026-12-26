@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../testFixtures'
 import { CARD_MOVE_ANIMATION_MS } from '../animationTiming'
-import { createCard } from '../domain/cards'
+import { createCard, type Rank } from '../domain/cards'
 import CardAnimationLayer from './CardAnimationLayer.vue'
 
 function domIndexOf(wrapper: ReturnType<typeof mount>, ariaLabel: string): number {
@@ -54,6 +54,25 @@ describe('CardAnimationLayer', () => {
 
     const indexInFoundation = domIndexOf(wrapper, 'A of Hearts')
     expect(indexInFoundation).toBe(indexInTableau)
+  })
+
+  it('leaves the shadow of a pile to its bottom and top cards', () => {
+    const pile = [1, 2, 3, 4].map((rank) => createCard('clubs', rank as Rank, true))
+    const wrapper = mount(CardAnimationLayer, {
+      props: {
+        state: emptyState({ waste: pile, tableau: [[createCard('hearts', 5, true)], [], [], [], [], [], []] }),
+        positions: new Map(),
+        selectedCardIds: new Set<string>(),
+        animatingCardIds: new Set<string>(),
+        destinationHighlights: new Map(),
+        animationDurationMs: CARD_MOVE_ANIMATION_MS,
+      },
+    })
+
+    expect(wrapper.findAll('.buried').map((card) => card.attributes('aria-label'))).toEqual([
+      '2 of Clubs',
+      '3 of Clubs',
+    ])
   })
 
   function zIndexOf(wrapper: ReturnType<typeof mount>, ariaLabel: string): number {

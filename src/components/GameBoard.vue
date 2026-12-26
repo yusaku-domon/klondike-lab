@@ -205,10 +205,9 @@ function handlePointerCancel(event: PointerEvent) {
   dragState.value = null
 }
 
-// Live-measured slot positions, not fixed rem math: the top-row uses a
-// flexible spacer to push foundations to the right edge, so their real
-// on-screen position depends on the viewport width and must come from the
-// actual DOM rather than an assumption about the CSS layout.
+// Live-measured slot positions, not fixed rem math: the board is centered
+// and its cards scale with the screen, so where they really are must come
+// from the actual DOM rather than an assumption about the CSS layout.
 //
 // boardEl is what scrolls inside scrollEl. Positions are relative to it, not
 // to the visible area, so scrolling changes none of them.
@@ -605,7 +604,6 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
             <StockPile
               :stock-count="store.state.stock.length"
               :waste-count="store.state.waste.length"
-              :card-design="settings.cardDesign"
               @click="handleClick({ type: 'stock' })"
             />
           </div>
@@ -675,52 +673,64 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       </div>
     </div>
 
-    <!-- Darkens the (emptied, see pausedVisibility) board, matching
-         .win-banner/.auto-complete-prompt's same overlay-on-top pattern
-         below, never shown together since 'paused' is mutually exclusive
-         with 'won' and with isPlayable. No button of its own: resuming is
-         done via GameToolbar.vue's header Pause/Resume button (PC) or
-         MobilePlayBar.vue's own Pause/Resume button (mobile). This overlay
-         still covers the bar's full screen area (inset: 0, unchanged) —
-         the bar stays clickable by rendering physically on top of it, at
-         its own --z-mobile-play-bar-paused tier (see MobilePlayBar.vue),
-         rather than by carving a hole out of this backdrop. -->
-    <div v-if="store.state.status === 'paused'" class="pause-overlay" role="status">
+    <!-- Over the emptied board (see pausedVisibility), so nothing needs
+         darkening. It has no button of its own: Resume is in the dock
+         (GameToolbar.vue, or MobilePlayBar.vue on a phone), which stays
+         above this overlay. -->
+    <div v-if="store.state.status === 'paused'" class="pause-overlay modal-overlay" role="status">
       <p class="pause-title">Paused</p>
     </div>
 
     <div
       v-if="showAutoCompletePrompt && store.isPlayable"
       ref="autoCompletePromptEl"
-      class="auto-complete-prompt"
+      class="auto-complete-prompt modal-overlay"
       role="alertdialog"
       tabindex="-1"
       aria-label="Auto-complete the game?"
     >
-      <p class="prompt-title">Auto-complete the game?</p>
-      <div class="prompt-actions">
-        <button type="button" class="btn" @click="confirmAutoComplete">YES</button>
-        <button type="button" class="btn" @click="dismissAutoCompletePrompt">NO</button>
+      <div class="modal-card modal-card--message glass glass--deep">
+        <p class="prompt-title">Auto-complete the game?</p>
+        <div class="prompt-actions">
+          <button type="button" class="btn" @click="confirmAutoComplete">YES</button>
+          <button type="button" class="btn btn--quiet" @click="dismissAutoCompletePrompt">NO</button>
+        </div>
       </div>
     </div>
 
-    <div v-if="store.isWon" class="win-banner" role="status">
-      <span
-        v-for="piece in CONFETTI_PIECES"
-        :key="piece.id"
-        class="confetti-piece"
-        :style="piece.style"
-        aria-hidden="true"
-      />
-      <div class="win-title-row">
-        <span class="cracker" aria-hidden="true">🎉</span>
-        <p class="win-title">You Win!</p>
-        <span class="cracker" aria-hidden="true">🎉</span>
+    <div v-if="store.isWon" class="win-banner modal-overlay" role="status">
+      <div class="win-card modal-card modal-card--message glass glass--deep">
+        <span
+          v-for="piece in CONFETTI_PIECES"
+          :key="piece.id"
+          class="confetti-piece"
+          :style="piece.style"
+          aria-hidden="true"
+        />
+        <div class="win-title-row">
+          <span class="cracker" aria-hidden="true">🎉</span>
+          <p class="win-title">You Win!</p>
+          <span class="cracker" aria-hidden="true">🎉</span>
+        </div>
+        <dl class="win-stats">
+          <div>
+            <dt>Score</dt>
+            <dd>{{ store.state.score }}</dd>
+          </div>
+          <div>
+            <dt>Time</dt>
+            <dd>{{ formatElapsed(store.state.elapsedSeconds) }}</dd>
+          </div>
+          <div>
+            <dt>Moves</dt>
+            <dd>{{ store.state.moveCount }}</dd>
+          </div>
+          <div>
+            <dt>Seed</dt>
+            <dd>{{ store.state.seed }}</dd>
+          </div>
+        </dl>
       </div>
-      <p>
-        Score: {{ store.state.score }} / Time: {{ formatElapsed(store.state.elapsedSeconds) }} / Moves:
-        {{ store.state.moveCount }} / Seed: {{ store.state.seed }}
-      </p>
     </div>
   </div>
 </template>
@@ -732,73 +742,37 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   /* Takes the space that is left instead of growing with its cards, so
      that .board-scroll has something to scroll within. */
   min-height: 0;
-  /* The felt image itself lives on the shared parent (GameView.vue's
-     .game-view) so it paints as one continuous, seamlessly-positioned
-     surface behind both this and the header, rather than two
-     independently-cropped copies that could visibly misalign at the
-     seam between them. This flat rgba(14,122,68,0.8) layer is this
-     component's own dimming step on top of that shared texture — mutes
-     the fabric's own light/dark weave down to roughly 20% strength (a
-     flat CSS overlay, not a re-edit of the image file) so cards read as
-     the focal point, with the felt only noticeable on a closer look. */
-  background-image: linear-gradient(rgba(14, 122, 68, 0.8), rgba(14, 122, 68, 0.8));
 }
 
-/* A child rather than .game-board itself: the overlays (pause, win,
-   auto-complete prompt) are anchored to .game-board, and must keep covering
-   all of it however far the cards are scrolled. */
 .board-scroll {
   height: 100%;
   overflow-y: auto;
+  /* A card focused from the keyboard is scrolled clear of the dock, not
+     just to the edge of the screen behind it. */
+  scroll-padding-bottom: var(--board-bottom-space);
 }
 
 .board-content {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  align-items: center;
+  gap: var(--board-row-gap);
   min-height: 100%;
   box-sizing: border-box;
-  /* Kept as 1/3 of --card-width (matching --card-width's own clamp() math
-     in style.css) rather than a fixed rem, so the board's edge margin
-     shrinks in step with the cards instead of eating into the width the
-     7-column fit calculation already accounts for. */
-  padding: calc(var(--card-width) / 3);
+  padding: var(--board-margin);
+  padding-bottom: calc(var(--board-margin) + var(--board-bottom-space));
 }
 
-/* Keep this 600px literal in sync with MobilePlayBar.vue's/GameToolbar.vue's/
-   AutoFinishButton.vue's own media queries — this is the same breakpoint
-   where Undo/Pause/Redo move into the fixed bottom bar and Auto moves into
-   the floating Auto Finish button above it. */
-@media (max-width: 600px) {
-  .board-content {
-    /* Reserves enough room below the last row of cards that neither the
-       play bar nor Auto Finish can ever sit over them, using the same
-       height/offset/gap tokens those two are built from (see style.css)
-       rather than a second, independently-guessed number. Always reserves
-       Auto Finish's own space, whether or not it's actually showing right
-       now — recalculating this padding only when it appears/disappears
-       would resize the board's own box exactly at the moment the tableau
-       becomes fully revealed, triggering a real (if small) reflow at a
-       moment the player's attention is on the board, not the chrome around
-       it. A little permanently-unused space near the very end of a typical
-       game is the simpler, safer trade. */
-    padding-bottom: calc(
-      (var(--card-width) / 3) + var(--mobile-play-bar-clearance) + var(--mobile-auto-finish-height) +
-        var(--mobile-auto-finish-gap)
-    );
-  }
-
-  /* A card focused from the keyboard is scrolled clear of the play bar too,
-     not just to the edge of the screen behind it. */
-  .board-scroll {
-    scroll-padding-bottom: var(--mobile-play-bar-clearance);
-  }
-}
-
-.top-row {
+/* Both rows are exactly seven columns wide, so the spacer comes out as the
+   third column: the stock and waste stand over the first two and the
+   foundations over the last four. */
+.top-row,
+.tableau-row {
   display: flex;
-  gap: calc(var(--card-width) / 6);
+  flex: none;
+  gap: var(--card-gap);
+  width: calc((var(--card-width) * 7) + (var(--card-gap) * 6));
 }
 
 .spacer {
@@ -809,24 +783,29 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   display: flex;
 }
 
-.tableau-row {
-  display: flex;
-  gap: calc(var(--card-width) / 6);
+/* Below the header and the dock, unlike other dialogs: those stay usable. */
+.pause-overlay,
+.auto-complete-prompt,
+.win-banner {
+  z-index: var(--z-overlay);
 }
 
-.win-banner {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-overlay);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: rgba(0, 0, 0, 0.75);
-  color: var(--color-text-on-dark);
-  text-align: center;
-  padding: 1rem;
+.pause-overlay {
+  background: none;
+}
+
+.pause-title,
+.win-title {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.win-card {
+  /* The confetti flies out of it. */
+  overflow: visible;
 }
 
 .win-title-row {
@@ -839,21 +818,35 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   font-size: 1.75rem;
 }
 
-.win-title {
-  font-family: 'Press Start 2P', monospace;
-  /* Press Start 2P ships one weight only — font-weight: bold here would
-     just have the browser synthesize a fake bold, which smears a pixel
-     font's blocky strokes instead of thickening them cleanly. */
-  font-weight: 400;
-  font-size: 1.25rem;
-  letter-spacing: 0.1em;
+.win-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.875rem 1.5rem;
   margin: 0;
+}
+
+.win-stats dt {
+  margin-bottom: 0.25rem;
+  color: var(--color-text-on-dark-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.win-stats dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .confetti-piece {
   position: absolute;
   width: 8px;
   height: 14px;
+  border-radius: 2px;
   background: var(--piece-color);
   animation: confetti-burst 900ms ease-out var(--delay, 0ms) both;
   pointer-events: none;
@@ -880,61 +873,5 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
     animation: none;
     opacity: 0;
   }
-}
-
-.pause-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-overlay);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  background: rgba(0, 0, 0, 0.75);
-  color: var(--color-text-on-dark);
-  text-align: center;
-  padding: 1rem;
-}
-
-.pause-title {
-  font-family: 'Press Start 2P', monospace;
-  /* Press Start 2P ships one weight only — see .win-title's same note. */
-  font-weight: 400;
-  font-size: 1.25rem;
-  letter-spacing: 0.1em;
-  margin: 0;
-}
-
-.auto-complete-prompt {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-overlay);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  background: rgba(0, 0, 0, 0.75);
-  color: var(--color-text-on-dark);
-  text-align: center;
-  padding: 1rem;
-}
-
-.prompt-title {
-  font-size: 1.5rem;
-  font-weight: bold;
-  margin: 0;
-}
-
-.prompt-actions {
-  display: flex;
-  gap: 1rem;
-}
-
-.prompt-actions button {
-  min-width: 5rem;
-  padding: 0.5rem 1.5rem;
-  font-size: 1rem;
 }
 </style>

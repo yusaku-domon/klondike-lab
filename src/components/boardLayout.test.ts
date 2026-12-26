@@ -34,7 +34,8 @@ const fakeSlots: SlotLayout = {
     { x: 504, y: 136 },
   ],
 }
-const STACK_OFFSET_PX = 25.6
+const FACE_UP_GAP = 0.31
+const FACE_DOWN_GAP = 0.135
 
 const positionsOf = (state: GameState) =>
   computeCardPositions(
@@ -51,30 +52,42 @@ const column = (faceDown: number, faceUp: number) => [
 ]
 
 describe('stackOffsets', () => {
-  const full = STACK_OFFSET_PX / CARD_HEIGHT_PX
   const gaps = (offsets: number[]) => offsets.slice(1).map((offset, i) => offset - offsets[i]!)
   const heightOf = (offsets: number[]) => offsets.at(-1)! + 1
 
-  it('uses the full spacing whenever the column fits', () => {
-    const offsets = stackOffsets(column(6, 1), 1 + 6 * full + 0.01)
-    expect(offsets).toHaveLength(7)
-    expect(offsets[0]).toBe(0)
-    for (const gap of gaps(offsets)) expect(gap).toBeCloseTo(full)
+  it('shows more of a face-up card than of a face-down one when the column fits', () => {
+    const height = 1 + 5 * FACE_DOWN_GAP + 2 * FACE_UP_GAP
+    for (const room of [height + 0.01, Infinity]) {
+      const offsets = stackOffsets(column(5, 3), room)
+      expect(offsets).toHaveLength(8)
+      expect(offsets[0]).toBe(0)
+      for (const gap of gaps(offsets).slice(0, 5)) expect(gap).toBeCloseTo(FACE_DOWN_GAP)
+      for (const gap of gaps(offsets).slice(5)) expect(gap).toBeCloseTo(FACE_UP_GAP)
+    }
   })
 
-  it('closes up the face-down cards to fit, leaving the readable ones alone', () => {
-    const room = 1 + 9 * full - 0.5
+  it('closes up the face-down cards first, leaving the readable ones alone', () => {
+    const room = 1 + 5 * FACE_DOWN_GAP + 4 * FACE_UP_GAP - 0.2
     const offsets = stackOffsets(column(5, 5), room)
 
     expect(heightOf(offsets)).toBeCloseTo(room)
-    for (const gap of gaps(offsets).slice(0, 5)) expect(gap).toBeLessThan(full)
-    for (const gap of gaps(offsets).slice(5)) expect(gap).toBeCloseTo(full)
+    for (const gap of gaps(offsets).slice(0, 5)) expect(gap).toBeLessThan(FACE_DOWN_GAP)
+    for (const gap of gaps(offsets).slice(5)) expect(gap).toBeCloseTo(FACE_UP_GAP)
+  })
+
+  it('closes up the face-up cards too once that is not enough', () => {
+    const room = 1 + 5 * 0.08 + 4 * 0.28
+    const offsets = stackOffsets(column(5, 5), room)
+
+    expect(heightOf(offsets)).toBeCloseTo(room)
+    for (const gap of gaps(offsets).slice(0, 5)) expect(gap).toBeCloseTo(0.08)
+    for (const gap of gaps(offsets).slice(5)) expect(gap).toBeCloseTo(0.28)
   })
 
   it.each([0, -1, 2])('never covers a face-up rank and suit, however little room there is (%s)', (room) => {
     const offsets = stackOffsets(column(6, 13), room)
     for (const gap of gaps(offsets).slice(0, 6)) expect(gap).toBeCloseTo(0.08)
-    for (const gap of gaps(offsets).slice(6)) expect(gap).toBeCloseTo(full)
+    for (const gap of gaps(offsets).slice(6)) expect(gap).toBeCloseTo(1.6 / 6.5)
   })
 
   it('handles empty and single-card columns', () => {
@@ -121,7 +134,7 @@ describe('computeCardPositions', () => {
     const positions = positionsOf(state)
 
     expect(positions.get('clubs-10')).toEqual({ x: 0, y: 136, z: 0 })
-    expect(positions.get('hearts-9')).toEqual({ x: 0, y: expect.closeTo(136 + STACK_OFFSET_PX), z: 1 })
+    expect(positions.get('hearts-9')).toEqual({ x: 0, y: expect.closeTo(136 + FACE_DOWN_GAP * CARD_HEIGHT_PX), z: 1 })
   })
 
   it('uses each column slot independently', () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import SidebarToggleIcon from './SidebarToggleIcon.vue'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; select: [item: 'settings' | 'seed'] }>()
@@ -40,7 +40,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside id="app-sidebar" class="sidebar" :class="{ 'sidebar--open': open }">
+  <aside id="app-sidebar" class="sidebar glass glass--deep" :class="{ 'sidebar--open': open }">
     <!-- A real DOM child of the sliding <aside>, not a separately
          positioned/animated element — it has no transform or transition
          of its own, so it rides along with the panel's own slide with
@@ -49,23 +49,23 @@ onBeforeUnmount(() => {
       v-if="open"
       ref="closeButtonEl"
       type="button"
-      class="btn sidebar-toggle sidebar-close"
+      class="icon-btn sidebar-close"
       aria-label="Close sidebar"
       aria-controls="app-sidebar"
       aria-expanded="true"
       @click="emit('close')"
     >
-      <SidebarToggleIcon :open="true" />
+      <AppIcon name="close" />
     </button>
 
     <nav v-if="open" class="sidebar-nav" aria-label="Sidebar menu">
       <button type="button" class="sidebar-item" aria-label="Settings" @click="emit('select', 'settings')">
-        <span class="sidebar-icon" aria-hidden="true">⚙</span>
-        <span class="sidebar-label">Settings</span>
+        <AppIcon name="settings" />
+        <span>Settings</span>
       </button>
       <button type="button" class="sidebar-item" aria-label="Seed" @click="emit('select', 'seed')">
-        <span class="sidebar-icon" aria-hidden="true">🌱</span>
-        <span class="sidebar-label">Seed</span>
+        <AppIcon name="seed" />
+        <span>Seed</span>
       </button>
     </nav>
   </aside>
@@ -74,102 +74,72 @@ onBeforeUnmount(() => {
 <style scoped>
 .sidebar {
   position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: var(--sidebar-width);
-  box-sizing: border-box;
-  /* Same felt image GameView.vue/GameBoard.vue use for the header and
-     board (see THIRD_PARTY_NOTICES.md), so the panel reads as part of the
-     same family of surfaces — but kept fully opaque, unlike the header's
-     translucent rgba() background-color: both layers here are 100%
-     opaque (the image has no alpha channel, and this flat overlay is a
-     second full background layer, not the whole .sidebar element's own
-     opacity), so nothing behind the panel — cards, buttons — can ever
-     show through it, open or mid-slide. #0b3d24 at 90% keeps the panel
-     reading as the same solid dark green as before; if the weave ever
-     reads as too busy, this is the one number to raise (try 92%) rather
-     than adding a second overlay or touching the image itself. */
-  background-color: #0b3d24;
-  background-image: linear-gradient(rgba(11, 61, 36, 0.9), rgba(11, 61, 36, 0.9)),
-    url('../assets/textures/board-felt.webp');
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: cover;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  left: 0.75rem;
   z-index: var(--z-dropdown);
-  transform: translateX(-100%);
-  transition: transform 0.25s ease;
+  box-sizing: border-box;
+  width: 16.5rem;
+  border-radius: 1.75rem;
   overflow-y: auto;
+  /* Nothing of the closed panel may show, not even its shadow. */
+  visibility: hidden;
+  transform: translateX(calc(-100% - 1rem));
+  transition:
+    transform 0.25s ease,
+    visibility 0s 0.25s;
+}
+
+.sidebar--open {
+  visibility: visible;
+  transform: none;
+  transition: transform 0.25s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar {
+  .sidebar,
+  .sidebar--open {
     transition: none;
   }
 }
 
-/* Root cause of a reported dark line down the left/top edge of the game
-   board: box-shadow (and border-right) paint outside the element's own
-   box, so even with the panel fully translated off-screen at rest, its
-   shadow's blur/offset still reached back onto the visible viewport edge.
-   Scoped to the open state only — there's nothing to visually separate
-   the panel from while it isn't shown anyway. */
-.sidebar--open {
-  transform: translateX(0);
-  border-right: 1px solid rgba(0, 0, 0, 0.12);
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
-}
-
-/* position: absolute against the <aside> (already positioned via its own
-   fixed+transform), not position: fixed of its own — this is what keeps
-   it from ever needing (or being able to drift from) its own transform:
-   it simply sits at a fixed offset within the panel's box, and moves
-   exactly when/as much as the panel itself does. */
 .sidebar-close {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 0.75rem;
+  right: 0.75rem;
 }
 
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  /* Extra top padding clears .sidebar-close's own footprint (0.5rem inset
-     + 2.75rem button = 3.25rem from the panel's top edge) so the first
-     menu item's row never sits underneath it. */
-  padding: 3.5rem 0 1rem;
+  /* Clears the close button above. */
+  padding: 4rem 0.75rem 0.75rem;
 }
 
 .sidebar-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  padding: 0.75rem 1.25rem;
+  gap: 0.875rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  appearance: none;
   border: none;
+  border-radius: 1rem;
   background: none;
-  color: var(--color-text-on-dark);
+  color: inherit;
   font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
 .sidebar-item:hover,
-.sidebar-item:focus-visible,
 .sidebar-item:active {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.sidebar-icon {
-  font-family: 'Press Start 2P', monospace;
-  font-weight: 400;
-  font-size: 1.1rem;
-  line-height: 1;
-  width: 1.5rem;
-  text-align: center;
-}
-
-.sidebar-label {
-  font-size: 1rem;
+.sidebar-item:focus-visible {
+  outline: 2px solid var(--color-text-on-dark);
+  outline-offset: -2px;
 }
 </style>

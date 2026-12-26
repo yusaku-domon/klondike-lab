@@ -169,19 +169,14 @@ describe('GameView sidebar integration', () => {
     }
   })
 
-  it('keeps each button on its own independent chevron/close-icon branch while both exist', async () => {
+  it('keeps the menu icon on the header button and the close icon on the panel', async () => {
     const wrapper = mountView()
-
-    expect(headerToggle(wrapper).find('.toggle-icon').classes()).not.toContain('toggle-icon--open')
+    expect(headerToggle(wrapper).find('[data-icon="menu"]').exists()).toBe(true)
 
     await headerToggle(wrapper).trigger('click')
 
-    // The header button's own icon never changes — it always represents
-    // "closed, click to open", independent of the panel's own close icon.
-    expect(headerToggle(wrapper).find('.toggle-icon').classes()).not.toContain('toggle-icon--open')
-    expect(headerToggle(wrapper).find('.toggle-icon__chevron').exists()).toBe(true)
-    expect(panelClose(wrapper).find('.toggle-icon').classes()).toContain('toggle-icon--open')
-    expect(panelClose(wrapper).find('.toggle-icon__close').exists()).toBe(true)
+    expect(headerToggle(wrapper).find('[data-icon="menu"]').exists()).toBe(true)
+    expect(panelClose(wrapper).find('[data-icon="close"]').exists()).toBe(true)
   })
 })
 

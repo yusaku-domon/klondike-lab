@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { getCardColor, SUIT_NAMES, SUIT_SYMBOLS, type Card } from '../domain/cards'
+import { getCardColor, SUIT_NAMES, type Card } from '../domain/cards'
 import type { CardDesign } from '../persistence/settingsStorage'
+import SuitIcon from './SuitIcon.vue'
 import SvgCardFace from './SvgCardFace.vue'
 
 const props = withDefaults(
@@ -38,7 +39,6 @@ defineEmits<{ select: [] }>()
 const RANK_LABELS: Record<number, string> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }
 
 const rankLabel = computed(() => RANK_LABELS[props.card.rank] ?? String(props.card.rank))
-const suitSymbol = computed(() => SUIT_SYMBOLS[props.card.suit])
 const colorClass = computed(() => (getCardColor(props.card.suit) === 'red' ? 'red' : 'black'))
 
 // An image that isn't stored can't load offline. The browser's broken-image
@@ -78,9 +78,13 @@ const ariaLabel = computed(() => {
   >
     <template v-if="imageDeck === null">
       <template v-if="card.faceUp">
-        <span class="corner top" aria-hidden="true">{{ rankLabel }}{{ suitSymbol }}</span>
-        <span class="suit-symbol-large" aria-hidden="true">{{ suitSymbol }}</span>
-        <span class="corner bottom" aria-hidden="true">{{ rankLabel }}{{ suitSymbol }}</span>
+        <!-- Rank and suit both in the top edge: that strip is all that shows
+             of a card with others on top of it. -->
+        <span class="index" aria-hidden="true">
+          <span class="rank">{{ rankLabel }}</span>
+          <SuitIcon class="suit-small" :suit="card.suit" />
+        </span>
+        <SuitIcon class="suit-large" :suit="card.suit" />
       </template>
     </template>
 
@@ -90,29 +94,50 @@ const ariaLabel = computed(() => {
 
 <style scoped>
 .playing-card {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
   width: var(--card-width);
   height: var(--card-height);
-  border-radius: 0.4rem;
-  border: 1px solid var(--color-card-border);
-  background: var(--color-text-on-dark);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 0.25rem;
-  font-family: Georgia, serif;
-  box-sizing: border-box;
-  position: relative;
   margin: 0;
-}
-
-.playing-card.face-down {
-  background: var(--card-back-pattern);
-}
-
-.playing-card.image-backed {
-  border: none;
-  background: transparent;
   padding: 0;
+  appearance: none;
+  border: none;
+  border-radius: var(--card-radius);
+  background: #fff;
+  box-shadow: var(--card-ring), var(--card-shadow);
+  font: inherit;
+}
+
+/* A lattice with a small diamond in each opening, in a tile that scales with
+   the card. Centered, so that it meets the left and right edges alike. Kept
+   light, because up to 45 backs show at once and the faces have to stand
+   out. */
+.playing-card.face-down {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 20 20M20 0 0 20' stroke='%23fff' stroke-opacity='.26' stroke-width='1.3'/%3E%3Cpath d='M10-2.5 12.5 0 10 2.5 7.5 0zM10 17.5 12.5 20 10 22.5 7.5 20zM0 7.5 2.5 10 0 12.5-2.5 10zM20 7.5 22.5 10 20 12.5 17.5 10z' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E")
+      center / calc(var(--card-width) * 0.2) calc(var(--card-width) * 0.2),
+    linear-gradient(150deg, #2f8f73, #17614c);
+}
+
+/* The white edge of the back, drawn over the pattern. */
+.playing-card.face-down::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: max(2px, calc(var(--card-width) * 0.045)) solid #eef5f1;
+  border-radius: inherit;
+}
+
+/* The artwork brings its own edge and back, and is a little narrower than
+   the card, so a shadow of the full card would show beside it. */
+.playing-card.image-backed {
+  background: transparent;
+  box-shadow: var(--card-ring);
+}
+
+.playing-card.image-backed::before {
+  content: none;
 }
 
 .playing-card.red {
@@ -134,42 +159,52 @@ const ariaLabel = computed(() => {
 
 .playing-card.selected {
   outline: 3px solid var(--color-selected);
-  outline-offset: 2px;
   transform: translateY(-6px);
 }
 
 /* Inside the card's edge, unlike .selected's outline and the
-   move-navigation glow (both outside it): all three can apply to one card
+   move-navigation ring (both outside it): all three can apply to one card
    at once and stay distinguishable, and a neighboring card can't cover it. */
 .playing-card.focused::after {
   content: '';
   position: absolute;
   inset: 0;
   border: 3px solid var(--color-focus);
-  border-radius: 0.3rem;
+  border-radius: inherit;
 }
 
 .playing-card.ghost {
   opacity: 0;
 }
 
-.corner {
-  /* 1rem at the 4.5rem desktop --card-width (see style.css) — proportional
-     so text keeps the same relative size as the card shrinks on narrow
-     viewports instead of overflowing a smaller box. */
-  font-size: calc(var(--card-width) * 2 / 9);
+/* Everything on the face is sized by the card's width, so it keeps its
+   proportions on every screen. */
+.index {
+  position: absolute;
+  /* This high up, it still fits in the strip that shows of a card in a
+     fully closed-up column (MIN_FACE_UP_GAP in boardLayout.ts). */
+  top: calc(var(--card-width) * 0.055);
+  right: calc(var(--card-width) * 0.1);
+  left: calc(var(--card-width) * 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: calc(var(--card-width) * 0.31);
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1;
-  font-weight: bold;
 }
 
-.corner.bottom {
-  align-self: flex-end;
-  transform: rotate(180deg);
+.suit-small {
+  width: calc(var(--card-width) * 0.26);
+  height: calc(var(--card-width) * 0.26);
 }
 
-.suit-symbol-large {
-  /* 1.8rem at the 4.5rem desktop --card-width — see .corner above. */
-  font-size: calc(var(--card-width) * 2 / 5);
-  text-align: center;
+.suit-large {
+  position: absolute;
+  right: calc(var(--card-width) * 0.1);
+  bottom: calc(var(--card-width) * 0.1);
+  width: calc(var(--card-width) * 0.46);
+  height: calc(var(--card-width) * 0.46);
 }
 </style>

@@ -27,20 +27,9 @@ const topCard = computed<Card | null>(() => props.waste[props.waste.length - 1] 
   <button
     v-else
     type="button"
-    class="empty-pile"
+    class="empty-slot"
     data-testid="waste-empty"
     aria-label="Waste pile is empty"
     @click="$emit('click')"
   />
 </template>
-
-<style scoped>
-.empty-pile {
-  width: var(--card-width);
-  height: var(--card-height);
-  border-radius: 0.4rem;
-  border: 2px dashed var(--color-outline);
-  background: transparent;
-  padding: 0;
-}
-</style>

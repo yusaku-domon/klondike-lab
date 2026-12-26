@@ -1,0 +1,46 @@
+<script lang="ts">
+// One set of outline icons for every control, so that a menu, a dock button
+// and a dialog's close button all look like parts of the same app. Drawn on
+// a 24x24 grid in the current text color; the label always comes from the
+// button around it.
+const ICONS = {
+  menu: 'M4 7h16M4 12h16M4 17h10',
+  close: 'M6 6l12 12M18 6 6 18',
+  plus: 'M12 5v14M5 12h14',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M8 5v14l11-7z',
+  auto: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  recycle: 'M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 3.5v5h-5',
+  settings: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  seed: 'M12 21v-9M12 12c0-4.5-3-7-8-7 0 5 3 7 8 7ZM12 15c0-3.5 2.5-6 8-6 0 4.5-3 6-8 6Z',
+  copy: 'M10 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1',
+} as const
+
+export type IconName = keyof typeof ICONS
+</script>
+
+<script setup lang="ts">
+defineProps<{ name: IconName }>()
+</script>
+
+<template>
+  <svg class="app-icon" :data-icon="name" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path :d="ICONS[name]" />
+  </svg>
+</template>
+
+<style scoped>
+.app-icon {
+  display: block;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+</style>

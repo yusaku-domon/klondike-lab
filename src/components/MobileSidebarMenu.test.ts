@@ -26,7 +26,7 @@ describe('MobileSidebarMenu', () => {
 
     expect(toggle.attributes('aria-label')).toBe('Open menu')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find('.menu-toggle-icon--close').exists()).toBe(false)
+    expect(toggle.find('[data-icon="menu"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="Settings"]').isVisible()).toBe(false)
   })
 
@@ -38,7 +38,7 @@ describe('MobileSidebarMenu', () => {
     const toggle = toggleButton(wrapper)
     expect(toggle.attributes('aria-label')).toBe('Close menu')
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.find('.menu-toggle-icon--close').exists()).toBe(true)
+    expect(toggle.find('[data-icon="close"]').exists()).toBe(true)
     expect(wrapper.get('[aria-label="Settings"]').isVisible()).toBe(true)
     expect(wrapper.get('[aria-label="Seed"]').isVisible()).toBe(true)
   })

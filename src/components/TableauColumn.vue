@@ -52,7 +52,7 @@ function isSelected(index: number): boolean {
     <button
       v-if="column.length === 0"
       type="button"
-      class="empty-column"
+      class="empty-slot"
       :data-testid="`tableau-empty-${columnIndex}`"
       :aria-label="`Empty tableau column (column ${columnIndex + 1})`"
       @click="emit('select', null)"
@@ -80,25 +80,6 @@ function isSelected(index: number): boolean {
 .tableau-column {
   position: relative;
   width: var(--card-width);
-}
-
-/* Move-navigation hint for an empty column's own frame (see the highlight
-   prop doc above — this only ever fires while the column is empty). The
-   .nav-weak/.nav-strong box-shadow itself is defined globally in
-   style.css; unlike .empty-pile/.playing-card, .tableau-column has no
-   border-radius of its own, so it needs one only while highlighted. */
-.tableau-column.nav-weak,
-.tableau-column.nav-strong {
-  border-radius: 0.4rem;
-}
-
-.empty-column {
-  width: var(--card-width);
-  height: var(--card-height);
-  border-radius: 0.4rem;
-  border: 2px dashed var(--color-outline);
-  background: transparent;
-  padding: 0;
 }
 
 .card-slot {

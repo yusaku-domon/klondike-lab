@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SUIT_NAMES, SUIT_SYMBOLS, type Card, type Suit } from '../domain/cards'
+import { SUIT_NAMES, type Card, type Suit } from '../domain/cards'
 import type { CardDesign } from '../persistence/settingsStorage'
 import type { HighlightLevel } from './boardLayout'
 import PlayingCard from './PlayingCard.vue'
+import SuitIcon from './SuitIcon.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -23,7 +24,6 @@ const props = withDefaults(
 defineEmits<{ click: []; dragstart: [event: PointerEvent] }>()
 
 const topCard = computed<Card | null>(() => props.pile[props.pile.length - 1] ?? null)
-const suitSymbol = computed(() => SUIT_SYMBOLS[props.suit])
 const highlightClass = computed(() => (props.highlight !== 'none' ? `nav-${props.highlight}` : undefined))
 </script>
 
@@ -41,25 +41,19 @@ const highlightClass = computed(() => (props.highlight !== 'none' ? `nav-${props
   <button
     v-else
     type="button"
-    class="empty-pile"
+    class="empty-slot"
     :class="highlightClass"
     :data-testid="`foundation-empty-${suit}`"
     :aria-label="`${SUIT_NAMES[suit]} foundation is empty`"
     @click="$emit('click')"
   >
-    <span aria-hidden="true">{{ suitSymbol }}</span>
+    <SuitIcon class="suit" :suit="suit" />
   </button>
 </template>
 
 <style scoped>
-.empty-pile {
-  width: var(--card-width);
-  height: var(--card-height);
-  border-radius: 0.4rem;
-  border: 2px dashed var(--color-outline);
-  background: transparent;
-  color: var(--color-empty-pile-icon);
-  font-size: 1.8rem;
-  padding: 0;
+.suit {
+  width: calc(var(--card-width) * 0.36);
+  height: calc(var(--card-width) * 0.36);
 }
 </style>

@@ -6,19 +6,23 @@ import PlayingCard from './PlayingCard.vue'
 
 describe('PlayingCard', () => {
   describe('cardDesign: classic (default)', () => {
-    it('renders the corner indices and a single large centered symbol, for every rank', () => {
+    it('shows the rank and suit together in the top edge, and the suit once more', () => {
       const wrapper = mount(PlayingCard, { props: { card: createCard('hearts', 7, true) } })
 
-      expect(wrapper.find('.corner.top').text()).toBe('7♥')
-      expect(wrapper.find('.corner.bottom').text()).toBe('7♥')
-      expect(wrapper.find('.suit-symbol-large').exists()).toBe(true)
+      const index = wrapper.get('.index')
+      expect(index.text()).toBe('7')
+      expect(index.find('[data-suit="hearts"]').exists()).toBe(true)
+      expect(wrapper.findAll('[data-suit]').map((mark) => mark.attributes('data-suit'))).toEqual([
+        'hearts',
+        'hearts',
+      ])
       expect(wrapper.find('img').exists()).toBe(false)
     })
 
-    it('renders nothing inside a face-down card (the CSS back pattern shows instead)', () => {
+    it('renders nothing inside a face-down card (the CSS back shows instead)', () => {
       const wrapper = mount(PlayingCard, { props: { card: createCard('spades', 5, false) } })
 
-      expect(wrapper.find('.corner').exists()).toBe(false)
+      expect(wrapper.find('.index').exists()).toBe(false)
       expect(wrapper.find('img').exists()).toBe(false)
       expect(wrapper.classes()).toContain('face-down')
     })
@@ -33,7 +37,8 @@ describe('PlayingCard', () => {
       await wrapper.get('img').trigger('error')
 
       expect(wrapper.find('img').exists()).toBe(false)
-      expect(wrapper.get('.corner').text()).toBe('Q♠')
+      expect(wrapper.get('.index').text()).toBe('Q')
+      expect(wrapper.find('.index [data-suit="spades"]').exists()).toBe(true)
       expect(wrapper.classes()).not.toContain('image-backed')
     })
 
@@ -42,7 +47,7 @@ describe('PlayingCard', () => {
       await wrapper.get('img').trigger('error')
 
       expect(wrapper.find('img').exists()).toBe(false)
-      expect(wrapper.find('.corner').exists()).toBe(false)
+      expect(wrapper.find('.index').exists()).toBe(false)
       expect(wrapper.classes()).toContain('face-down')
     })
 
@@ -61,8 +66,8 @@ describe('PlayingCard', () => {
         props: { card: createCard('diamonds', 10, true), cardDesign: 'saulspatz' },
       })
 
-      expect(wrapper.find('.corner').exists()).toBe(false)
-      expect(wrapper.find('.suit-symbol-large').exists()).toBe(false)
+      expect(wrapper.find('.index').exists()).toBe(false)
+      expect(wrapper.find('[data-suit]').exists()).toBe(false)
       expect(wrapper.get('img').attributes('src')).toBe(
         `${import.meta.env.BASE_URL}cards/saulspatz/diamonds-10.svg`,
       )
