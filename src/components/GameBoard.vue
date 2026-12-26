@@ -328,6 +328,12 @@ watch(
     const moved = computeMovedCardIds(previous, next)
     if (moved.size === 0) return
 
+    // A selection is a pile position, not a card: once cards have moved
+    // (undo, redo, a stock click), the same position can hold a different
+    // card the player never picked, so drop it. Clock ticks and
+    // pause/resume move nothing and never get this far.
+    selection.value = null
+
     animatingCardIds.value = moved
     if (animatingCardsTimer !== null) clearTimeout(animatingCardsTimer)
     animatingCardsTimer = setTimeout(() => {

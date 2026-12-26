@@ -152,6 +152,100 @@ describe('GameBoard', () => {
     expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
   })
 
+  describe('clearing a leftover selection when cards move under it', () => {
+    // A selection is a pile position, not a card, so without clearing it
+    // would silently carry over to whichever card lands there next.
+    async function drawTwice() {
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState({
+        stock: [
+          createCard('diamonds', 2, false),
+          createCard('hearts', 5, false),
+          createCard('clubs', 9, false),
+        ],
+      })
+      store.clickStock()
+      store.clickStock()
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.vm.$nextTick()
+      return { wrapper, store }
+    }
+
+    const isPressed = (wrapper: ReturnType<typeof mountBoard>['wrapper'], id: string) =>
+      wrapper.get(`[data-testid="card-${id}"]`).attributes('aria-pressed')
+
+    it('clears it on undo, instead of selecting the card the undo exposes', async () => {
+      const { wrapper, store } = await drawTwice()
+      await wrapper.get('[data-testid="card-hearts-5"]').trigger('click')
+      expect(isPressed(wrapper, 'hearts-5')).toBe('true')
+
+      store.undo()
+      await wrapper.vm.$nextTick()
+
+      expect(isPressed(wrapper, 'clubs-9')).toBe('false')
+      expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
+    })
+
+    it('clears it on redo', async () => {
+      const { wrapper, store } = await drawTwice()
+      store.undo()
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.vm.$nextTick()
+      await wrapper.get('[data-testid="card-clubs-9"]').trigger('click')
+      expect(isPressed(wrapper, 'clubs-9')).toBe('true')
+
+      store.redo()
+      await wrapper.vm.$nextTick()
+
+      expect(isPressed(wrapper, 'hearts-5')).toBe('false')
+      expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
+    })
+
+    it('clears it when drawing from the stock', async () => {
+      const { wrapper } = await drawTwice()
+      await wrapper.get('[data-testid="card-hearts-5"]').trigger('click')
+
+      await wrapper.get('[data-testid="stock-pile"]').trigger('click')
+
+      expect(isPressed(wrapper, 'diamonds-2')).toBe('false')
+      expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
+    })
+
+    it('clears it when recycling the waste back into the stock', async () => {
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState({
+        waste: [createCard('clubs', 9, true)],
+        tableau: [[createCard('hearts', 5, true)], [], [], [], [], [], []],
+      })
+      await wrapper.vm.$nextTick()
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.get('[data-testid="card-hearts-5"]').trigger('click')
+      expect(isPressed(wrapper, 'hearts-5')).toBe('true')
+
+      await wrapper.get('[data-testid="stock-pile"]').trigger('click')
+
+      expect(store.state.waste).toEqual([])
+      expect(isPressed(wrapper, 'hearts-5')).toBe('false')
+    })
+
+    it('keeps it while no card moves: clock ticks and pause/resume', async () => {
+      const { wrapper, store } = await drawTwice()
+      await wrapper.get('[data-testid="card-hearts-5"]').trigger('click')
+
+      const elapsedBefore = store.state.elapsedSeconds
+      vi.advanceTimersByTime(2000)
+      await wrapper.vm.$nextTick()
+      expect(store.state.elapsedSeconds).toBe(elapsedBefore + 2)
+      expect(isPressed(wrapper, 'hearts-5')).toBe('true')
+
+      store.pause()
+      await wrapper.vm.$nextTick()
+      store.resume()
+      await wrapper.vm.$nextTick()
+      expect(isPressed(wrapper, 'hearts-5')).toBe('true')
+    })
+  })
+
   describe('auto-complete prompt', () => {
     const descendingRanks = [...RANKS].reverse()
 
@@ -762,7 +856,7 @@ describe('GameBoard', () => {
       expect(renderedCardClasses(wrapper, '9 of Hearts')).toContain('nav-strong')
     })
 
-    it('produces no highlight and no crash after Undo leaves a stale selection', async () => {
+    it('produces no highlight and no crash after undoing a completed move', async () => {
       const { wrapper, store } = mountBoard()
       store.state = emptyState({
         waste: [createCard('clubs', 8, true)],
