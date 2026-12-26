@@ -1,7 +1,7 @@
 import recycleUrl from './assets/sounds/card-fan-1.wav'
 import placeUrl from './assets/sounds/card-place-2.wav'
 import drawUrl from './assets/sounds/card-shuffle-first.wav'
-import winUrl from './assets/sounds/jingles_PIZZA10.wav'
+import winUrl from './assets/sounds/sax-fanfare.wav'
 import type { GameSound } from './soundCues'
 
 const SOUND_URLS: Record<GameSound, string> = {

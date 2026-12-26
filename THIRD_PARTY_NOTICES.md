@@ -23,7 +23,8 @@ notice and [`OFL.txt`](./src/assets/fonts/figtree/OFL.txt) for the license.
   and https://opengameart.org/content/85-short-music-jingles
 - License: Creative Commons Zero, CC0 1.0
   (https://creativecommons.org/publicdomain/zero/1.0/)
-- Modification: Converted to mono WAV, cut, and adjusted in volume
+- Modification: Converted to mono WAV, cut, rearranged, and adjusted in
+  volume
 
 See [`SOURCE.md`](./src/assets/sounds/SOURCE.md) for what each file is used
 for and the author's statement.
