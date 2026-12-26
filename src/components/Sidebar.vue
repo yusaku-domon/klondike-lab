@@ -76,6 +76,10 @@ onBeforeUnmount(() => {
         <AppIcon name="seed" />
         <span>Seed</span>
       </button>
+      <button type="button" class="sidebar-item" aria-label="How to Play" @click="emit('select', 'how-to-play')">
+        <AppIcon name="help" />
+        <span>How to Play</span>
+      </button>
     </nav>
   </aside>
 </template>

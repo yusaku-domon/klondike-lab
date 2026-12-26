@@ -212,6 +212,24 @@ describe('GameView modal integration', () => {
     expect(wrapper.find('[aria-label="Statistics"][aria-modal="true"]').exists()).toBe(true)
   })
 
+  it.each([
+    ['the PC sidebar panel', headerToggle, 'aside'],
+    ['the mobile menu', mobileMenuToggle, '.mobile-sidebar-menu'],
+  ])('opens How to Play via %s, and Escape returns to where it was', async (_, toggle, menu) => {
+    const wrapper = mountView(document.body)
+    await toggle(wrapper).trigger('click')
+    const item = wrapper.get<HTMLElement>(`${menu} [aria-label="How to Play"]`)
+    item.element.focus()
+    await item.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[aria-label="How to Play"][aria-modal="true"]').exists()).toBe(true)
+
+    pressEscape()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(menu === 'aside' ? item.element : toggle(wrapper).element)
+  })
+
   it('opens Settings via MobileSidebarMenu.vue, independent of the PC panel', async () => {
     const wrapper = mountView()
     await mobileMenuToggle(wrapper).trigger('click')

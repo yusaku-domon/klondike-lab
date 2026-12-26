@@ -14,6 +14,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)
 - Restart — play the same deal again from the beginning, without counting it as a loss
 - Statistics — win rate, streaks, best time, and high score, kept on your device
+- How to Play — the rules, controls, and scoring, explained inside the app
 - Switchable card designs (Classic, Saul Spatz)
 - Installable, fully offline via a PWA service worker; progress is saved locally between sessions
 

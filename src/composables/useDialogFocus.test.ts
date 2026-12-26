@@ -60,6 +60,32 @@ describe('useDialogFocus', () => {
     expect(document.activeElement).toBe(el('opener'))
   })
 
+  it('starts on the element it is given, and includes it when Tab wraps around', async () => {
+    const Reader = defineComponent({
+      setup() {
+        const el = ref<HTMLElement | null>(null)
+        const text = ref<HTMLElement | null>(null)
+        useDialogFocus(el, () => {}, text)
+        return { el, text }
+      },
+      template: `<div ref="el" tabindex="-1">
+        <button data-testid="close">x</button>
+        <div ref="text" tabindex="0" data-testid="text">long</div>
+      </div>`,
+    })
+    const wrapper = mount(Reader, { attachTo: document.body })
+    unmount = () => wrapper.unmount()
+    const text = wrapper.get('[data-testid="text"]').element
+    const close = wrapper.get('[data-testid="close"]').element
+    await nextTick()
+    expect(document.activeElement).toBe(text)
+
+    press('Tab')
+    expect(document.activeElement).toBe(close)
+    press('Tab', { shiftKey: true })
+    expect(document.activeElement).toBe(text)
+  })
+
   it('wraps Tab at both ends, skipping disabled controls', async () => {
     const { el, show } = await mountHost()
     await show({ outer: true })
