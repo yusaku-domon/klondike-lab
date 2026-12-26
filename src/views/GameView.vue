@@ -10,6 +10,7 @@ import SaveErrorNotice from '../components/SaveErrorNotice.vue'
 import SeedModal from '../components/SeedModal.vue'
 import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
+import UpdateNotice from '../components/UpdateNotice.vue'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
 
 useStoredCardImages()
@@ -48,6 +49,7 @@ function closeModal() {
     <GameToolbar :sidebar-open="sidebarOpen" @open-sidebar="openSidebar" />
     <RestoreErrorNotice />
     <SaveErrorNotice />
+    <UpdateNotice />
     <GameBoard />
     <AutoFinishButton :sidebar-open="sidebarOpen" />
     <MobilePlayBar :sidebar-open="sidebarOpen" />
