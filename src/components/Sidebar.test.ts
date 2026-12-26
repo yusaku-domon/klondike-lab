@@ -70,7 +70,7 @@ describe('Sidebar', () => {
       const button = closeButton(wrapper)
 
       expect(aside.findAll('.sidebar-close')).toHaveLength(1)
-      expect(button.attributes('aria-label')).toBe('サイドバーを閉じる')
+      expect(button.attributes('aria-label')).toBe('Close sidebar')
       expect(button.attributes('aria-expanded')).toBe('true')
       expect(button.attributes('aria-controls')).toBe('app-sidebar')
       expect(button.find('.toggle-icon').classes()).toContain('toggle-icon--open')

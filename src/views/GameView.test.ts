@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY } from '../persistence/gameStorage'
 import { useGameStore } from '../stores/game'
 import GameView from './GameView.vue'
 
-function mountView() {
+function mountView(attachTo?: HTMLElement) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(GameView, { global: { plugins: [pinia] } })
+  return mount(GameView, { global: { plugins: [pinia] }, attachTo })
 }
 
 // The header's own "open" button — always mounted (see GameToolbar.vue's
@@ -42,6 +42,9 @@ beforeEach(() => {
   localStorage.clear()
 })
 
+// A modal left open would keep catching Escape in every later test.
+enableAutoUnmount(afterEach)
+
 // Regression coverage for a bug where clicking the hamburger button only
 // added icon buttons inside the header instead of showing an actual
 // sidebar panel — invisible to Sidebar.vue's own isolated unit tests, since
@@ -56,7 +59,7 @@ describe('GameView sidebar integration', () => {
     expect(aside(wrapper).classes()).not.toContain('sidebar--open')
     expect(wrapper.findAll('[aria-controls="app-sidebar"]')).toHaveLength(1)
     const toggle = headerToggle(wrapper)
-    expect(toggle.attributes('aria-label')).toBe('サイドバーを開く')
+    expect(toggle.attributes('aria-label')).toBe('Open sidebar')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(toggle.attributes('inert')).toBeUndefined()
   })
@@ -74,7 +77,7 @@ describe('GameView sidebar integration', () => {
     expect(wrapper.findAll('[aria-controls="app-sidebar"]')).toHaveLength(2)
     expect(headerToggle(wrapper).attributes('inert')).toBeDefined()
     const close = panelClose(wrapper)
-    expect(close.attributes('aria-label')).toBe('サイドバーを閉じる')
+    expect(close.attributes('aria-label')).toBe('Close sidebar')
     expect(close.attributes('aria-expanded')).toBe('true')
     expect(wrapper.find('[aria-label="Settings"]').exists()).toBe(true)
   })
@@ -186,17 +189,48 @@ describe('GameView modal integration', () => {
     expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
   })
 
-  it('closing the PC sidebar (e.g. via Escape) also clears a modal opened from it', async () => {
-    const wrapper = mountView()
+  function pressEscape() {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  }
+
+  it('Escape closes the modal first, returning focus to its PC sidebar item, then the sidebar', async () => {
+    const wrapper = mountView(document.body)
     await headerToggle(wrapper).trigger('click')
-    await wrapper.get('[aria-label="Settings"]').trigger('click')
-
-    await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const item = wrapper.get<HTMLElement>('aside [aria-label="Settings"]')
+    item.element.focus()
+    await item.trigger('click')
     await wrapper.vm.$nextTick()
+    expect(document.activeElement?.getAttribute('role')).toBe('dialog')
 
-    expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+    pressEscape()
+    await wrapper.vm.$nextTick()
     expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+    expect(aside(wrapper).classes()).toContain('sidebar--open')
+    expect(document.activeElement).toBe(item.element)
+
+    pressEscape()
+    await wrapper.vm.$nextTick()
+    expect(aside(wrapper).classes()).not.toContain('sidebar--open')
   })
+
+  it.each(['Settings', 'Seed'])(
+    'Escape closes %s opened from the mobile menu, returning focus to the menu button',
+    async (label) => {
+      const wrapper = mountView(document.body)
+      await mobileMenuToggle(wrapper).trigger('click')
+      const item = wrapper.get<HTMLElement>(`#mobile-sidebar-menu-panel [aria-label="${label}"]`)
+      item.element.focus()
+      await item.trigger('click')
+      await wrapper.vm.$nextTick()
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(label)
+      expect(document.activeElement?.getAttribute('role')).toBe('dialog')
+
+      pressEscape()
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(mobileMenuToggle(wrapper).element)
+    },
+  )
 })
 
 describe('GameView save-failure notice', () => {
@@ -215,7 +249,6 @@ describe('GameView save-failure notice', () => {
       expect(store.isPlayable).toBe(true)
     } finally {
       broken.mockRestore()
-      wrapper.unmount()
     }
   })
 })
@@ -229,7 +262,6 @@ describe('GameView broken-save notice', () => {
     expect(wrapper.text()).toContain("Your saved game couldn't be restored")
     await wrapper.get('button[aria-label="Dismiss"]').trigger('click')
     expect(wrapper.text()).not.toContain("Your saved game couldn't be restored")
-    wrapper.unmount()
   })
 
   it('shows nothing on a first visit', async () => {
@@ -237,6 +269,5 @@ describe('GameView broken-save notice', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.notice-bar').exists()).toBe(false)
-    wrapper.unmount()
   })
 })

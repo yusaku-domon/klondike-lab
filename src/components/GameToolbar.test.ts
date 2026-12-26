@@ -87,6 +87,33 @@ describe('GameToolbar', () => {
     })
   })
 
+  it('discard confirmation takes focus, and Escape declines it and returns focus to New', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameStore()
+    store.state = emptyState({ seed: 9, moveCount: 3 })
+    const wrapper = mount(GameToolbar, {
+      props: { sidebarOpen: false },
+      global: { plugins: [pinia] },
+      attachTo: document.body,
+    })
+    const button = newGameButton(wrapper)
+    ;(button.element as HTMLElement).focus()
+    await button.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')
+
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)
+    expect(store.state.seed).toBe(9)
+    expect(document.activeElement).toBe(button.element)
+    wrapper.unmount()
+  })
+
   describe('header sidebar-open button', () => {
     function toggleButton(wrapper: ReturnType<typeof mount>) {
       return wrapper.get('[aria-controls="app-sidebar"]')
@@ -97,7 +124,7 @@ describe('GameToolbar', () => {
       const toggle = toggleButton(wrapper)
 
       expect(toggle.attributes('aria-expanded')).toBe('false')
-      expect(toggle.attributes('aria-label')).toBe('サイドバーを開く')
+      expect(toggle.attributes('aria-label')).toBe('Open sidebar')
       expect(toggle.attributes('aria-controls')).toBe('app-sidebar')
       expect(toggle.find('.toggle-icon').classes()).not.toContain('toggle-icon--open')
       // The chevron, never the in-panel close button's X — that branch is
