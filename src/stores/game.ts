@@ -91,8 +91,13 @@ export const useGameStore = defineStore('game', () => {
     }, CARD_MOVE_ANIMATION_MS)
   }
 
+  // Whether the most recent save attempt failed (storage full, blocked by
+  // the browser, ...). Never stops play; SaveErrorNotice.vue tells the
+  // player, and the next successful save clears it.
+  const saveFailed = shallowRef(false)
+
   function persist() {
-    saveGame(state.value)
+    saveFailed.value = !saveGame(state.value)
   }
 
   function pushHistory(snapshot: GameState) {
@@ -349,6 +354,7 @@ export const useGameStore = defineStore('game', () => {
   return {
     state,
     seedHistory,
+    saveFailed,
     canUndo,
     canRedo,
     isWon,

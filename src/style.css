@@ -21,6 +21,8 @@
   --color-button-bg: #fff;
   --color-button-text: #1a1a1a;
   --color-button-shadow: #9a9a9a;
+  --color-notice-bg: #ffe08a;
+  --color-notice-text: #1a1a1a;
   /* Sidebar.vue's panel background and both of its toggle buttons'
      (GameToolbar.vue's header "open" button, Sidebar.vue's in-panel
      "close" button) backgrounds all use --color-felt-dark directly

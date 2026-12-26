@@ -5,6 +5,7 @@ import GameBoard from '../components/GameBoard.vue'
 import GameToolbar from '../components/GameToolbar.vue'
 import MobilePlayBar from '../components/MobilePlayBar.vue'
 import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
+import SaveErrorNotice from '../components/SaveErrorNotice.vue'
 import SeedModal from '../components/SeedModal.vue'
 import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
@@ -41,6 +42,7 @@ function closeModal() {
   <div class="game-view">
     <Sidebar :open="sidebarOpen" @close="closeSidebar" @select="openModal" />
     <GameToolbar :sidebar-open="sidebarOpen" @open-sidebar="openSidebar" />
+    <SaveErrorNotice />
     <GameBoard />
     <AutoFinishButton :sidebar-open="sidebarOpen" />
     <MobilePlayBar :sidebar-open="sidebarOpen" />

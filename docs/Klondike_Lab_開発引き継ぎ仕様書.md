@@ -229,6 +229,7 @@ interface GameState {
 | `history` / `redoHistory` | Undo / Redoのスナップショット |
 | `isAnimating` | アニメーション中の入力を防ぐUI向けの信号。storeのUndo、Redo、移動のactionはこれを確認しないため、UI側で確認する |
 | `isAutoCompleting` | 自動完了の実行中かどうか |
+| `saveFailed` | 直近のゲームの保存に失敗したかどうか |
 | `gameEpoch` | 新しいゲームのたびに増える番号。選択の解除と、自動完了の中断に使う |
 
 ## 7. ルール層と状態更新
@@ -261,6 +262,7 @@ src/
     PlayingCard.vue / SvgCardFace.vue
     StockPile.vue / WastePile.vue / FoundationPile.vue / TableauColumn.vue
     GameToolbar.vue        ヘッダー
+    SaveErrorNotice.vue    保存失敗の通知
     MobilePlayBar.vue / AutoFinishButton.vue / MobileSidebarMenu.vue  スマートフォン用
     Sidebar.vue / SidebarToggleIcon.vue  PC用サイドバー
     SettingsModal.vue / SeedModal.vue
@@ -349,6 +351,8 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 - 保存タイミング: 盤面の変更、新規ゲーム、Undo / Redo、pause / resume、経過時間10秒ごと、ページが非表示になったとき、`beforeunload`
 - 自動完了では、途中の各手ではなく完了時に保存する。ただし、途中でpauseした場合やページを閉じた場合は、その時点の状態を保存する
+- 保存に失敗してもプレイは続けられる。ヘッダーと盤面の間に通知を表示し、次の保存に成功すると自動で消す。閉じた通知は、保存が一度回復してから再び失敗するまで表示しない
+- 通知の対象はゲームの保存だけで、設定とシード履歴の保存失敗は通知しない
 
 ### ゲームの復元
 
@@ -412,7 +416,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で28ファイル、401件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で29ファイル、407件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -477,7 +481,6 @@ npm run preview    # 本番ビルドの確認
 
 | 当初の要件 | 現在の動作 |
 | --- | --- |
-| 保存に失敗したら、プレイを続けたまま通知する | プレイは続くが通知しない。`saveGame()`は失敗時に`false`を返すが、`stores/game.ts`の`persist()`が結果を使っていない |
 | 保存データが壊れていたら、新規ゲームの開始を提示する | 何も表示せず、新しいゲームを始める |
 | 盤面の空白をクリックすると選択を解除する | 解除しない |
 | 復元時に各山の基本不変条件を検証する | 52枚の一意性は検証するが、組札の順序、カードの表裏、seedの範囲は検証しない |
