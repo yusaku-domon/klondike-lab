@@ -450,6 +450,28 @@ async function focusCardById(cardId: string) {
   boardEl.value?.querySelector<HTMLElement>(`[data-testid="card-${cardId}"]`)?.focus()
 }
 
+// Keyboard focus lands on the invisible interactive card, so its ring has
+// to be drawn on the visible copy in CardAnimationLayer instead. Read back
+// from the DOM rather than tracked from events: only the browser knows
+// whether focus should be visible (:focus-visible — keyboard, not mouse).
+const focusedCardId = ref<string | null>(null)
+
+function syncFocusedCard() {
+  const active = document.activeElement
+  const testId =
+    active instanceof HTMLElement &&
+    boardEl.value?.contains(active) &&
+    active.matches(':focus-visible')
+      ? active.dataset.testid
+      : undefined
+  focusedCardId.value = testId?.startsWith('card-') ? testId.slice('card-'.length) : null
+}
+
+// A focused card that changes piles is destroyed and re-created, and
+// removing a focused element fires no focusout, so also re-check once each
+// state change has rendered.
+watch(() => store.state, syncFocusedCard, { flush: 'post' })
+
 function handleClick(target: ClickTarget) {
   // The click that the browser fires right after a real drag's pointerup —
   // suppressed so it can't also toggle selection on whatever the finger
@@ -527,7 +549,14 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 </script>
 
 <template>
-  <div ref="boardEl" class="game-board" @click="handleBoardClick">
+  <div
+    ref="boardEl"
+    class="game-board"
+    @click="handleBoardClick"
+    @focusin="syncFocusedCard"
+    @focusout="syncFocusedCard"
+    @keyup="syncFocusedCard"
+  >
     <div class="top-row">
       <div ref="stockSlotEl" class="pile-slot">
         <StockPile
@@ -591,6 +620,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       :state="store.state"
       :positions="displayedCardPositions"
       :selected-card-ids="selectedCardIds"
+      :focused-card-id="focusedCardId"
       :animating-card-ids="animatingCardIds"
       :dragging-card-ids="draggingCardIds"
       :destination-highlights="destinationCardHighlights"

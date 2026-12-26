@@ -8,6 +8,8 @@ const props = withDefaults(
   defineProps<{
     card: Card
     selected?: boolean
+    /** Draws the keyboard focus ring — see CardAnimationLayer.vue. */
+    focused?: boolean
     interactive?: boolean
     /**
      * Renders fully transparent while keeping size, hit-testing, and ARIA
@@ -28,7 +30,7 @@ const props = withDefaults(
      * Pinia at all). */
     cardDesign?: CardDesign
   }>(),
-  { selected: false, interactive: false, ghost: false, decorative: false, cardDesign: 'classic' },
+  { selected: false, focused: false, interactive: false, ghost: false, decorative: false, cardDesign: 'classic' },
 )
 
 defineEmits<{ select: [] }>()
@@ -53,7 +55,7 @@ const ariaLabel = computed(() => {
     class="playing-card"
     :class="[
       card.faceUp ? colorClass : 'face-down',
-      { selected, interactive, ghost, 'image-backed': cardDesign !== 'classic' },
+      { selected, focused, interactive, ghost, 'image-backed': cardDesign !== 'classic' },
     ]"
     :data-testid="decorative ? undefined : `card-${card.id}`"
     :aria-pressed="interactive ? selected : undefined"
@@ -120,6 +122,17 @@ const ariaLabel = computed(() => {
   outline: 3px solid var(--color-selected);
   outline-offset: 2px;
   transform: translateY(-6px);
+}
+
+/* Inside the card's edge, unlike .selected's outline and the
+   move-navigation glow (both outside it): all three can apply to one card
+   at once and stay distinguishable, and a neighboring card can't cover it. */
+.playing-card.focused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-focus);
+  border-radius: 0.3rem;
 }
 
 .playing-card.ghost {

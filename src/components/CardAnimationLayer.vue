@@ -11,6 +11,9 @@ const props = withDefaults(
     state: GameState
     positions: Map<string, CardPosition>
     selectedCardIds: ReadonlySet<string>
+    /** Card whose interactive (invisible) copy has keyboard focus: the ring
+     * is drawn here, on the copy the player can actually see. */
+    focusedCardId?: string | null
     /** Cards currently mid-move: rendered above the entire rest of the
      * layer so they never dip behind another pile they slide past, while
      * keeping their relative order within the moving group intact. */
@@ -31,7 +34,7 @@ const props = withDefaults(
     draggingCardIds?: ReadonlySet<string>
     cardDesign?: CardDesign
   }>(),
-  { cardDesign: 'classic', draggingCardIds: () => new Set() },
+  { cardDesign: 'classic', draggingCardIds: () => new Set(), focusedCardId: null },
 )
 
 function destinationHighlightClass(id: string): string | undefined {
@@ -86,6 +89,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         v-if="cardsById.get(id)"
         :card="cardsById.get(id)!"
         :selected="selectedCardIds.has(id)"
+        :focused="focusedCardId === id"
         :class="destinationHighlightClass(id)"
         :card-design="cardDesign"
         decorative
