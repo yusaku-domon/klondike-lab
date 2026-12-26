@@ -1,6 +1,8 @@
 import { SUITS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState, GameStatus } from '../domain/deal'
 import { hasValidPiles, isCompleteUniqueDeck } from '../domain/invariants'
+import { SCORING_VERSION } from '../domain/scoring'
+import { SHUFFLE_VERSION } from '../domain/shuffle'
 import { migrateToCurrentSchema } from './migrations'
 
 export const STORAGE_KEY = 'klondike-lab.game'
@@ -56,8 +58,8 @@ export function isValidGameState(value: unknown): value is GameState {
 
   if (state.schemaVersion !== 1) return false
   if (state.rulesVersion !== 1) return false
-  if (state.shuffleVersion !== 1) return false
-  if (state.scoringVersion !== 1) return false
+  if (state.shuffleVersion !== SHUFFLE_VERSION) return false
+  if (state.scoringVersion !== SCORING_VERSION) return false
   if (!isSeed(state.seed)) return false
   if (!isCardArray(state.stock)) return false
   if (!isCardArray(state.waste)) return false
