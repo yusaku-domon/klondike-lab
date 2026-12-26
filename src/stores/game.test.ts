@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { emptyState } from '../testFixtures'
-import { createCard, RANKS } from '../domain/cards'
+import { createCard, RANKS, type Suit } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import type { MoveCommand } from '../domain/moves'
@@ -88,7 +88,78 @@ describe('useGameStore', () => {
       expect(store.seedHistory).toEqual([{ seed: 111, result: 'lose' }])
     })
 
-    it('records a win for a game left in the won status', () => {
+    function oneMoveFromWinning(): GameState {
+      const full = (suit: Suit) => RANKS.map((rank) => createCard(suit, rank, true))
+      return emptyState({
+        seed: 111,
+        moveCount: 40,
+        foundations: {
+          clubs: full('clubs'),
+          diamonds: full('diamonds'),
+          hearts: full('hearts').slice(0, 12),
+          spades: full('spades'),
+        },
+        tableau: [[createCard('hearts', 13, true)], [], [], [], [], [], []],
+      })
+    }
+    const winningMove: MoveCommand = {
+      from: { type: 'tableau', column: 0, cardIndex: 0 },
+      to: { type: 'foundation', suit: 'hearts' },
+    }
+
+    it('records a win the moment the game is won, and only once', () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+
+      store.move(winningMove)
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+
+      store.newGame(222)
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+    })
+
+    it('records a win by auto-complete once the last card has landed', async () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+
+      const done = store.autoComplete()
+      await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      await done
+
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+    })
+
+    it('still counts the win if a new game starts while the last card is landing', async () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+
+      const done = store.autoComplete()
+      expect(store.isWon).toBe(true)
+      store.newGame(222)
+      await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      await done
+
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+    })
+
+    it('records both wins when the same seed is won twice in a row', () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+      store.move(winningMove)
+      store.newGame(111)
+      store.state = oneMoveFromWinning()
+      store.move(winningMove)
+      store.newGame(222)
+
+      expect(store.seedHistory).toEqual([
+        { seed: 111, result: 'win' },
+        { seed: 111, result: 'win' },
+      ])
+    })
+
+    // A game won in an earlier version, which recorded nothing until the
+    // next game started, then reloaded into this one.
+    it('records a win for a won game that is not in the history yet', () => {
       const store = useGameStore()
       store.state = emptyState({ seed: 111, moveCount: 40, status: 'won' })
 
