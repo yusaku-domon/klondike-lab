@@ -2,6 +2,7 @@
   "name": "klondike-lab",
   "private": true,
   "version": "0.0.0",
+  "license": "UNLICENSED",
   "type": "module",
   "homepage": "https://yusaku-domon.github.io/klondike-lab/",
   "scripts": {
