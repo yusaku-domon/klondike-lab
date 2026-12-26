@@ -675,6 +675,42 @@ describe('useGameStore', () => {
       expect(store.state.elapsedSeconds).toBe(elapsedAtWin)
     })
 
+    it('undo and redo keep the current elapsed time instead of rewinding it', () => {
+      const store = useGameStore()
+      store.state = emptyState({
+        stock: [createCard('clubs', 1, false), createCard('clubs', 2, false)],
+      })
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+      store.clickStock()
+      vi.advanceTimersByTime(4000)
+      expect(store.state.elapsedSeconds).toBe(7)
+
+      store.undo()
+      expect(store.state.moveCount).toBe(1)
+      expect(store.state.elapsedSeconds).toBe(7)
+      expect(readPersistedState()?.elapsedSeconds).toBe(7)
+
+      vi.advanceTimersByTime(2000)
+      store.redo()
+      expect(store.state.moveCount).toBe(2)
+      expect(store.state.elapsedSeconds).toBe(9)
+      expect(readPersistedState()?.elapsedSeconds).toBe(9)
+    })
+
+    it('keeps the clock running after undoing all the way back to the initial deal', () => {
+      const store = useGameStore()
+      store.state = emptyState({ stock: [createCard('clubs', 1, false)] })
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+
+      store.undo()
+      expect(store.state.moveCount).toBe(0)
+      vi.advanceTimersByTime(2000)
+
+      expect(store.state.elapsedSeconds).toBe(5)
+    })
+
     it('persists periodically rather than on every tick', () => {
       const store = useGameStore()
       store.state = emptyState({ stock: [createCard('clubs', 1, false)] })
@@ -1109,8 +1145,10 @@ describe('useGameStore', () => {
 
       // Still a single undo step for the whole cascade, unchanged by
       // having drawn from the stock partway through.
+      // Everything but the clock is restored (elapsed time never rewinds).
+      const elapsedBeforeUndo = store.state.elapsedSeconds
       store.undo()
-      expect(store.state).toEqual(original)
+      expect(store.state).toEqual({ ...original, elapsedSeconds: elapsedBeforeUndo })
       expect(store.canUndo).toBe(false)
     })
   })

@@ -127,13 +127,16 @@ export const useGameStore = defineStore('game', () => {
   function syncTimer() {
     // Don't start counting while the player is just looking at a freshly
     // dealt board — the clock begins the moment the first card actually
-    // moves (a draw or a move both increment moveCount). Also never while
+    // moves (a draw or a move both increment moveCount). Once it has begun
+    // it stays running even if undo brings moveCount back to 0, hence the
+    // elapsedSeconds check. Also never while
     // an auto-complete cascade is in flight (including while it's paused
     // partway through) — resume() calls this too, and without the extra
     // check it would restart the clock for whatever's left of the
     // cascade, undoing the "cascade time never counts" guarantee.
+    const hasStarted = state.value.moveCount > 0 || state.value.elapsedSeconds > 0
     const shouldRun =
-      state.value.status === 'playing' && state.value.moveCount > 0 && !isAutoCompletingRef.value
+      state.value.status === 'playing' && hasStarted && !isAutoCompletingRef.value
     if (shouldRun && timerHandle === null) {
       timerHandle = setInterval(tick, 1000)
     } else if (!shouldRun) {
@@ -262,6 +265,13 @@ export const useGameStore = defineStore('game', () => {
     syncTimer()
   }
 
+  // Undo/redo swap in a whole snapshot, but time already spent playing is
+  // not part of the move being undone — carry the current clock over rather
+  // than jumping back (or forward) to the snapshot's own value.
+  function restoreSnapshot(snapshot: GameState) {
+    state.value = { ...snapshot, elapsedSeconds: state.value.elapsedSeconds }
+  }
+
   function undo() {
     if (history.value.length === 0) return
     const remaining = [...history.value]
@@ -269,7 +279,7 @@ export const useGameStore = defineStore('game', () => {
     history.value = remaining
     // The state being moved away from becomes redoable.
     redoHistory.value = [...redoHistory.value, state.value]
-    state.value = restored
+    restoreSnapshot(restored)
     persist()
     syncTimer()
     triggerMoveAnimation()
@@ -286,7 +296,7 @@ export const useGameStore = defineStore('game', () => {
     // applyIfChanged, since that would also (incorrectly) clear the redo
     // stack this action is itself draining.
     pushHistory(state.value)
-    state.value = restored
+    restoreSnapshot(restored)
     persist()
     syncTimer()
     triggerMoveAnimation()
