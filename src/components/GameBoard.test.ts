@@ -152,6 +152,115 @@ describe('GameBoard', () => {
     expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
   })
 
+  // Real focus lands on the invisible interactive card; the ring has to be
+  // drawn on its visible copy in CardAnimationLayer to be seen at all.
+  describe('keyboard focus ring', () => {
+    let unmount = () => {}
+    let usingKeyboard = true
+
+    // jsdom only approximates :focus-visible, with internal state that
+    // makes repeated or programmatic checks unreliable. Decide it here
+    // instead; the real heuristic is the browser's own business.
+    beforeEach(() => {
+      usingKeyboard = true
+      const realMatches = Element.prototype.matches
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+        if (selector !== ':focus-visible') return realMatches.call(this, selector)
+        return usingKeyboard && this === document.activeElement
+      })
+    })
+
+    afterEach(() => {
+      unmount()
+      vi.restoreAllMocks()
+    })
+
+    async function mountAttached(state: GameState) {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const store = useGameStore()
+      const wrapper = mount(GameBoard, { global: { plugins: [pinia] }, attachTo: document.body })
+      unmount = () => wrapper.unmount()
+      store.state = state
+      await wrapper.vm.$nextTick()
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.vm.$nextTick()
+
+      const focus = async (testId: string) => {
+        wrapper.get<HTMLElement>(`[data-testid="${testId}"]`).element.focus()
+        await wrapper.vm.$nextTick()
+      }
+      const ringed = () =>
+        wrapper.findAll('.card-animation-layer .focused').map((card) => card.attributes('aria-label'))
+      return { wrapper, store, focus, ringed }
+    }
+
+    it('shows on the visible copy of the focused card only, and follows focus', async () => {
+      const { focus, ringed } = await mountAttached(
+        emptyState({
+          waste: [createCard('hearts', 5, true)],
+          stock: [createCard('clubs', 2, false)],
+          tableau: [[createCard('spades', 9, true)], [], [], [], [], [], []],
+        }),
+      )
+      expect(ringed()).toEqual([])
+
+      await focus('card-hearts-5')
+      expect(ringed()).toEqual(['5 of Hearts'])
+
+      await focus('card-spades-9')
+      expect(ringed()).toEqual(['9 of Spades'])
+
+      await focus('stock-pile')
+      expect(ringed()).toEqual([])
+    })
+
+    it('is not shown when focus came from a mouse click', async () => {
+      usingKeyboard = false
+      const { focus, ringed } = await mountAttached(
+        emptyState({ waste: [createCard('hearts', 5, true)] }),
+      )
+
+      await focus('card-hearts-5')
+
+      expect(document.activeElement?.getAttribute('data-testid')).toBe('card-hearts-5')
+      expect(ringed()).toEqual([])
+    })
+
+    it('stays with a card that was moved, since focus is restored to it', async () => {
+      const { wrapper, store, focus, ringed } = await mountAttached(
+        emptyState({ waste: [createCard('spades', 13, true)] }),
+      )
+      await focus('card-spades-13')
+      await wrapper.get('[data-testid="card-spades-13"]').trigger('click')
+      await wrapper.get('[data-testid="tableau-empty-0"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+
+      expect(store.state.tableau[0]).toHaveLength(1)
+      expect(ringed()).toEqual(['K of Spades'])
+    })
+
+    it('does not linger when the focused card is re-rendered elsewhere and loses focus', async () => {
+      const { wrapper, store, focus, ringed } = await mountAttached(
+        emptyState({ waste: [createCard('spades', 13, true)] }),
+      )
+      store.move({ from: { type: 'waste' }, to: { type: 'tableau', column: 0 } })
+      await wrapper.vm.$nextTick()
+      await focus('card-spades-13')
+      expect(ringed()).toEqual(['K of Spades'])
+
+      // Removing a focused element fires no focusout, so this can't rely
+      // on focus events alone.
+      store.undo()
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+
+      expect(document.activeElement).toBe(document.body)
+      expect(ringed()).toEqual([])
+    })
+  })
+
   describe('clicking a blank part of the board', () => {
     async function mountWithSelection() {
       const { wrapper, store } = mountBoard()
