@@ -70,6 +70,16 @@ describe('GameBoard', () => {
     expect(card().attributes('aria-pressed')).toBe('false')
   })
 
+  it('shows the final time on the win banner the way the header does', async () => {
+    const { wrapper, store } = mountBoard()
+    store.state = emptyState({ status: 'won', score: 815, elapsedSeconds: 754, moveCount: 132, seed: 7 })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('.win-banner').text().replace(/\s+/g, ' ')).toContain(
+      'Score: 815 / Time: 12:34 / Moves: 132 / Seed: 7',
+    )
+  })
+
   it('shows a win banner and locks out further input once the game is won', async () => {
     const { wrapper, store } = mountBoard()
     store.state = emptyState({

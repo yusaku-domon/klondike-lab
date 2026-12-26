@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
+import { formatElapsed } from '../formatElapsed'
 import { useGameStore } from '../stores/game'
 import SidebarToggleIcon from './SidebarToggleIcon.vue'
 
@@ -78,13 +79,6 @@ function handleAutoComplete() {
   if (store.isAnimating) return
   store.autoComplete()
 }
-
-const formattedElapsed = computed(() => {
-  const total = store.state.elapsedSeconds
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-})
 </script>
 
 <template>
@@ -208,7 +202,7 @@ const formattedElapsed = computed(() => {
       </div>
       <div>
         <dt>Time</dt>
-        <dd>{{ formattedElapsed }}</dd>
+        <dd>{{ formatElapsed(store.state.elapsedSeconds) }}</dd>
       </div>
       <div>
         <dt>Moves</dt>
