@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { emptyState } from '../testFixtures'
-import { createCard, RANKS, type Card } from '../domain/cards'
+import { createCard, RANKS, type Card, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import { saveGame } from '../persistence/gameStorage'
@@ -347,7 +347,23 @@ describe('GameBoard', () => {
       // since the board is revealed from the very first tick, so this only
       // works if the prompt watch also checks the state it starts with.
       localStorage.clear()
-      saveGame(almostFullyRevealedState())
+      // Alternating colors, unlike almostFullyRevealedState()'s single-suit
+      // columns, which real play can't produce and loadGame() rejects.
+      const run = (odd: Suit, even: Suit) =>
+        descendingRanks.map((rank) => createCard(rank % 2 === 1 ? odd : even, rank, true))
+      saveGame(
+        emptyState({
+          tableau: [
+            run('clubs', 'diamonds'),
+            run('diamonds', 'clubs'),
+            run('hearts', 'spades'),
+            run('spades', 'hearts'),
+            [],
+            [],
+            [],
+          ],
+        }),
+      )
 
       const { wrapper, store } = mountBoard()
       await wrapper.vm.$nextTick()

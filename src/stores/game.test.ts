@@ -559,7 +559,7 @@ describe('useGameStore', () => {
     const store = useGameStore()
     store.newGame(555)
 
-    expect(loadGame()).toEqual(store.state)
+    expect(loadGame()).toEqual({ status: 'restored', state: store.state })
   })
 
   it('persists the restored state after an undo', () => {
@@ -581,6 +581,40 @@ describe('useGameStore', () => {
     store.move({ from: { type: 'waste' }, to: { type: 'tableau', column: 0 } })
 
     expect(loadGame()).toEqual(savedAfterNewGame)
+  })
+
+  describe('restoreFailed', () => {
+    it('is set when a broken save was replaced by a fresh, playable game', () => {
+      localStorage.setItem(STORAGE_KEY, '{not valid json')
+
+      const store = useGameStore()
+
+      expect(store.restoreFailed).toBe(true)
+      expect(store.state.moveCount).toBe(0)
+      expect(isCompleteUniqueDeck(allCards(store.state))).toBe(true)
+    })
+
+    it('stays false on a first visit and after a successful restore', () => {
+      const store = useGameStore()
+      expect(store.restoreFailed).toBe(false)
+      store.clickStock()
+
+      setActivePinia(createPinia())
+      const reloaded = useGameStore()
+      expect(reloaded.state.moveCount).toBe(1)
+      expect(reloaded.restoreFailed).toBe(false)
+    })
+
+    it('survives moves, and clears once the player starts another game', () => {
+      localStorage.setItem(STORAGE_KEY, '{not valid json')
+      const store = useGameStore()
+
+      store.clickStock()
+      expect(store.restoreFailed).toBe(true)
+
+      store.newGame()
+      expect(store.restoreFailed).toBe(false)
+    })
   })
 
   describe('saveFailed', () => {

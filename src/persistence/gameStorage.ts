@@ -1,6 +1,6 @@
 import { SUITS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState, GameStatus } from '../domain/deal'
-import { isCompleteUniqueDeck } from '../domain/invariants'
+import { hasValidPiles, isCompleteUniqueDeck } from '../domain/invariants'
 import { migrateToCurrentSchema } from './migrations'
 
 export const STORAGE_KEY = 'klondike-lab.game'
@@ -10,12 +10,24 @@ export interface PersistedGame {
   savedAt: number
 }
 
+/** 'none' (nothing saved, or storage can't be read at all) and 'invalid'
+ * (something was saved but is unusable) both mean starting fresh, but only
+ * the latter is worth telling the player about. */
+export type LoadResult =
+  | { status: 'none' }
+  | { status: 'invalid' }
+  | { status: 'restored'; state: GameState }
+
 function isRank(value: unknown): value is Rank {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 13
 }
 
 function isSuit(value: unknown): value is Suit {
   return typeof value === 'string' && (SUITS as readonly string[]).includes(value)
+}
+
+function isSeed(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff
 }
 
 function isCard(value: unknown): value is Card {
@@ -46,7 +58,7 @@ export function isValidGameState(value: unknown): value is GameState {
   if (state.rulesVersion !== 1) return false
   if (state.shuffleVersion !== 1) return false
   if (state.scoringVersion !== 1) return false
-  if (typeof state.seed !== 'number') return false
+  if (!isSeed(state.seed)) return false
   if (!isCardArray(state.stock)) return false
   if (!isCardArray(state.waste)) return false
   if (!Array.isArray(state.tableau) || state.tableau.length !== 7 || !state.tableau.every(isCardArray)) {
@@ -67,7 +79,7 @@ export function isValidGameState(value: unknown): value is GameState {
     ...SUITS.flatMap((suit) => foundations[suit] as Card[]),
   ]
 
-  return isCompleteUniqueDeck(allCards)
+  return isCompleteUniqueDeck(allCards) && hasValidPiles(value as GameState)
 }
 
 export function saveGame(state: GameState): boolean {
@@ -80,21 +92,25 @@ export function saveGame(state: GameState): boolean {
   }
 }
 
-export function loadGame(): GameState | null {
+export function loadGame(): LoadResult {
+  let raw: string | null
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null) return null
-
-    const rawState = (parsed as Record<string, unknown>).state
-    const migrated = migrateToCurrentSchema(rawState)
-    if (migrated === null || !isValidGameState(migrated)) return null
-
-    return migrated
+    raw = localStorage.getItem(STORAGE_KEY)
   } catch {
-    return null
+    return { status: 'none' }
+  }
+  if (raw === null) return { status: 'none' }
+
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return { status: 'invalid' }
+
+    const migrated = migrateToCurrentSchema((parsed as Record<string, unknown>).state)
+    if (migrated === null || !isValidGameState(migrated)) return { status: 'invalid' }
+
+    return { status: 'restored', state: migrated }
+  } catch {
+    return { status: 'invalid' }
   }
 }
 

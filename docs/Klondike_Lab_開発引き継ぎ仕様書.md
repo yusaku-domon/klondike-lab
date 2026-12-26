@@ -230,6 +230,7 @@ interface GameState {
 | `isAnimating` | アニメーション中の入力を防ぐUI向けの信号。storeのUndo、Redo、移動のactionはこれを確認しないため、UI側で確認する |
 | `isAutoCompleting` | 自動完了の実行中かどうか |
 | `saveFailed` | 直近のゲームの保存に失敗したかどうか |
+| `restoreFailed` | 起動時に保存データが壊れていて、新しいゲームに置き換えたかどうか。新しいゲームの開始で解除する |
 | `gameEpoch` | 新しいゲームのたびに増える番号。選択の解除と、自動完了の中断に使う |
 
 ## 7. ルール層と状態更新
@@ -246,7 +247,7 @@ src/
     selection.ts       クリック操作の解釈
     scoring.ts         配点、勝利判定
     autoComplete.ts    自動完了の手順生成
-    invariants.ts      52枚の一意性検証
+    invariants.ts      52枚の一意性と、各山の並び・表裏の検証
   stores/
     game.ts            ゲーム状態、Undo / Redo、タイマー、自動完了の進行
     settings.ts        表示設定
@@ -262,7 +263,8 @@ src/
     PlayingCard.vue / SvgCardFace.vue
     StockPile.vue / WastePile.vue / FoundationPile.vue / TableauColumn.vue
     GameToolbar.vue        ヘッダー
-    SaveErrorNotice.vue    保存失敗の通知
+    SaveErrorNotice.vue / RestoreErrorNotice.vue  保存失敗、復元失敗の通知
+    NoticeBar.vue          2つの通知で共有する帯
     MobilePlayBar.vue / AutoFinishButton.vue / MobileSidebarMenu.vue  スマートフォン用
     Sidebar.vue / SidebarToggleIcon.vue  PC用サイドバー
     SettingsModal.vue / SeedModal.vue
@@ -356,8 +358,16 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ### ゲームの復元
 
-- 読込後に、各version、型、場札が7列であること、数値が負でないこと、52枚の一意性を検証する
-- 保存データがない、壊れている、versionが未知のいずれかなら、新しいゲームを開始する
+- 読込後に、次の内容を検証する
+  - 各version、型、場札が7列であること、数値が負でないこと、seedが0〜`0xffffffff`の整数であること
+  - 52枚の一意性
+  - 山札はすべて裏向き、捨て札はすべて表向きであること
+  - 組札は、そのスートのAから順に、すべて表向きで並んでいること
+  - 場札の各列は、裏向きのカードの後に、有効な連続カード群が表向きで続くこと
+- 保存データがなければ、何も表示せず新しいゲームを開始する。localStorageを読み取れない場合も同じ
+- 保存データが壊れている、またはversionが未知なら、新しいゲームを開始し、ヘッダーと盤面の間に通知を表示する。通知は、閉じるか次のゲームを開始するまで表示する
+- 壊れた保存データは残さない。次の保存で新しいゲームに上書きする
+- 検証を厳しくするときは、実際のプレイで起こる状態を弾かないこと。弾くと進行中のゲームが失われる。`gameStorage.test.ts`で、ランダムなプレイの全状態が検証を通ることを確認している
 - 保存形式を変える場合は`CURRENT_SCHEMA_VERSION`を上げ、`migrations.ts`に移行処理を追加する。現在はversion 1だけで、移行処理はない。検証側の`isValidGameState()`と`GameState`の型もあわせて更新する
 
 ### 設定の復元
@@ -416,7 +426,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で29ファイル、407件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で29ファイル、426件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -481,9 +491,7 @@ npm run preview    # 本番ビルドの確認
 
 | 当初の要件 | 現在の動作 |
 | --- | --- |
-| 保存データが壊れていたら、新規ゲームの開始を提示する | 何も表示せず、新しいゲームを始める |
 | 盤面の空白をクリックすると選択を解除する | 解除しない |
-| 復元時に各山の基本不変条件を検証する | 52枚の一意性は検証するが、組札の順序、カードの表裏、seedの範囲は検証しない |
 
 ### 17.2 仕様として確定していない動作
 

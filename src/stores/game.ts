@@ -16,7 +16,13 @@ function generateSeed(): ShuffleSeed {
 }
 
 export const useGameStore = defineStore('game', () => {
-  const state = shallowRef<GameState>(loadGame() ?? createInitialGameState(generateSeed()))
+  const loaded = loadGame()
+  const state = shallowRef<GameState>(
+    loaded.status === 'restored' ? loaded.state : createInitialGameState(generateSeed()),
+  )
+  // A save existed but was unusable, so the game on screen is a fresh one
+  // the player didn't ask for; RestoreErrorNotice.vue explains that.
+  const restoreFailed = shallowRef(loaded.status === 'invalid')
   const history = shallowRef<GameState[]>([])
   // Populated only by undo() (the state it's moving away from) and drained
   // only by redo() — any other state-changing action (a move, a stock
@@ -176,6 +182,7 @@ export const useGameStore = defineStore('game', () => {
     state.value = createInitialGameState(seed)
     history.value = []
     redoHistory.value = []
+    restoreFailed.value = false
     persist()
     syncTimer()
     // A fresh deal replaces every card position outright; any lock from a
@@ -355,6 +362,7 @@ export const useGameStore = defineStore('game', () => {
     state,
     seedHistory,
     saveFailed,
+    restoreFailed,
     canUndo,
     canRedo,
     isWon,
