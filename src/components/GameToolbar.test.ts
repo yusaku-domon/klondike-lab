@@ -119,18 +119,14 @@ describe('GameToolbar', () => {
       return wrapper.get('[aria-controls="app-sidebar"]')
     }
 
-    it('always represents the closed state: aria-expanded false, opening label, chevron icon', () => {
+    it('always represents the closed state: aria-expanded false, opening label, menu icon', () => {
       const { wrapper } = mountToolbar(false)
       const toggle = toggleButton(wrapper)
 
       expect(toggle.attributes('aria-expanded')).toBe('false')
       expect(toggle.attributes('aria-label')).toBe('Open sidebar')
       expect(toggle.attributes('aria-controls')).toBe('app-sidebar')
-      expect(toggle.find('.toggle-icon').classes()).not.toContain('toggle-icon--open')
-      // The chevron, never the in-panel close button's X — that branch is
-      // fully independent (see SidebarToggleIcon.vue).
-      expect(toggle.find('.toggle-icon__chevron').exists()).toBe(true)
-      expect(toggle.find('.toggle-icon__close').exists()).toBe(false)
+      expect(toggle.find('[data-icon="menu"]').exists()).toBe(true)
     })
 
     it('stays mounted (not removed) while the sidebar is open, but is inert', () => {
@@ -182,23 +178,24 @@ describe('GameToolbar', () => {
   })
 
   describe('New button', () => {
-    it('keeps a single button with both an icon and the "New" text label', () => {
+    it('keeps its icon and text in the one button that every screen size uses', () => {
       const { wrapper } = mountToolbar()
       const button = newGameButton(wrapper)
 
-      // A real SVG (not an emoji or text glyph) — hidden via CSS on PC,
-      // shown via CSS at <=600px, but always present in the one shared
-      // element so PC and mobile can never diverge in behavior.
-      expect(button.find('svg.new-btn-icon').exists()).toBe(true)
-      expect(button.find('.new-btn-label').text()).toBe('New')
+      expect(button.find('[data-icon="plus"]').exists()).toBe(true)
+      expect(button.text()).toBe('New game')
     })
   })
 
-  describe('mobile-hidden header controls', () => {
-    it('marks Auto as a header-play-control alongside Undo/Redo/Pause', () => {
+  describe('dock', () => {
+    it('groups Undo, Redo, Pause and Auto, the controls a phone shows elsewhere', () => {
       const { wrapper } = mountToolbar()
+      const labels = wrapper
+        .get('.header-dock[role="group"]')
+        .findAll('button')
+        .map((button) => button.attributes('aria-label'))
 
-      expect(wrapper.get('[aria-label="Auto Complete"]').classes()).toContain('header-play-control')
+      expect(labels).toEqual(['Undo', 'Redo', 'Pause', 'Auto Complete'])
     })
   })
 

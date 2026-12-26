@@ -2,34 +2,40 @@ import { SUITS, type Card, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import type { MoveCommand } from '../domain/moves'
 
-// How much of each covered tableau card shows, as a proportion of the card
-// height rather than a fixed rem, so stacking keeps the same look at any
-// --card-height the responsive clamp() in style.css produces.
-const STACK_GAP = 1.6 / 6.5
-// The least that may show of a face-down card once a column has to be closed
-// up to fit. Face-up cards never close up: STACK_GAP is already only just
-// enough to tell their suits apart in every card design.
+// How much of each covered tableau card shows, in card heights, so stacking
+// keeps the same look at every --card-height in style.css. There is nothing
+// to read on a face-down card, so less of it shows.
+const FACE_UP_GAP = 0.31
+const FACE_DOWN_GAP = 0.135
+// The least that may show once a column has to be closed up to fit. For a
+// face-up card that is only just enough to tell its suit in every card
+// design; past that the board scrolls instead.
+const MIN_FACE_UP_GAP = 1.6 / 6.5
 const MIN_FACE_DOWN_GAP = 0.08
 
 /**
  * Top of each card in a tableau column, in card heights from the top of the
  * column. `room` is how tall the column may get, in card heights: one that
- * doesn't fit has its face-down cards closed up, and if that isn't enough
- * the board scrolls. The single source for both the clickable cards
- * (TableauColumn.vue) and the drawn ones (computeCardPositions), so the two
- * can never drift apart.
+ * doesn't fit has its face-down cards closed up first, then its face-up
+ * ones, and if that isn't enough the board scrolls. The single source for
+ * both the clickable cards (TableauColumn.vue) and the drawn ones
+ * (computeCardPositions), so the two can never drift apart.
  */
 export function stackOffsets(column: readonly Card[], room: number): number[] {
   const covered = column.slice(0, -1)
   const faceDown = covered.filter((card) => !card.faceUp).length
   const faceUp = covered.length - faceDown
-  const fitting = faceDown === 0 ? STACK_GAP : (room - 1 - faceUp * STACK_GAP) / faceDown
-  const faceDownGap = Math.min(STACK_GAP, Math.max(MIN_FACE_DOWN_GAP, fitting))
+
+  /** The gap for `count` cards that have `available` card heights between them. */
+  const fit = (count: number, available: number, min: number, max: number) =>
+    count === 0 ? max : Math.min(max, Math.max(min, available / count))
+  const faceDownGap = fit(faceDown, room - 1 - faceUp * FACE_UP_GAP, MIN_FACE_DOWN_GAP, FACE_DOWN_GAP)
+  const faceUpGap = fit(faceUp, room - 1 - faceDown * faceDownGap, MIN_FACE_UP_GAP, FACE_UP_GAP)
 
   let top = 0
   return column.map((card) => {
     const own = top
-    top += card.faceUp ? STACK_GAP : faceDownGap
+    top += card.faceUp ? faceUpGap : faceDownGap
     return own
   })
 }
@@ -41,10 +47,9 @@ export interface SlotPosition {
 
 /**
  * Pixel positions of each pile's slot, measured live from the DOM (relative
- * to the game board's own top-left) rather than assumed from CSS. The
- * top-row layout uses a flexible spacer to push foundations to the right
- * edge, so their on-screen position depends on the viewport width and
- * cannot be computed from fixed rem math alone.
+ * to the game board's own top-left) rather than assumed from CSS: the board
+ * is centered and its cards scale with the screen, so the positions depend
+ * on the viewport and cannot be computed from fixed rem math alone.
  */
 export interface SlotLayout {
   stock: SlotPosition

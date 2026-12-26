@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CardDesign } from '../persistence/settingsStorage'
+import AppIcon from './AppIcon.vue'
 
-const props = withDefaults(
-  defineProps<{ stockCount: number; wasteCount: number; cardDesign?: CardDesign }>(),
-  { cardDesign: 'classic' },
-)
+const props = defineProps<{ stockCount: number; wasteCount: number }>()
 defineEmits<{ click: [] }>()
 
 const ariaLabel = computed(() => {
@@ -13,60 +10,25 @@ const ariaLabel = computed(() => {
   if (props.wasteCount > 0) return 'Stock is empty. Click to move the waste pile back to the stock.'
   return 'Stock is empty'
 })
-
-const backImageSrc = computed(() => `${import.meta.env.BASE_URL}cards/${props.cardDesign}/back.svg`)
 </script>
 
 <template>
   <button
     type="button"
-    class="stock-pile"
+    class="stock-pile empty-slot"
     data-testid="stock-pile"
     :aria-label="ariaLabel"
     @click="$emit('click')"
   >
-    <span v-if="stockCount > 0 && cardDesign === 'classic'" class="card-back" aria-hidden="true" />
-    <img
-      v-else-if="stockCount > 0"
-      :src="backImageSrc"
-      alt=""
-      class="card-back-image"
-      draggable="false"
-    />
-    <span v-else-if="wasteCount > 0" class="recycle-icon" aria-hidden="true">&#8635;</span>
+    <!-- The cards themselves are drawn by CardAnimationLayer.vue. -->
+    <AppIcon v-if="stockCount === 0 && wasteCount > 0" name="recycle" class="recycle-icon" />
   </button>
 </template>
 
 <style scoped>
-.stock-pile {
-  width: var(--card-width);
-  height: var(--card-height);
-  border-radius: 0.4rem;
-  border: 2px dashed var(--color-outline);
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-
-.card-back {
-  width: 100%;
-  height: 100%;
-  border-radius: 0.3rem;
-  background: var(--card-back-pattern);
-  display: block;
-}
-
-.card-back-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
 .recycle-icon {
+  width: calc(var(--card-width) * 0.45);
+  height: calc(var(--card-width) * 0.45);
   color: var(--color-text-on-dark);
-  font-size: 1.8rem;
 }
 </style>

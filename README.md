@@ -32,6 +32,6 @@ npm run preview    # serve the production build locally
 
 ## Credits
 
-Third-party assets (font, card deck, board texture) are documented in
+Third-party assets (font, card deck) are documented in
 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) and in `SOURCE.md` files
 alongside the assets themselves under `public/` and `src/assets/`.

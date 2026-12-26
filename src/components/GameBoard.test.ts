@@ -75,9 +75,11 @@ describe('GameBoard', () => {
     store.state = emptyState({ status: 'won', score: 815, elapsedSeconds: 754, moveCount: 132, seed: 7 })
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.get('.win-banner').text().replace(/\s+/g, ' ')).toContain(
-      'Score: 815 / Time: 12:34 / Moves: 132 / Seed: 7',
-    )
+    const stats = wrapper.get('.win-banner').findAll('dl > div').map((stat) => [
+      stat.get('dt').text(),
+      stat.get('dd').text(),
+    ])
+    expect(stats).toEqual([['Score', '815'], ['Time', '12:34'], ['Moves', '132'], ['Seed', '7']])
   })
 
   it('shows a win banner and locks out further input once the game is won', async () => {
@@ -1223,7 +1225,7 @@ describe('GameBoard', () => {
         const wrapper = await mountLongColumn(height)
         return 160 + shownTop(wrapper, 'A of Hearts') + 104
       }
-      expect(await lastCardBottom(2000)).toBeCloseTo(160 + 18 * 25.6 + 104)
+      expect(await lastCardBottom(2000)).toBeCloseTo(160 + (6 * 0.135 + 12 * 0.31) * 104 + 104)
       expect(await lastCardBottom(700)).toBeCloseTo(700)
     })
 

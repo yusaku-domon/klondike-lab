@@ -58,6 +58,15 @@ const CANONICAL_CARD_ORDER: string[] = SUITS.flatMap((suit) =>
   RANKS.map((rank) => createCardId(suit, rank)),
 )
 
+// A pile's cards lie exactly on top of each other, and two dozen shadows on
+// the same spot add up to a black smudge. Only the bottom card, which stays
+// put, and the top one, which may be about to move, keep theirs.
+const buriedCardIds = computed<ReadonlySet<string>>(() => {
+  const { stock, waste, foundations } = props.state
+  const piles = [stock, waste, ...SUITS.map((suit) => foundations[suit])]
+  return new Set(piles.flatMap((pile) => pile.slice(1, -1).map((card) => card.id)))
+})
+
 const cardsById = computed<Map<string, Card>>(() => {
   const map = new Map<string, Card>()
   for (const card of props.state.stock) map.set(card.id, card)
@@ -90,7 +99,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         :card="cardsById.get(id)!"
         :selected="selectedCardIds.has(id)"
         :focused="focusedCardId === id"
-        :class="destinationHighlightClass(id)"
+        :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id) }]"
         :card-design="cardDesign"
         decorative
       />
@@ -125,6 +134,10 @@ const cardsById = computed<Map<string, Card>>(() => {
   transition-property: transform;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   will-change: transform;
+}
+
+.playing-card.buried {
+  --card-shadow: 0 0 #0000;
 }
 
 /* Cards jump straight to their new place. The store's input lock and

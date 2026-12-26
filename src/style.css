@@ -1,139 +1,142 @@
 /*
- * Shared design tokens — the single source of truth for values otherwise
- * repeated (and liable to drift) across every component's own <style
- * scoped> block. Values are copied as-is from the pre-tokenization
- * styles, so introducing this file changes no rendered output by itself;
- * it only gives a future palette/size/layering change one place to edit
- * instead of many.
+ * Shared design tokens and the few looks used by more than one component:
+ * the single place to change a color, a size or a layer.
  */
 :root {
-  --color-felt: #0f7a44;
-  --color-felt-dark: #0b3d24;
-  --color-outline: #7fbf9e;
-  --color-card-back-a: #2a5fa5;
-  --color-card-back-b: #1c4780;
-  --color-selected: #ffb300;
-  --color-focus: #0b57d0;
-  --color-suit-red: #b00020;
-  --color-suit-black: #111;
-  --color-card-border: #333;
-  --color-empty-pile-icon: #cfe9db;
+  --color-background: #0d5444;
   --color-text-on-dark: #fff;
-  --color-button-bg: #fff;
-  --color-button-text: #1a1a1a;
-  --color-button-shadow: #9a9a9a;
+  /* Small labels next to a value, e.g. "Score". */
+  --color-text-on-dark-soft: rgba(255, 255, 255, 0.88);
+  --color-ink: #14211c;
+  --color-selected: #ffd34d;
+  --color-focus: #0b57d0;
+  --color-suit-red: #d0213a;
+  --color-suit-black: var(--color-ink);
   --color-notice-bg: #ffe08a;
   --color-notice-text: #1a1a1a;
-  /* Sidebar.vue's panel background and both of its toggle buttons'
-     (GameToolbar.vue's header "open" button, Sidebar.vue's in-panel
-     "close" button) backgrounds all use --color-felt-dark directly
-     (already exactly this value) so they read as part of the same dark
-     surface rather than a separate duplicated color. This is the buttons'
-     border and icon color only. */
-  --color-sidebar-toggle-accent: #899e91;
 
-  /* clamp()'s preferred value is the exact --card-width at which 7 tableau
-     columns + 6 gaps (each 1/6 of a card width, see GameBoard.vue) + the
-     board's own padding (1/3 of a card width on each side) fill 100vw
-     precisely — solving 7w + 6(w/6) + 2(w/3) = 100vw for w gives
-     w = (150/13)vw. Below the floor a phone gets a smaller-than-ideal but
-     still legible card rather than an ever-shrinking one; above the
-     ceiling every value below reduces to today's fixed desktop size. */
-  /* 12vh takes over only on screens under 600px tall, in practice a phone
-     held sideways: at full size a freshly dealt board wouldn't fit. */
-  --card-width: clamp(2rem, min(calc(150vw / 13), 12vh), 4.5rem);
+  /* Glass. The light tint is for what sits on the plain background (the
+     header): there is nothing behind it to blur, so it doesn't pay for a
+     blur either. The deep tint is for what can have cards behind it (the
+     dock, menus, dialogs): white text has to stay readable over a white
+     card, which takes the darker color as well as the blur. */
+  --glass-light: rgba(255, 255, 255, 0.13);
+  --glass-deep: rgba(16, 80, 64, 0.78);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 10px 30px rgba(0, 20, 14, 0.28);
+  --scrim: rgba(3, 24, 18, 0.55);
+
+  /* The board is 7 columns, 6 gaps and a margin on each side. In card
+     widths that is 7 + 6 * 0.21 + 2 * 0.33 = 8.92, so a card of 100/8.92 =
+     11.2vw makes it exactly fill the screen. 11vh leaves room for long
+     columns below the header and above the dock; the other limits keep the
+     cards legible on a small screen and in proportion on a large one. */
+  --card-width: clamp(2rem, min(11.2vw, 11vh), 6.5rem);
   --card-height: calc(var(--card-width) * 13 / 9);
+  --card-gap: calc(var(--card-width) * 0.21);
+  --card-radius: calc(var(--card-width) * 0.12);
+  --board-margin: calc(var(--card-width) * 0.33);
+  --board-row-gap: 1.75rem;
 
-  /* Stacking for whole overlay layers (win banner, prompts, the pause
-     overlay, and the card-animation layer beneath them) — distinct from
-     CardAnimationLayer's own per-card ANIMATING_Z_OFFSET, which operates
-     entirely within --z-card-layer's own stacking context. */
+  /* The dock: Undo, Pause, Redo (and Auto on a wide screen). It floats over
+     the board, which keeps its last card clear of it by leaving
+     --board-bottom-space free. */
+  --dock-height: 68px;
+  --dock-offset: 16px;
+  --dock-clearance: calc(var(--dock-height) + (var(--dock-offset) * 2) + env(safe-area-inset-bottom));
+  --board-bottom-space: var(--dock-clearance);
+
+  /* AutoFinishButton.vue, which floats above the dock on a phone. */
+  --auto-finish-height: 44px;
+  --auto-finish-gap: 12px;
+
+  /* A ring around a card or an empty pile, set by .nav-weak/.nav-strong
+     below. A variable rather than a box-shadow of its own, because the
+     elements that show it have a shadow already. */
+  --card-ring: 0 0 #0000;
+  --card-shadow: 0 0 0 0.5px rgba(0, 30, 20, 0.3), 0 3px 8px rgba(0, 25, 17, 0.22);
+
+  /* Stacking of whole layers, distinct from CardAnimationLayer's own
+     per-card ANIMATING_Z_OFFSET, which stays within --z-card-layer. */
   --z-card-layer: 1;
+  /* The pause, auto-complete and win overlays. .game-board has no z-index
+     of its own, so they compete directly with everything outside it. */
   --z-overlay: 2;
-  /* MobilePlayBar.vue's own tier while the game is paused: above
-     --z-overlay (the pause overlay's dark backdrop, which still covers the
-     bar's full screen area — it's placed physically on top of that
-     backdrop, not carved out of it), but below --z-dropdown/
-     --z-blocking-overlay so the sidebar and any modal/confirmation dialog
-     still win over it, unchanged. Otherwise (not paused) the bar stays at
-     its default --z-card-layer tier, still behind the auto-complete
-     prompt and win banner. AutoFinishButton.vue has no equivalent tier —
-     see its own comment for why it never needs one. */
-  --z-mobile-play-bar-paused: 3;
+  /* The header, the notices and the wide-screen dock: usable whatever the
+     board is showing. The phone's dock joins them only while paused, as the
+     only way to resume (see MobilePlayBar.vue). */
+  --z-controls: 3;
   --z-dropdown: 4;
-  /* .game-board has position: relative but no z-index of its own, so it
-     never establishes its own stacking context — its --z-overlay children
-     (pause/auto-complete/win) end up competing directly with anything
-     outside it that also uses --z-overlay, with ties broken by DOM order.
-     GameToolbar.vue's discard-confirmation needs to win that unconditionally
-     (it must block interaction with whatever's on the board, including
-     another --z-overlay prompt), hence its own higher tier instead of
-     reusing --z-overlay. */
+  /* Dialogs that block everything, including another prompt. */
   --z-blocking-overlay: 5;
-
-  /* Shared between Sidebar.vue (the panel's own width) and GameView.vue
-     (how far the main content slides over to stay clear of it) so the two
-     can never drift apart. */
-  --sidebar-width: 270px;
-
-  /* Shared between MobilePlayBar.vue (the bar's own height and its gap from
-     the bottom edge) and GameBoard.vue (how much extra bottom padding to
-     reserve so a long tableau column's last card never sits behind the
-     bar), so the two can never drift apart. Only meaningful at the
-     <=600px breakpoint both components read independently (media queries
-     can't reference custom properties, so 600px is repeated as a literal
-     in each — see the comments there). */
-  --mobile-play-bar-height: 64px;
-  --mobile-play-bar-offset: 12px;
-  --mobile-play-bar-clearance: calc(
-    var(--mobile-play-bar-height) + (var(--mobile-play-bar-offset) * 2) + env(safe-area-inset-bottom)
-  );
-
-  /* AutoFinishButton.vue's own height and its gap above the play bar —
-     shared with GameBoard.vue so the board reserves enough bottom padding
-     for this button too, whether or not it's actually showing right now
-     (see the comment at that padding-bottom rule for why the reservation
-     stays static rather than growing/shrinking as the button appears). */
-  --mobile-auto-finish-height: 44px;
-  --mobile-auto-finish-gap: 12px;
-
-  --card-back-pattern: repeating-linear-gradient(
-    45deg,
-    var(--color-card-back-a),
-    var(--color-card-back-a) 4px,
-    var(--color-card-back-b) 4px,
-    var(--color-card-back-b) 8px
-  );
 }
 
-/* Vendored locally (see src/assets/fonts/press-start-2p/SOURCE.md) rather
-   than linked from a CDN, so it works offline like every other app-shell
-   asset and needs no network access this PWA doesn't otherwise require.
-   Under src/ (not public/) and referenced by a relative url(), unlike the
-   card/icon assets — this is a plain CSS file with no build-time BASE_URL
-   substitution available, so this is the one place Vite's own asset
-   pipeline (which does rewrite relative url()s for the configured base)
-   has to do the base-path rewriting instead. */
+/* A phone held upright. Keep this 600px in sync with the components' own
+   media queries, which can't read it from a custom property. */
+@media (max-width: 600px) {
+  :root {
+    /* 7 + 6 * 0.1 + 2 * 0.2 = 8 card widths across. */
+    --card-width: clamp(2rem, min(12.5vw, 12vh), 4.5rem);
+    --card-gap: calc(var(--card-width) * 0.1);
+    --board-margin: calc(var(--card-width) * 0.2);
+    --board-row-gap: 1.25rem;
+    --dock-height: 64px;
+    --dock-offset: 12px;
+    /* Always leaves room for Auto Finish, showing or not: making room only
+       once it appears would move the board just as the last card is turned
+       over. */
+    --board-bottom-space: calc(var(--dock-clearance) + var(--auto-finish-height) + var(--auto-finish-gap));
+  }
+}
+
+/* A phone held sideways, or a very low window: there is width to spare but
+   no height, so the dock stands to the right of the board (80px is kept
+   free on both sides) instead of below it. */
+@media (min-width: 601px) and (max-height: 600px) {
+  :root {
+    --card-width: clamp(2rem, min(calc((100vw - 160px) / 8.92), 12vh), 4.5rem);
+    --board-margin: calc(var(--card-width) * 0.25);
+    --board-row-gap: 0.75rem;
+    --board-bottom-space: var(--board-margin);
+  }
+}
+
+/* Without a blur, or for someone who asked for less transparency, the same
+   surfaces are simply solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-deep: #0f4f40;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-light: #1d6c58;
+    --glass-deep: #0f4f40;
+    --scrim: rgba(3, 24, 18, 0.85);
+  }
+}
+
+/* Vendored (see src/assets/fonts/figtree/SOURCE.md) rather than linked from
+   a CDN, so it works offline. Under src/ rather than public/, because only
+   Vite's own handling of relative url()s adds the configured base path. */
 @font-face {
-  font-family: 'Press Start 2P';
-  src: url('./assets/fonts/press-start-2p/PressStart2P-Regular.ttf') format('truetype');
-  font-weight: 400;
+  font-family: 'Figtree';
+  src: url('./assets/fonts/figtree/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
 }
 
 /*
- * Without this, the browser's default 8px body margin pushes the app's
- * height:100% chain past the viewport, which forces a scrollbar even
- * though there's nothing meaningful to scroll to.
+ * No margin: the browser's default one would push the app's height: 100%
+ * chain past the viewport and force a scrollbar.
  *
- * touch-action: manipulation disables the browser's own double-tap-to-zoom
- * gesture app-wide (buttons, empty-pile slots, the felt background — a
- * repeated tap anywhere is either a real move or a mistake, never a zoom
- * request) while still allowing normal panning/pinch-zoom. It's overridden
- * by PlayingCard.vue's stricter touch-action: none on interactive cards
- * (needed there to stop the browser's own touch handling from fighting the
- * drag-to-move gesture), which still wins via normal CSS specificity.
+ * touch-action: manipulation disables double-tap-to-zoom app-wide (a
+ * repeated tap is a move or a mistake, never a zoom request) while still
+ * allowing panning and pinch-zoom. PlayingCard.vue's stricter
+ * touch-action: none wins on the cards themselves.
  */
 html,
 body {
@@ -142,6 +145,9 @@ body {
   height: 100%;
   overflow: hidden;
   touch-action: manipulation;
+  background: var(--color-background);
+  font-family: 'Figtree', system-ui, sans-serif;
+  scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
 }
 
 #app {
@@ -157,87 +163,242 @@ body {
 }
 
 /*
- * Move-navigation hints, shared across TableauColumn (empty-column frame),
- * FoundationPile (empty-pile frame), and CardAnimationLayer (a receiving
- * card that already holds a pile) — global so all three stay visually
- * identical without copy-pasting the same box-shadow values. A faint glow
- * for a reachable destination, a stronger one when it's the only legal
- * one. Deliberately a different technique (box-shadow, teal) from
- * .selected's amber outline+lift so the two are never visually confused.
+ * Move-navigation hints, shared by an empty column, an empty foundation and
+ * the receiving card of a pile. A plain ring for a reachable destination,
+ * a glowing one when it's the only legal one. The color sets it apart from
+ * a selected card's amber.
  */
 .nav-weak {
-  box-shadow: 0 0 0 2px rgba(79, 209, 197, 0.45);
+  --card-ring: 0 0 0 3px rgba(125, 240, 210, 0.8);
 }
 
 .nav-strong {
-  box-shadow:
-    0 0 0 3px rgba(79, 209, 197, 0.95),
-    0 0 14px 3px rgba(79, 209, 197, 0.65);
+  --card-ring: 0 0 0 3px #7df0d2, 0 0 22px 2px rgba(125, 240, 210, 0.75);
 }
 
-/*
- * Shared "pressable" button look — global so every real UI action button
- * (toolbar controls, the settings toggle, the resume/YES/NO buttons) gets
- * the same raised-then-pushed-in feel from one place, instead of each
- * component re-implementing its own box-shadow/active-state rules.
- * Purely presentational: doesn't touch layout, so a component's own
- * scoped rules (e.g. GameBoard's wider prompt-action padding) can still
- * layer on top via normal CSS specificity.
- */
-.btn {
+/* An empty place for a pile: stock, waste, foundation or column. */
+.empty-slot {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--card-width);
+  height: var(--card-height);
+  padding: 0;
   appearance: none;
   border: none;
-  border-radius: 0.4rem;
-  /* min-height rather than relying on padding + line-height alone, so the
-     tap target stays >=44px (the commonly-cited comfortable minimum) even
-     where a more specific rule (e.g. GameBoard's .prompt-actions button)
-     overrides this padding without also overriding min-height. */
-  min-height: 2.75rem;
-  padding: 0.75rem 1.25rem;
-  background: var(--color-button-bg);
-  color: var(--color-button-text);
-  font: inherit;
+  border-radius: var(--card-radius);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    var(--card-ring),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.32);
+  color: rgba(255, 255, 255, 0.55);
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--color-button-shadow);
-  transform: translateY(0);
-  transition: transform 0.05s ease-out, box-shadow 0.05s ease-out;
+}
+
+.empty-slot:focus-visible {
+  outline: 3px solid var(--color-text-on-dark);
+  outline-offset: 2px;
+}
+
+.glass {
+  background: var(--glass-light);
+  box-shadow: var(--glass-shadow);
+  color: var(--color-text-on-dark);
+}
+
+.glass--deep {
+  background: var(--glass-deep);
+  /* Spelled out: older Safari only knows the prefixed property, and ignores
+     it when its value comes from a variable. */
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass--deep {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The dock, shared by GameToolbar.vue (wide screens) and MobilePlayBar.vue
+   (phones), which each place it. */
+.dock {
+  box-sizing: border-box;
+  height: var(--dock-height);
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.dock-btn {
+  flex: 1;
+  min-width: 56px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dock-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A text button. The filled one is the main action. */
+.btn {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-text-on-dark);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease-out;
+}
+
+.btn--quiet {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--color-text-on-dark);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--color-button-shadow);
+  transform: scale(0.96);
 }
 
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
-/* Shared by GameToolbar.vue's header "open" button and Sidebar.vue's
-   in-panel "close" button — global (not per-component scoped styles) so
-   the two can never drift apart in appearance. .btn.sidebar-toggle (two
-   classes) deliberately outweighs the plain .btn rule's specificity so
-   this doesn't have to fight the shared raised-button look (box-shadow,
-   rounded-square, press-down transform) .btn gives every other button. */
-.btn.sidebar-toggle {
-  box-sizing: border-box;
+/* A round button with only an icon in it. */
+.icon-btn {
+  flex: none;
   width: 2.75rem;
   height: 2.75rem;
-  padding: 0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--color-sidebar-toggle-accent);
+  padding: 0;
+  appearance: none;
+  border: none;
   border-radius: 50%;
-  background: var(--color-felt-dark);
-  color: var(--color-sidebar-toggle-accent);
-  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
-/* Cancels .btn's built-in press-down effect (transform: translateY(3px))
-   for a flat look. */
-.btn.sidebar-toggle:active:not(:disabled) {
-  transform: none;
-  box-shadow: none;
+.dock-btn:hover:not(:disabled),
+.icon-btn:hover:not(:disabled),
+.dock-btn:active:not(:disabled),
+.icon-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Touch screens keep :hover on whatever was tapped last. */
+@media (hover: none) {
+  .dock-btn:hover:not(:active):not(:disabled),
+  .icon-btn:hover:not(:active):not(:disabled) {
+    background: transparent;
+  }
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.dock-btn:focus-visible {
+  outline: 2px solid var(--color-text-on-dark);
+  outline-offset: 2px;
+}
+
+/* Inside its own capsule there is no room for a gap around the ring. */
+.icon-btn:focus-visible,
+.dock-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Dialogs and the board's own overlays. Fixed, so that they cover the
+   whole screen from wherever in the page they are rendered. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-blocking-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--scrim);
+}
+
+.modal-card {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 16rem;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem;
+  border-radius: 1.75rem;
+}
+
+.modal-card--message {
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+.modal-card--message p {
+  margin: 0;
+}
+
+.modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.modal-title {
+  margin: 0 0 1rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.prompt-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.prompt-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.prompt-actions button {
+  min-width: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
 }

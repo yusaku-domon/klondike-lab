@@ -16,8 +16,8 @@ export default defineConfig({
         lang: 'en',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#0f7a44',
-        theme_color: '#0b3d24',
+        background_color: '#0d5444',
+        theme_color: '#10604b',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -25,7 +25,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,ttf,webp}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // The Saul Spatz deck is an opt-in alternate card design (default is
         // 'classic', which is plain CSS/text and ships no images at all) —
         // eagerly precaching it would make every first-time visitor download

@@ -73,10 +73,7 @@ describe('Sidebar', () => {
       expect(button.attributes('aria-label')).toBe('Close sidebar')
       expect(button.attributes('aria-expanded')).toBe('true')
       expect(button.attributes('aria-controls')).toBe('app-sidebar')
-      expect(button.find('.toggle-icon').classes()).toContain('toggle-icon--open')
-      // A plain close (X) icon, not the expand button's chevron.
-      expect(button.find('.toggle-icon__close').exists()).toBe(true)
-      expect(button.find('.toggle-icon__chevron').exists()).toBe(false)
+      expect(button.find('[data-icon="close"]').exists()).toBe(true)
     })
 
     it('is not rendered while closed', () => {

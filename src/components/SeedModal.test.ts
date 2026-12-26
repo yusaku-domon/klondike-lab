@@ -131,6 +131,20 @@ describe('SeedModal', () => {
     })
   })
 
+  it("shows the current game's seed and copies it", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { wrapper, store } = mountModal()
+    store.state = emptyState({ seed: 987654321 })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('.current-seed strong').text()).toBe('987654321')
+    await wrapper.get('.current-seed .icon-btn').trigger('click')
+    expect(writeText).toHaveBeenCalledWith('987654321')
+
+    vi.unstubAllGlobals()
+  })
+
   describe('history', () => {
     it('shows a placeholder when nothing has been recorded yet', () => {
       const { wrapper } = mountModal()
