@@ -1269,7 +1269,9 @@ describe('GameBoard', () => {
           const parent = this.parentElement
           if (!parent) return empty
           const pileSlots = Array.from(parent.children).filter((el) => el.classList.contains('pile-slot'))
-          const index = pileSlots.indexOf(this)
+          let index = pileSlots.indexOf(this)
+          // As style order does it: foundations first, then waste, stock.
+          if (parent.classList.contains('deck-on-right')) index = index < 2 ? 6 - index : index - 2
           const y = parent.classList.contains('tableau-row') ? 200 : 0
           const x = index * PITCH
           return { ...empty, left: x, top: y, right: x + CARD_W, bottom: y + CARD_H, width: CARD_W, height: CARD_H, x, y }
@@ -1315,6 +1317,53 @@ describe('GameBoard', () => {
       spades: 5 * PITCH,
     }
     const TABLEAU_Y = 200
+
+    describe('with the deck on the right', () => {
+      function drawnAt(wrapper: ReturnType<typeof mountAttachedBoard>['wrapper'], cardId: string) {
+        // The layer draws the cards in a fixed order: by suit, then rank.
+        const [suit, rank] = cardId.split('-') as [Suit, string]
+        const index = ['clubs', 'diamonds', 'hearts', 'spades'].indexOf(suit) * 13 + Number(rank) - 1
+        const style = wrapper.findAll('.card-wrapper')[index]!.attributes('style')
+        return Number(/translate\((\d+)px/.exec(style ?? '')![1])
+      }
+
+      it('moves the drawn cards along as soon as the setting changes', async () => {
+        const { wrapper, store } = mountAttachedBoard()
+        store.state = emptyState({
+          stock: [createCard('clubs', 9, false)],
+          waste: [createCard('spades', 5, true)],
+          foundations: { clubs: [createCard('clubs', 1, true)], diamonds: [], hearts: [], spades: [] },
+          tableau: [[createCard('hearts', 13, true)], [], [], [], [], [], []],
+        })
+        await wrapper.vm.$nextTick()
+        await wrapper.vm.$nextTick()
+        const places = () => ['clubs-9', 'spades-5', 'clubs-1', 'hearts-13'].map((id) => drawnAt(wrapper, id) / PITCH)
+        expect(places()).toEqual([0, 1, 2, 0])
+
+        const settings = useSettingsStore()
+        settings.setDeckOnRight(true)
+        await wrapper.vm.$nextTick()
+        await wrapper.vm.$nextTick()
+        expect(places()).toEqual([6, 5, 0, 0])
+
+        settings.setDeckOnRight(false)
+        await wrapper.vm.$nextTick()
+        await wrapper.vm.$nextTick()
+        expect(places()).toEqual([0, 1, 2, 0])
+      })
+
+      it('accepts a drop where the suit pile is now', async () => {
+        const { wrapper, store } = mountAttachedBoard()
+        useSettingsStore().setDeckOnRight(true)
+        store.state = emptyState({ waste: [createCard('clubs', 1, true)] })
+        await wrapper.vm.$nextTick()
+        await wrapper.vm.$nextTick()
+
+        await drag(wrapper, 'card-clubs-1', { x: 5 * PITCH + 10, y: 10 }, { x: 10, y: 10 })
+
+        expect(store.state.foundations.clubs).toEqual([createCard('clubs', 1, true)])
+      })
+    })
 
     // vue-test-utils' trigger() can't set clientX/clientY on a jsdom
     // MouseEvent (they're getter-only on the prototype, so its generic

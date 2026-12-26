@@ -272,6 +272,9 @@ function measureSlots() {
       : Infinity
 }
 
+// This moves the piles without changing the size of anything.
+watch(() => settings.deckOnRight, measureSlots, { flush: 'post' })
+
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(async () => {
@@ -599,15 +602,15 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   >
     <div ref="scrollEl" class="board-scroll">
       <div ref="boardEl" class="board-content">
-        <div class="top-row" :style="pausedVisibility">
-          <div ref="stockSlotEl" class="pile-slot">
+        <div class="top-row" :class="{ 'deck-on-right': settings.deckOnRight }" :style="pausedVisibility">
+          <div ref="stockSlotEl" class="pile-slot stock-slot">
             <StockPile
               :stock-count="store.state.stock.length"
               :waste-count="store.state.waste.length"
               @click="handleClick({ type: 'stock' })"
             />
           </div>
-          <div ref="wasteSlotEl" class="pile-slot">
+          <div ref="wasteSlotEl" class="pile-slot waste-slot">
             <WastePile
               :waste="store.state.waste"
               :selected="isSelected({ type: 'waste' })"
@@ -781,6 +784,21 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
 .pile-slot {
   display: flex;
+}
+
+/* The foundations over the first four columns, in their usual order, and the
+   stock in the corner. Only the looks change: Tab and screen readers still
+   come to the deck first. */
+.deck-on-right .spacer {
+  order: 1;
+}
+
+.deck-on-right .waste-slot {
+  order: 2;
+}
+
+.deck-on-right .stock-slot {
+  order: 3;
 }
 
 /* Below the header and the dock, unlike other dialogs: those stay usable. */
