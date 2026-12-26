@@ -479,6 +479,15 @@ function handleClick(target: ClickTarget) {
   if (movedAnchorCardId) focusCardById(movedAnchorCardId)
 }
 
+// Catches every click that bubbles up to the board. Buttons (piles, cards,
+// prompts) handle their own; a face-down card isn't blank either — missing
+// an intended destination by a few pixels shouldn't cost the selection.
+function handleBoardClick(event: MouseEvent) {
+  if (!store.isPlayable || store.isAnimating) return
+  if ((event.target as Element).closest('button, .playing-card')) return
+  selection.value = null
+}
+
 function isSelected(target: ClickTarget): boolean {
   const s = selection.value
   if (!s) return false
@@ -518,7 +527,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 </script>
 
 <template>
-  <div ref="boardEl" class="game-board">
+  <div ref="boardEl" class="game-board" @click="handleBoardClick">
     <div class="top-row">
       <div ref="stockSlotEl" class="pile-slot">
         <StockPile
