@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Card } from '../domain/cards'
 import type { CardDesign } from '../persistence/settingsStorage'
-import { TABLEAU_STACK_OFFSET_RATIO, type HighlightLevel } from './boardLayout'
+import { stackOffsets, type HighlightLevel } from './boardLayout'
 import PlayingCard from './PlayingCard.vue'
 
 const props = withDefaults(
@@ -9,6 +10,8 @@ const props = withDefaults(
     column: Card[]
     columnIndex: number
     selectedFromIndex: number | null
+    /** Top of each card, in card heights — see stackOffsets(). */
+    offsets?: readonly number[]
     /** Move-navigation hint level for this column's empty-slot frame — the
      * caller only ever passes non-'none' here while the column is empty;
      * once it holds cards, the receiving (top) card is highlighted
@@ -25,6 +28,14 @@ const emit = defineEmits<{
   dragstart: [cardIndex: number, event: PointerEvent]
 }>()
 
+const tops = computed(() => props.offsets ?? stackOffsets(props.column, Infinity))
+
+// The cards are positioned absolutely and so add no height of their own.
+// Without this the board can't tell how far down they reach: its bottom
+// padding (which keeps them clear of the mobile play bar) wouldn't apply,
+// and it wouldn't scroll far enough to show the last one.
+const height = computed(() => (tops.value.at(-1) ?? 0) + 1)
+
 function isSelected(index: number): boolean {
   return props.selectedFromIndex !== null && index >= props.selectedFromIndex
 }
@@ -34,6 +45,7 @@ function isSelected(index: number): boolean {
   <div
     class="tableau-column"
     :class="highlight !== 'none' ? `nav-${highlight}` : undefined"
+    :style="{ minHeight: `calc(var(--card-height) * ${height})` }"
     role="group"
     :aria-label="`Tableau column ${columnIndex + 1}`"
   >
@@ -49,7 +61,7 @@ function isSelected(index: number): boolean {
       v-for="(card, index) in column"
       :key="card.id"
       class="card-slot"
-      :style="{ top: `calc(var(--card-height) * ${index * TABLEAU_STACK_OFFSET_RATIO})` }"
+      :style="{ top: `calc(var(--card-height) * ${tops[index]})` }"
     >
       <PlayingCard
         :card="card"
@@ -68,7 +80,6 @@ function isSelected(index: number): boolean {
 .tableau-column {
   position: relative;
   width: var(--card-width);
-  min-height: var(--card-height);
 }
 
 /* Move-navigation hint for an empty column's own frame (see the highlight

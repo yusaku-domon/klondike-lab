@@ -1,15 +1,38 @@
-import { SUITS, type Suit } from '../domain/cards'
+import { SUITS, type Card, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import type { MoveCommand } from '../domain/moves'
 
-// TableauColumn's own internal cascade offset, as a fraction of
-// --card-height rather than a fixed rem — imported by TableauColumn itself
-// for its `top` styling, and by GameBoard for the matching
-// CardAnimationLayer position math below, so the two can never drift
-// apart. A fraction (not an absolute length) so the cascade stays the same
-// proportion of the card at any --card-height the responsive clamp() in
-// style.css produces, not just the desktop default.
-export const TABLEAU_STACK_OFFSET_RATIO = 1.6 / 6.5
+// How much of each covered tableau card shows, as a proportion of the card
+// height rather than a fixed rem, so stacking keeps the same look at any
+// --card-height the responsive clamp() in style.css produces.
+const STACK_GAP = 1.6 / 6.5
+// The least that may show of a face-down card once a column has to be closed
+// up to fit. Face-up cards never close up: STACK_GAP is already only just
+// enough to tell their suits apart in every card design.
+const MIN_FACE_DOWN_GAP = 0.08
+
+/**
+ * Top of each card in a tableau column, in card heights from the top of the
+ * column. `room` is how tall the column may get, in card heights: one that
+ * doesn't fit has its face-down cards closed up, and if that isn't enough
+ * the board scrolls. The single source for both the clickable cards
+ * (TableauColumn.vue) and the drawn ones (computeCardPositions), so the two
+ * can never drift apart.
+ */
+export function stackOffsets(column: readonly Card[], room: number): number[] {
+  const covered = column.slice(0, -1)
+  const faceDown = covered.filter((card) => !card.faceUp).length
+  const faceUp = covered.length - faceDown
+  const fitting = faceDown === 0 ? STACK_GAP : (room - 1 - faceUp * STACK_GAP) / faceDown
+  const faceDownGap = Math.min(STACK_GAP, Math.max(MIN_FACE_DOWN_GAP, fitting))
+
+  let top = 0
+  return column.map((card) => {
+    const own = top
+    top += card.faceUp ? STACK_GAP : faceDownGap
+    return own
+  })
+}
 
 export interface SlotPosition {
   x: number
@@ -50,7 +73,9 @@ export type DestinationHighlightLevel = Exclude<HighlightLevel, 'none'>
 export function computeCardPositions(
   state: GameState,
   slots: SlotLayout,
-  stackOffsetPx: number,
+  cardHeightPx: number,
+  /** stackOffsets() of each tableau column. */
+  columnOffsets: readonly (readonly number[])[],
 ): Map<string, CardPosition> {
   const positions = new Map<string, CardPosition>()
 
@@ -73,7 +98,7 @@ export function computeCardPositions(
     const slot = slots.tableau[columnIndex]
     if (!slot) return
     column.forEach((card, index) => {
-      positions.set(card.id, { x: slot.x, y: slot.y + index * stackOffsetPx, z: index })
+      positions.set(card.id, { x: slot.x, y: slot.y + (columnOffsets[columnIndex]?.[index] ?? 0) * cardHeightPx, z: index })
     })
   })
 
