@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useGameStore } from '../stores/game'
 import GameView from './GameView.vue'
 
 function mountView() {
@@ -194,5 +195,26 @@ describe('GameView modal integration', () => {
 
     expect(aside(wrapper).classes()).not.toContain('sidebar--open')
     expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+  })
+})
+
+describe('GameView save-failure notice', () => {
+  it('tells the player when progress could not be saved, without blocking play', async () => {
+    const wrapper = mountView()
+    const store = useGameStore()
+    const broken = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded')
+    })
+
+    try {
+      store.clickStock()
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.text()).toContain("Couldn't save your progress")
+      expect(store.isPlayable).toBe(true)
+    } finally {
+      broken.mockRestore()
+      wrapper.unmount()
+    }
   })
 })

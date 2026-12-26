@@ -583,6 +583,26 @@ describe('useGameStore', () => {
     expect(loadGame()).toEqual(savedAfterNewGame)
   })
 
+  describe('saveFailed', () => {
+    it('is false until a save fails, and clears once one succeeds again', () => {
+      const store = useGameStore()
+      store.clickStock()
+      expect(store.saveFailed).toBe(false)
+
+      const broken = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota exceeded')
+      })
+      store.clickStock()
+      expect(store.saveFailed).toBe(true)
+      // Non-fatal: the move itself still went through.
+      expect(store.state.moveCount).toBe(2)
+
+      broken.mockRestore()
+      store.clickStock()
+      expect(store.saveFailed).toBe(false)
+    })
+  })
+
   describe('timer and pause', () => {
     it('increments elapsedSeconds once per second once a move has been made', () => {
       const store = useGameStore()
