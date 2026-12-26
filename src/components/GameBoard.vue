@@ -6,6 +6,7 @@ import { isFullyRevealed } from '../domain/autoComplete'
 import { getLegalDestinations, getMovingCards, type PileRef } from '../domain/moves'
 import { resolveClick, type ClickTarget } from '../domain/selection'
 import { useDialogFocus } from '../composables/useDialogFocus'
+import { formatElapsed } from '../formatElapsed'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import {
@@ -717,7 +718,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
         <span class="cracker" aria-hidden="true">🎉</span>
       </div>
       <p>
-        Score: {{ store.state.score }} / Time: {{ store.state.elapsedSeconds }}s / Moves:
+        Score: {{ store.state.score }} / Time: {{ formatElapsed(store.state.elapsedSeconds) }} / Moves:
         {{ store.state.moveCount }} / Seed: {{ store.state.seed }}
       </p>
     </div>
