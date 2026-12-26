@@ -4,6 +4,11 @@ export type CardDesign = 'classic' | 'saulspatz'
 
 const CARD_DESIGNS: readonly CardDesign[] = ['classic', 'saulspatz']
 
+/** Drawn in PlayingCard.vue's styles, one .back-* rule each. */
+export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice'] as const
+
+export type CardBack = (typeof CARD_BACKS)[number]
+
 export interface Settings {
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
@@ -11,16 +16,23 @@ export interface Settings {
   deckOnRight: boolean
   /** Which card face artwork to render — see PlayingCard.vue. */
   cardDesign: CardDesign
+  /** The pattern on the back of Classic cards; other designs bring their own. */
+  cardBack: CardBack
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   moveNavigationEnabled: true,
   deckOnRight: false,
   cardDesign: 'classic',
+  cardBack: 'dotted-lattice',
 }
 
 function isCardDesign(value: unknown): value is CardDesign {
   return typeof value === 'string' && (CARD_DESIGNS as readonly string[]).includes(value)
+}
+
+function isCardBack(value: unknown): value is CardBack {
+  return typeof value === 'string' && (CARD_BACKS as readonly string[]).includes(value)
 }
 
 export function saveSettings(settings: Settings): boolean {
@@ -51,6 +63,7 @@ export function loadSettings(): Settings {
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       deckOnRight: flag('deckOnRight'),
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
+      cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
     }
   } catch {
     return DEFAULT_SETTINGS

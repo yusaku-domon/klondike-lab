@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { createCardId, RANKS, SUITS, type Card } from '../domain/cards'
 import type { GameState } from '../domain/deal'
-import type { CardDesign } from '../persistence/settingsStorage'
+import type { CardBack, CardDesign } from '../persistence/settingsStorage'
 import type { CardPosition, DestinationHighlightLevel } from './boardLayout'
 import PlayingCard from './PlayingCard.vue'
 
@@ -33,8 +33,14 @@ const props = withDefaults(
      * transition for the ones it overrode. */
     draggingCardIds?: ReadonlySet<string>
     cardDesign?: CardDesign
+    cardBack?: CardBack
   }>(),
-  { cardDesign: 'classic', draggingCardIds: () => new Set(), focusedCardId: null },
+  {
+    cardDesign: 'classic',
+    cardBack: 'dotted-lattice',
+    draggingCardIds: () => new Set(),
+    focusedCardId: null,
+  },
 )
 
 function destinationHighlightClass(id: string): string | undefined {
@@ -101,6 +107,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         :focused="focusedCardId === id"
         :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id) }]"
         :card-design="cardDesign"
+        :card-back="cardBack"
         decorative
       />
     </div>

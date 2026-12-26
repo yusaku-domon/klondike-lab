@@ -5,6 +5,12 @@ const FOCUSABLE = ['button', 'input', 'select', 'textarea']
   .concat('a[href]', '[tabindex="0"]')
   .join(', ')
 
+/** Tab enters a group of radio buttons only at the chosen one; the arrow keys
+ * do the rest. */
+function isTabStop(control: HTMLElement): boolean {
+  return !(control instanceof HTMLInputElement && control.type === 'radio' && !control.checked)
+}
+
 // Open dialogs, topmost last. Only the topmost reacts to keys, so one
 // Escape closes one layer.
 const openDialogs: symbol[] = []
@@ -46,7 +52,7 @@ export function useDialogFocus(
     }
 
     if (event.key !== 'Tab') return
-    const controls = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    const controls = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isTabStop)
     const first = controls[0]
     const last = controls.at(-1)
     if (!first || !last) return

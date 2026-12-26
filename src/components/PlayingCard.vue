@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { getCardColor, SUIT_NAMES, type Card } from '../domain/cards'
-import type { CardDesign } from '../persistence/settingsStorage'
+import type { CardBack, CardDesign } from '../persistence/settingsStorage'
 import SuitIcon from './SuitIcon.vue'
 import SvgCardFace from './SvgCardFace.vue'
 
@@ -30,8 +30,18 @@ const props = withDefaults(
      * piece usable from any context (including tests that never set up
      * Pinia at all). */
     cardDesign?: CardDesign
+    /** The pattern of the Classic back, passed down for the same reason. */
+    cardBack?: CardBack
   }>(),
-  { selected: false, focused: false, interactive: false, ghost: false, decorative: false, cardDesign: 'classic' },
+  {
+    selected: false,
+    focused: false,
+    interactive: false,
+    ghost: false,
+    decorative: false,
+    cardDesign: 'classic',
+    cardBack: 'dotted-lattice',
+  },
 )
 
 defineEmits<{ select: [] }>()
@@ -68,7 +78,7 @@ const ariaLabel = computed(() => {
     :type="interactive ? 'button' : undefined"
     class="playing-card"
     :class="[
-      card.faceUp ? colorClass : 'face-down',
+      card.faceUp ? colorClass : ['face-down', `back-${cardBack}`],
       { selected, focused, interactive, ghost, 'image-backed': imageDeck !== null },
     ]"
     :data-testid="decorative ? undefined : `card-${card.id}`"
@@ -109,15 +119,29 @@ const ariaLabel = computed(() => {
   font: inherit;
 }
 
-/* A lattice with a small diamond in each opening, in a tile that scales with
-   the card. Centered, so that it meets the left and right edges alike. Kept
-   light, because up to 45 backs show at once and the faces have to stand
-   out. */
+/* A pattern in a tile that scales with the card. Centered, so that it meets
+   the left and right edges alike. All of them are light, because up to 45
+   backs show at once and the faces have to stand out. */
 .playing-card.face-down {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 20 20M20 0 0 20' stroke='%23fff' stroke-opacity='.26' stroke-width='1.3'/%3E%3Cpath d='M10-2.5 12.5 0 10 2.5 7.5 0zM10 17.5 12.5 20 10 22.5 7.5 20zM0 7.5 2.5 10 0 12.5-2.5 10zM20 7.5 22.5 10 20 12.5 17.5 10z' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E")
-      center / calc(var(--card-width) * 0.2) calc(var(--card-width) * 0.2),
+    var(--back-pattern) center / var(--back-tile),
     linear-gradient(150deg, #2f8f73, #17614c);
+}
+
+.back-lattice {
+  --back-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 20 20M20 0 0 20' stroke='%23fff' stroke-opacity='.3' stroke-width='1.6'/%3E%3C/svg%3E");
+  --back-tile: calc(var(--card-width) * 0.13) calc(var(--card-width) * 0.13);
+}
+
+.back-diamonds {
+  --back-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 3 16 14 10 25 4 14zM0-11 6 0 0 11-6 0zM20-11 26 0 20 11 14 0zM0 17 6 28 0 39-6 28zM20 17 26 28 20 39 14 28z' fill='%23fff' fill-opacity='.2'/%3E%3C/svg%3E");
+  --back-tile: calc(var(--card-width) * 0.15) calc(var(--card-width) * 0.21);
+}
+
+/* The lattice again, wider, with a small diamond in each opening. */
+.back-dotted-lattice {
+  --back-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 20 20M20 0 0 20' stroke='%23fff' stroke-opacity='.26' stroke-width='1.3'/%3E%3Cpath d='M10-2.5 12.5 0 10 2.5 7.5 0zM10 17.5 12.5 20 10 22.5 7.5 20zM0 7.5 2.5 10 0 12.5-2.5 10zM20 7.5 22.5 10 20 12.5 17.5 10z' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E");
+  --back-tile: calc(var(--card-width) * 0.2) calc(var(--card-width) * 0.2);
 }
 
 /* The white edge of the back, drawn over the pattern. */

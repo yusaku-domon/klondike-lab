@@ -1246,6 +1246,23 @@ describe('GameBoard', () => {
     })
   })
 
+  it('draws the face-down cards with the chosen back, also when it changes during a game', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const settings = useSettingsStore()
+    const wrapper = mount(GameBoard, { global: { plugins: [pinia] } })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    const drawn = (back: string) => wrapper.findAll(`.card-animation-layer .face-down.back-${back}`).length
+    expect(drawn('dotted-lattice')).toBe(45)
+
+    settings.setCardBack('diamonds')
+    await wrapper.vm.$nextTick()
+
+    expect(drawn('dotted-lattice')).toBe(0)
+    expect(drawn('diamonds')).toBe(45)
+  })
+
   describe('drag-to-move', () => {
     const CARD_W = 72
     const CARD_H = 104

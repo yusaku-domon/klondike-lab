@@ -34,7 +34,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 自動保存と復元 | 10 |
 | オフライン動作、インストール | 11 |
 | カードデザインの切替（Classic / Saul Spatz） | 12 |
-| 山札の左右の入れ替え（Deck on Right） | 12 |
+| 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back） | 12 |
 | 遊び方の説明（How to Play） | 12 |
 
 ### 対象外
@@ -391,7 +391,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore }`。最後の2つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, cardDesign: 'classic' \| 'saulspatz' }` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, cardDesign: 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' }` |
 
 ### ゲームの保存
 
@@ -496,7 +496,9 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
-- Card Design: Classic（文字とSVGのマークで描画し、裏面は緑に斜め格子と小さなひし形）またはSaul Spatz（SVG画像）。既定はClassic
+- Card Design: Classic（文字とSVGのマークで描画し、裏面は緑に淡い柄）またはSaul Spatz（SVG画像）。既定はClassic
+- Card Back: Classicの裏面の柄。斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）の3種類で、既定はDotted lattice。小さなカードを並べて見せ、選択中のものには枠とチェックマークを付けて、項目名の下に柄の名前を表示する。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
+  - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
 
 ### 遊び方（How to Play）
 
@@ -521,7 +523,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で39ファイル、614件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で39ファイル、629件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
