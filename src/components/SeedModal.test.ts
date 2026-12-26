@@ -27,6 +27,38 @@ describe('SeedModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
+  it('Escape backs out of the discard confirmation first, then closes the modal', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameStore()
+    store.state = emptyState({ seed: 9, moveCount: 3 })
+    const wrapper = mount(SeedModal, { global: { plugins: [pinia] }, attachTo: document.body })
+    await wrapper.vm.$nextTick()
+    const pressEscape = async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+      await wrapper.vm.$nextTick()
+    }
+
+    await wrapper.get('.seed-form input').setValue('123')
+    wrapper.get<HTMLElement>('.seed-form button[type="submit"]').element.focus()
+    await wrapper.get('.seed-form').trigger('submit')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.prompt-actions').exists()).toBe(true)
+    // The focused submit button is gone, so focus must be put back.
+    expect(document.activeElement).toBe(wrapper.element)
+
+    await pressEscape()
+    expect(wrapper.find('.seed-form').exists()).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(store.state.seed).toBe(9)
+
+    await pressEscape()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   describe('start with this seed', () => {
     it('disables the submit button while the seed field is empty', async () => {
       const { wrapper } = mountModal()

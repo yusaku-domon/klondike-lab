@@ -24,9 +24,9 @@ function openSidebar() {
 
 function closeSidebar() {
   sidebarOpen.value = false
-  // Matches Sidebar.vue's own former behavior: closing the panel
-  // mid-modal (e.g. via Escape, which closes both in one press) shouldn't
-  // leave a stale modal re-openable the next time the sidebar opens.
+  // Closing the panel shouldn't leave a modal opened from it behind.
+  // (Escape doesn't get here while a modal is open: it closes the modal
+  // first, see useDialogFocus.ts.)
   activeModal.value = null
 }
 

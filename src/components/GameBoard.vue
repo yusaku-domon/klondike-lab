@@ -5,6 +5,7 @@ import type { Suit } from '../domain/cards'
 import { isFullyRevealed } from '../domain/autoComplete'
 import { getLegalDestinations, getMovingCards, type PileRef } from '../domain/moves'
 import { resolveClick, type ClickTarget } from '../domain/selection'
+import { useDialogFocus } from '../composables/useDialogFocus'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import {
@@ -409,6 +410,13 @@ const destinationCardHighlights = computed<ReadonlyMap<string, DestinationHighli
   return map
 })
 
+// The move that reveals the board also asks for focus on the moved card
+// (focusCardById), but the prompt it brings up comes first; the card gets
+// focus once the prompt is declined.
+let cardToRefocus: string | null = null
+const autoCompletePromptEl = ref<HTMLElement | null>(null)
+useDialogFocus(autoCompletePromptEl, dismissAutoCompletePrompt)
+
 // Prompt once, right when the board newly becomes fully revealed — not on
 // every re-render, and not again just because the player paused/resumed.
 // `immediate: true` also covers a game restored from localStorage that was
@@ -423,6 +431,7 @@ watch(
   () => isFullyRevealed(store.state),
   (revealed, wasRevealed) => {
     showAutoCompletePrompt.value = revealed && !wasRevealed
+    cardToRefocus = null
   },
   { immediate: true },
 )
@@ -435,6 +444,8 @@ function confirmAutoComplete() {
 
 function dismissAutoCompletePrompt() {
   showAutoCompletePrompt.value = false
+  if (cardToRefocus) focusCardById(cardToRefocus)
+  cardToRefocus = null
 }
 
 // A move re-renders both the source and destination pile's own v-for list,
@@ -447,6 +458,10 @@ function dismissAutoCompletePrompt() {
 // keyboard-only game playable move after move.
 async function focusCardById(cardId: string) {
   await nextTick()
+  if (autoCompletePromptEl.value) {
+    cardToRefocus = cardId
+    return
+  }
   boardEl.value?.querySelector<HTMLElement>(`[data-testid="card-${cardId}"]`)?.focus()
 }
 
@@ -645,8 +660,10 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
     <div
       v-if="showAutoCompletePrompt && store.isPlayable"
+      ref="autoCompletePromptEl"
       class="auto-complete-prompt"
       role="alertdialog"
+      tabindex="-1"
       aria-label="Auto-complete the game?"
     >
       <p class="prompt-title">Auto-complete the game?</p>

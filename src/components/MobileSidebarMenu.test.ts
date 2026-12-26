@@ -24,7 +24,7 @@ describe('MobileSidebarMenu', () => {
     const wrapper = mountMenu()
     const toggle = toggleButton(wrapper)
 
-    expect(toggle.attributes('aria-label')).toBe('メニューを開く')
+    expect(toggle.attributes('aria-label')).toBe('Open menu')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('.menu-toggle-icon--close').exists()).toBe(false)
     expect(wrapper.find('[aria-label="Settings"]').isVisible()).toBe(false)
@@ -36,7 +36,7 @@ describe('MobileSidebarMenu', () => {
     await toggleButton(wrapper).trigger('click')
 
     const toggle = toggleButton(wrapper)
-    expect(toggle.attributes('aria-label')).toBe('メニューを閉じる')
+    expect(toggle.attributes('aria-label')).toBe('Close menu')
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(wrapper.find('.menu-toggle-icon--close').exists()).toBe(true)
     expect(wrapper.get('[aria-label="Settings"]').isVisible()).toBe(true)

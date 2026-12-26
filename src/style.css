@@ -146,6 +146,14 @@ body {
   height: 100%;
 }
 
+/* Dialogs take the initial focus themselves (see useDialogFocus.ts). They
+   aren't controls, and the overlay covering everything else already shows
+   where the player is, so a ring around the whole screen adds nothing. */
+[role='dialog']:focus,
+[role='alertdialog']:focus {
+  outline: none;
+}
+
 /*
  * Move-navigation hints, shared across TableauColumn (empty-column frame),
  * FoundationPile (empty-pile frame), and CardAnimationLayer (a receiving

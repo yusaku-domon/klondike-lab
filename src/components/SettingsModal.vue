@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useDialogFocus } from '../composables/useDialogFocus'
 import type { CardDesign } from '../persistence/settingsStorage'
 import { useSettingsStore } from '../stores/settings'
 
 const settings = useSettingsStore()
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
+
+const dialogEl = ref<HTMLElement | null>(null)
+useDialogFocus(dialogEl, () => emit('close'))
 </script>
 
 <template>
-  <div class="modal-overlay" role="dialog" aria-modal="true" aria-label="Settings">
+  <div ref="dialogEl" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1">
     <div class="modal-card">
       <button
         type="button"

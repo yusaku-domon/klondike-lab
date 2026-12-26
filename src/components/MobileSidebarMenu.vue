@@ -32,10 +32,10 @@ function toggle() {
 }
 
 function select(item: 'settings' | 'seed') {
-  // Closes without stealing focus back to the toggle button — the modal
-  // this opens (see GameView.vue) is what the user's attention moves to
-  // next, not a background control that's about to sit behind it.
-  open.value = false
+  // The chosen item is about to be hidden, so hand focus to the toggle
+  // button first: the modal this opens (see GameView.vue) takes focus from
+  // there, and returns it there on close (see useDialogFocus.ts).
+  closeAndRestoreFocus()
   emit('select', item)
 }
 
@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
       ref="toggleButtonEl"
       type="button"
       class="menu-toggle"
-      :aria-label="open ? 'メニューを閉じる' : 'メニューを開く'"
+      :aria-label="open ? 'Close menu' : 'Open menu'"
       aria-controls="mobile-sidebar-menu-panel"
       :aria-expanded="open"
       @click="toggle"

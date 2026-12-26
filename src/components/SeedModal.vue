@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useDialogFocus } from '../composables/useDialogFocus'
 import { useGameStore } from '../stores/game'
 
 const store = useGameStore()
@@ -9,7 +10,18 @@ const seedInput = ref('')
 // z-index ordering between the two entirely.
 const pendingConfirm = ref(false)
 
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
+
+const dialogEl = ref<HTMLElement | null>(null)
+const focusDialog = useDialogFocus(dialogEl, () => {
+  // From the confirmation, Escape is "NO": back to the form, not all the
+  // way out.
+  if (pendingConfirm.value) cancelDiscard()
+  else emit('close')
+})
+// Swapping between the form and the confirmation removes whichever button
+// was just pressed, and focus along with it.
+watch(pendingConfirm, focusDialog, { flush: 'post' })
 
 // v-model on a native <input type="number"> hands back a number once a
 // value has been typed (not always a string, despite seedInput's type), so
@@ -30,6 +42,8 @@ function performStartWithSeed() {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return
   store.newGame(seed)
   seedInput.value = ''
+  // Clearing the field disables the submit button that likely has focus.
+  focusDialog()
 }
 
 function startWithSeed() {
@@ -62,7 +76,7 @@ async function copySeed(seed: number) {
 </script>
 
 <template>
-  <div class="modal-overlay" role="dialog" aria-modal="true" aria-label="Seed">
+  <div ref="dialogEl" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Seed" tabindex="-1">
     <div class="modal-card">
       <button
         type="button"

@@ -229,7 +229,11 @@ describe('GameBoard', () => {
 
     it('stays with a card that was moved, since focus is restored to it', async () => {
       const { wrapper, store, focus, ringed } = await mountAttached(
-        emptyState({ waste: [createCard('spades', 13, true)] }),
+        emptyState({
+          waste: [createCard('spades', 13, true)],
+          // A face-down card, so the auto-complete prompt doesn't open.
+          tableau: [[], [createCard('clubs', 3, false), createCard('hearts', 9, true)], [], [], [], [], []],
+        }),
       )
       await focus('card-spades-13')
       await wrapper.get('[data-testid="card-spades-13"]').trigger('click')
@@ -543,6 +547,34 @@ describe('GameBoard', () => {
       expect(store.canAutoComplete).toBe(false)
       expect(wrapper.find('.auto-complete-prompt').exists()).toBe(false)
     })
+  })
+
+  it('auto-complete prompt takes focus from the card just moved, and Escape declines and gives it back', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useGameStore()
+    const wrapper = mount(GameBoard, { global: { plugins: [pinia] }, attachTo: document.body })
+    // Moving the ace off the column flips the last face-down card.
+    store.state = emptyState({
+      tableau: [[createCard('hearts', 9, false), createCard('clubs', 1, true)], [], [], [], [], [], []],
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-testid="card-clubs-1"]').trigger('click')
+    await wrapper.get('[data-testid="foundation-empty-clubs"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')
+
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.auto-complete-prompt').exists()).toBe(false)
+    expect(store.canAutoComplete).toBe(true)
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('card-clubs-1')
+    wrapper.unmount()
   })
 
   describe('input lock during move animation', () => {

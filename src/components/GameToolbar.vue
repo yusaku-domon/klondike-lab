@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useDialogFocus } from '../composables/useDialogFocus'
 import { useGameStore } from '../stores/game'
 import SidebarToggleIcon from './SidebarToggleIcon.vue'
 
@@ -38,6 +39,9 @@ function confirmNewGame() {
 function cancelNewGame() {
   pendingNewGame.value = false
 }
+
+const discardConfirmEl = ref<HTMLElement | null>(null)
+useDialogFocus(discardConfirmEl, cancelNewGame)
 
 function togglePause() {
   if (store.state.status === 'paused') {
@@ -110,7 +114,7 @@ const formattedElapsed = computed(() => {
       <button
         type="button"
         class="btn sidebar-toggle sidebar-toggle--pc"
-        aria-label="サイドバーを開く"
+        aria-label="Open sidebar"
         aria-controls="app-sidebar"
         aria-expanded="false"
         :inert="sidebarOpen || undefined"
@@ -204,9 +208,12 @@ const formattedElapsed = computed(() => {
 
     <div
       v-if="pendingNewGame"
+      ref="discardConfirmEl"
       class="discard-confirm"
       role="alertdialog"
+      aria-modal="true"
       aria-label="Start a new game?"
+      tabindex="-1"
     >
       <p class="prompt-title">Start a new game? Your current progress will be lost.</p>
       <div class="prompt-actions">
