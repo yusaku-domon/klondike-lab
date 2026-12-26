@@ -3,9 +3,12 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CARD_MOVE_ANIMATION_MS, RECYCLE_STAGGER_MS } from '../animationTiming'
+import { createCard } from '../domain/cards'
 import { playSound, preloadSounds, wakeSound } from '../soundPlayer'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
+import { emptyState } from '../testFixtures'
 import { useGameSounds } from './useGameSounds'
 
 vi.mock('../soundPlayer', () => ({ playSound: vi.fn(), preloadSounds: vi.fn(), wakeSound: vi.fn() }))
@@ -49,6 +52,22 @@ describe('useGameSounds', () => {
     await nextTick()
 
     expect(played()).toEqual(['draw', 'move', 'draw'])
+  })
+
+  it('tells the player when the cards land', async () => {
+    mountUser()
+    const store = useGameStore()
+    store.state = emptyState({ waste: [createCard('clubs', 1, true), createCard('clubs', 2, true)] })
+    await nextTick()
+    store.clickStock()
+    await nextTick()
+    store.clickStock()
+    await nextTick()
+
+    expect(vi.mocked(playSound).mock.calls).toEqual([
+      ['recycle', CARD_MOVE_ANIMATION_MS + RECYCLE_STAGGER_MS],
+      ['draw', CARD_MOVE_ANIMATION_MS],
+    ])
   })
 
   it('stays silent for a new game and a restart', async () => {

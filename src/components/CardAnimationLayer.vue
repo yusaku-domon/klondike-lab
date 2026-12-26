@@ -26,6 +26,9 @@ const props = withDefaults(
      * picks CARD_MOVE_ANIMATION_MS or AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS —
      * this layer just renders whatever it's given. */
     animationDurationMs: number
+    /** How long after the others a card sets off, in ms, for a pile whose
+     * cards leave one after another. */
+    animationDelays?: ReadonlyMap<string, number>
     /** Cards currently following a pointer mid-drag: their transform must
      * track the finger 1:1 with no transition lag, unlike every other
      * card's animated move. Positions themselves are still supplied by
@@ -38,6 +41,7 @@ const props = withDefaults(
   {
     cardDesign: 'classic',
     cardBack: 'dotted-lattice',
+    animationDelays: () => new Map(),
     draggingCardIds: () => new Set(),
     focusedCardId: null,
   },
@@ -98,6 +102,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         zIndex:
           (positions.get(id)?.z ?? 0) + (animatingCardIds.has(id) ? ANIMATING_Z_OFFSET : 0),
         transitionDuration: props.draggingCardIds.has(id) ? '0ms' : `${props.animationDurationMs}ms`,
+        transitionDelay: `${props.animationDelays.get(id) ?? 0}ms`,
       }"
     >
       <PlayingCard

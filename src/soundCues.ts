@@ -1,5 +1,6 @@
 import { SUITS } from './domain/cards'
 import type { GameState } from './domain/deal'
+import { recycledCardCount } from './domain/moves'
 
 export type GameSound = 'move' | 'draw' | 'foundation' | 'recycle' | 'win'
 
@@ -20,6 +21,6 @@ export function soundCues(previous: GameState, next: GameState): GameSound[] {
     return next.status === 'won' ? ['foundation', 'win'] : ['foundation']
   }
   if (next.stock.length < previous.stock.length) return ['draw']
-  if (next.stock.length > previous.stock.length) return ['recycle']
+  if (recycledCardCount(previous, next) > 0) return ['recycle']
   return ['move']
 }

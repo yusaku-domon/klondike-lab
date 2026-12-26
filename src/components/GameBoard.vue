@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
+import {
+  AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS,
+  CARD_MOVE_ANIMATION_MS,
+  RECYCLE_STAGGER_MS,
+  stepAnimationMs,
+} from '../animationTiming'
 import type { Suit } from '../domain/cards'
 import { isFullyRevealed } from '../domain/autoComplete'
-import { getLegalDestinations, getMovingCards, type PileRef } from '../domain/moves'
+import { getLegalDestinations, getMovingCards, recycledCardCount, type PileRef } from '../domain/moves'
 import { resolveClick, type ClickTarget } from '../domain/selection'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { formatElapsed } from '../formatElapsed'
@@ -326,10 +331,8 @@ const displayedCardPositions = computed<Map<string, CardPosition>>(() => {
   return overridden
 })
 
-// Auto-complete cascade steps animate faster than a manual move; every
-// place that needs "how long is this move's transition" reads this instead
-// of the constants directly, so the two never fall out of sync with each
-// other for a given state change.
+// How long each card takes. Auto-complete cascade steps animate faster than
+// a manual move. For how long the whole step takes, see stepAnimationMs.
 const cardAnimationDurationMs = computed(() =>
   store.isAutoCompleting ? AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS : CARD_MOVE_ANIMATION_MS,
 )
@@ -341,6 +344,9 @@ const cardAnimationDurationMs = computed(() =>
 // action caused the change, so it can't affect move legality, scoring,
 // undo, or persistence.
 const animatingCardIds = ref<ReadonlySet<string>>(new Set())
+// The waste goes back card by card: the first to leave is its top card,
+// which ends up at the bottom of the stock.
+const animationDelays = ref<ReadonlyMap<string, number>>(new Map())
 let animatingCardsTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
@@ -357,11 +363,16 @@ watch(
     selection.value = null
 
     animatingCardIds.value = moved
+    const isStaggered = !store.isAutoCompleting && recycledCardCount(previous, next) > 0
+    animationDelays.value = new Map(
+      isStaggered ? next.stock.map((card, index) => [card.id, index * RECYCLE_STAGGER_MS]) : [],
+    )
     if (animatingCardsTimer !== null) clearTimeout(animatingCardsTimer)
     animatingCardsTimer = setTimeout(() => {
       animatingCardsTimer = null
       animatingCardIds.value = new Set()
-    }, cardAnimationDurationMs.value)
+      animationDelays.value = new Map()
+    }, stepAnimationMs(previous, next, store.isAutoCompleting))
   },
 )
 
@@ -671,6 +682,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
           :dragging-card-ids="draggingCardIds"
           :destination-highlights="destinationCardHighlights"
           :animation-duration-ms="cardAnimationDurationMs"
+          :animation-delays="animationDelays"
           :card-design="settings.cardDesign"
           :card-back="settings.cardBack"
         />

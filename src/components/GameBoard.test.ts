@@ -2,7 +2,11 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
+import {
+  AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS,
+  CARD_MOVE_ANIMATION_MS,
+  RECYCLE_STAGGER_MS,
+} from '../animationTiming'
 import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
@@ -682,6 +686,58 @@ describe('GameBoard', () => {
       await wrapper.vm.$nextTick()
 
       expect(findZIndex('A of Spades')).toBeLessThan(findZIndex('7 of Hearts'))
+    })
+  })
+
+  describe('putting the waste back', () => {
+    // The layer draws the cards in suit and rank order, clubs first.
+    const styleOf = (wrapper: ReturnType<typeof mount>, clubsRank: number) =>
+      wrapper.findAll('.card-wrapper')[clubsRank - 1]!.attributes('style')!
+    const delayOf = (wrapper: ReturnType<typeof mount>, clubsRank: number) =>
+      Number(styleOf(wrapper, clubsRank).match(/transition-delay:\s*(\d+)ms/)?.[1])
+    const zIndexOf = (wrapper: ReturnType<typeof mount>, clubsRank: number) =>
+      Number(styleOf(wrapper, clubsRank).match(/z-index:\s*(\d+)/)?.[1])
+
+    function wasteOfThree() {
+      return emptyState({
+        waste: [createCard('clubs', 1, true), createCard('clubs', 2, true), createCard('clubs', 3, true)],
+        tableau: [[createCard('hearts', 9, false), createCard('hearts', 5, true)], [], [], [], [], [], []],
+      })
+    }
+
+    it('sends the cards off one after another, the top of the waste first', async () => {
+      const { wrapper, store } = mountBoard()
+      store.state = wasteOfThree()
+      await wrapper.vm.$nextTick() // measures the slots
+      await wrapper.vm.$nextTick() // draws the cards
+      expect([1, 2, 3].map((rank) => delayOf(wrapper, rank))).toEqual([0, 0, 0])
+
+      await wrapper.get('[data-testid="stock-pile"]').trigger('click')
+
+      expect([3, 2, 1].map((rank) => delayOf(wrapper, rank))).toEqual([
+        0,
+        RECYCLE_STAGGER_MS,
+        2 * RECYCLE_STAGGER_MS,
+      ])
+
+      // On top of everything until the last one has arrived.
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS + 2 * RECYCLE_STAGGER_MS - 1)
+      await wrapper.vm.$nextTick()
+      expect(zIndexOf(wrapper, 1)).toBeGreaterThan(1000)
+      vi.advanceTimersByTime(1)
+      await wrapper.vm.$nextTick()
+      expect(zIndexOf(wrapper, 1)).toBeLessThan(1000)
+      expect([1, 2, 3].map((rank) => delayOf(wrapper, rank))).toEqual([0, 0, 0])
+    })
+
+    it('takes them back all at once on undo', async () => {
+      const { wrapper, store } = mountBoard()
+      store.state = wasteOfThree()
+      store.clickStock()
+      await wrapper.vm.$nextTick()
+      store.undo()
+      await wrapper.vm.$nextTick()
+      expect([1, 2, 3].map((rank) => delayOf(wrapper, rank))).toEqual([0, 0, 0])
     })
   })
 

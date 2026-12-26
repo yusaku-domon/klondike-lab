@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { stepAnimationMs } from '../animationTiming'
 import { soundCues } from '../soundCues'
 import { playSound, preloadSounds, wakeSound } from '../soundPlayer'
 import { useGameStore } from '../stores/game'
@@ -16,7 +17,8 @@ export function useGameSounds() {
       // Another epoch is another board (a new deal, or another tab's
       // progress), not something that happened on this one.
       if (!settings.soundEnabled || epoch !== previousEpoch || document.hidden) return
-      for (const sound of soundCues(previousState, state)) void playSound(sound)
+      const landsAfterMs = stepAnimationMs(previousState, state, store.isAutoCompleting)
+      for (const sound of soundCues(previousState, state)) void playSound(sound, landsAfterMs)
     },
   )
 
