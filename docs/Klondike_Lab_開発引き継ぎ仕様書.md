@@ -492,7 +492,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 ```bash
 npm install
 npm run dev        # 開発サーバー
-npm run typecheck  # 型検査
+npm run typecheck  # 型検査（vite.config.tsも対象）
 npm test           # テスト
 npm run build      # 本番ビルド
 npm run preview    # 本番ビルドの確認
