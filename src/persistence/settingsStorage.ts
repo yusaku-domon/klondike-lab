@@ -14,6 +14,9 @@ export interface Settings {
   moveNavigationEnabled: boolean
   /** Puts the deck in the top right corner instead of the top left. */
   deckOnRight: boolean
+  /** Plays a sound for each move. Off until asked for: a page that makes
+   * noise by itself is a nuisance. */
+  soundEnabled: boolean
   /** Which card face artwork to render — see PlayingCard.vue. */
   cardDesign: CardDesign
   /** The pattern on the back of Classic cards; other designs bring their own. */
@@ -23,6 +26,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   moveNavigationEnabled: true,
   deckOnRight: false,
+  soundEnabled: false,
   cardDesign: 'classic',
   cardBack: 'dotted-lattice',
 }
@@ -55,13 +59,14 @@ export function loadSettings(): Settings {
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_SETTINGS
 
     const saved = parsed as Record<string, unknown>
-    const flag = (key: 'moveNavigationEnabled' | 'deckOnRight') => {
+    const flag = (key: 'moveNavigationEnabled' | 'deckOnRight' | 'soundEnabled') => {
       const value = saved[key]
       return typeof value === 'boolean' ? value : DEFAULT_SETTINGS[key]
     }
     return {
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       deckOnRight: flag('deckOnRight'),
+      soundEnabled: flag('soundEnabled'),
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
     }

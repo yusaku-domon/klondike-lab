@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
-import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
+import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, stepAnimationMs } from '../animationTiming'
 import { autoCompleteSteps, canAutoComplete as canAutoCompleteState } from '../domain/autoComplete'
 import { SUITS } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
@@ -122,13 +122,13 @@ export const useGameStore = defineStore('game', () => {
     releaseResumeWaiters()
   }
 
-  function triggerMoveAnimation() {
+  function triggerMoveAnimation(previous: GameState) {
     isAnimatingRef.value = true
     if (animationTimer !== null) clearTimeout(animationTimer)
     animationTimer = setTimeout(() => {
       animationTimer = null
       isAnimatingRef.value = false
-    }, CARD_MOVE_ANIMATION_MS)
+    }, stepAnimationMs(previous, state.value, false))
   }
 
   // Whether the most recent save attempt failed (storage full, blocked by
@@ -264,7 +264,7 @@ export const useGameStore = defineStore('game', () => {
     persist()
     if (next.status === 'won') recordResult('win')
     syncTimer()
-    triggerMoveAnimation()
+    triggerMoveAnimation(previous)
     return true
   }
 
@@ -413,11 +413,12 @@ export const useGameStore = defineStore('game', () => {
     const restored = remaining.pop()!
     history.value = remaining
     // The state being moved away from becomes redoable.
-    redoHistory.value = [...redoHistory.value, state.value]
+    const previous = state.value
+    redoHistory.value = [...redoHistory.value, previous]
     restoreSnapshot(restored)
     persist()
     syncTimer()
-    triggerMoveAnimation()
+    triggerMoveAnimation(previous)
   }
 
   function redo() {
@@ -430,11 +431,12 @@ export const useGameStore = defineStore('game', () => {
     // exactly like a fresh move would — but doesn't go through
     // applyIfChanged, since that would also (incorrectly) clear the redo
     // stack this action is itself draining.
-    pushHistory(state.value)
+    const previous = state.value
+    pushHistory(previous)
     restoreSnapshot(restored)
     persist()
     syncTimer()
-    triggerMoveAnimation()
+    triggerMoveAnimation(previous)
   }
 
   function pause() {

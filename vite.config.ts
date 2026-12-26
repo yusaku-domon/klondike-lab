@@ -25,7 +25,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,wav}'],
         // The Saul Spatz deck is an opt-in alternate card design (default is
         // 'classic', which is plain CSS/text and ships no images at all) —
         // eagerly precaching it would make every first-time visitor download

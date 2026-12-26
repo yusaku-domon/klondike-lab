@@ -15,10 +15,12 @@ import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
 import StatisticsModal from '../components/StatisticsModal.vue'
 import UpdateNotice from '../components/UpdateNotice.vue'
+import { useGameSounds } from '../composables/useGameSounds'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
 import { useGameStore } from '../stores/game'
 
 useStoredCardImages()
+useGameSounds()
 
 const store = useGameStore()
 

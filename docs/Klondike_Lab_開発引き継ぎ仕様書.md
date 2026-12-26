@@ -35,6 +35,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | オフライン動作、インストール | 11 |
 | カードデザインの切替（Classic / Saul Spatz） | 12 |
 | 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back） | 12 |
+| 効果音（Sound） | 12 |
 | 遊び方の説明（How to Play） | 12 |
 
 ### 対象外
@@ -62,7 +63,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 
 Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本とする。ゲームの正否判定をVueコンポーネントに直接書かない。
 
-フォント（Figtree）とカード画像はリポジトリに同梱し、CDNを使わない。Classicのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。
+フォント（Figtree）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。Classicのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。
 
 ## 3. ゲームルール
 
@@ -272,6 +273,7 @@ src/
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
+    useGameSounds.ts       盤面の変化に合わせた効果音の再生
     useStoredCardImages.ts 選択中のデザインの画像を保存するきっかけの管理
   components/
     GameBoard.vue          盤面、クリックとドラッグ、各種オーバーレイ
@@ -295,6 +297,8 @@ src/
   animationTiming.ts   アニメーション時間の定数
   formatElapsed.ts     経過時間の表示形式
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
+  soundCues.ts         盤面の変化から、鳴らす音を決める
+  soundPlayer.ts       効果音の読み込みと再生（Web Audio）
 ```
 
 ### 設計上の約束
@@ -302,7 +306,8 @@ src/
 - 合法手判定と状態遷移を分離する。無効な操作は、元の状態と同じ参照をそのまま返す。ストアはこの参照の一致で、変更の有無を判断する
 - 配列やカードを直接変更せず、新しい状態を返す
 - 盤面を変更する公開入口はPinia actionだけとする
-- アニメーション時間は`animationTiming.ts`に集約し、CSSと入力制御で同じ値を使う
+- アニメーション時間は`animationTiming.ts`に集約し、CSS、入力制御、効果音で同じ値を使う
+- 捨て札を山札に戻すときは、捨て札の一番上から順に、1枚につき12ミリ秒ずつずらして動かす。1枚なら0.28秒、最多の24枚なら約0.56秒かかり、その間は入力を受け付けない。Undoと自動完了では、ずらさずに一度に動かす
 
 ```ts
 type PileRef =
@@ -391,7 +396,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore }`。最後の2つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, cardDesign: 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' }` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' }` |
 
 ### ゲームの保存
 
@@ -437,7 +442,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 11. PWA・オフライン要件
 
-- アプリ本体、CSS、フォント、アプリアイコンをプリキャッシュし、初回のオンライン読込後はオフラインで起動・再開できる
+- アプリ本体、CSS、フォント、アプリアイコン、効果音（4つで約200KB）をプリキャッシュし、初回のオンライン読込後はオフラインで起動・再開できる
 - ゲーム進行にネットワークAPIを必要としない
 - Saul Spatzのカード画像（53枚、5MB超）はプリキャッシュしない。このデザインを選んだ時点で全画像をダウンロードし、キャッシュに保存する。途中で失敗した分は、次回の起動時か、通信が回復したときに取得する
 - 保存したカード画像に期限はない。画像を差し替えるときは、`src/cardImages.ts`と`vite.config.ts`のキャッシュ名をそろえて変更する
@@ -496,6 +501,12 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
+- Sound: 効果音のオン・オフ。既定はオフ。スイッチの切り替え自体では音を鳴らさない
+  - 鳴らすのは、カードを動かす、山札をめくる、組札に置く、捨て札を山札に戻す、クリア、の5場面。カードを動かす音と組札に置く音は同じものを使う。クリアの曲は、最後のカードが置かれてから鳴らす
+  - 捨て札を山札に戻す音は、終わりの「パチッ」という音が最後のカードの到着に重なるように、枚数が少ないほど前半を省いて短くする。音源を差し替えるときは、`soundPlayer.ts`の`LANDING_SECONDS`も合わせる
+  - Undoは内容にかかわらずカードを動かす音、Redoと自動完了の各手は、元の操作と同じ音にする。配り直し（New Game、Restart、Seed）、一時停止、ルール上できない操作では鳴らさない
+  - 画面が見えていない間は鳴らさない。操作から0.3秒を超えて遅れる音も鳴らさない
+  - ブラウザは操作の前に音を出せないため、音の準備は最初のタップかキー操作で行う。音を再生できない環境でも、ゲームはそのまま遊べる
 - Card Design: Classic（文字とSVGのマークで描画し、裏面は緑に淡い柄）またはSaul Spatz（SVG画像）。既定はClassic
 - Card Back: Classicの裏面の柄。斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）の3種類で、既定はDotted lattice。小さなカードを並べて見せ、選択中のものには枠とチェックマークを付けて、項目名の下に柄の名前を表示する。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
   - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
@@ -523,7 +534,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で39ファイル、629件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で43ファイル、659件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

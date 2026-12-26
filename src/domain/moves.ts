@@ -47,6 +47,13 @@ export function recycleWaste(state: GameState): GameState {
   return { ...state, stock, waste: [], moveCount: state.moveCount + 1, score }
 }
 
+/** How many cards the step between two states put back into the stock, by
+ * clicking it or by redoing that. Undoing a draw doesn't count. */
+export function recycledCardCount(previous: GameState, next: GameState): number {
+  const isForward = next.moveCount > previous.moveCount
+  return isForward && next.stock.length > previous.stock.length ? next.stock.length : 0
+}
+
 export function clickStock(state: GameState): GameState {
   return state.stock.length > 0 ? drawFromStock(state) : recycleWaste(state)
 }

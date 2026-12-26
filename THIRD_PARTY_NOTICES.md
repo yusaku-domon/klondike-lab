@@ -14,6 +14,21 @@ This project vendors the following third-party assets.
 See [`SOURCE.md`](./src/assets/fonts/figtree/SOURCE.md) for the copyright
 notice and [`OFL.txt`](./src/assets/fonts/figtree/OFL.txt) for the license.
 
+## Casino Audio and Short music jingles (sound effects)
+
+- Asset: `src/assets/sounds/*.wav` (3 card sounds and a jingle)
+- Author: Kenney (https://kenney.nl)
+- Source: Kenney's uploads to OpenGameArt
+- URL: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+  and https://opengameart.org/content/85-short-music-jingles
+- License: Creative Commons Zero, CC0 1.0
+  (https://creativecommons.org/publicdomain/zero/1.0/)
+- Modification: Converted to mono WAV, cut, rearranged, and adjusted in
+  volume
+
+See [`SOURCE.md`](./src/assets/sounds/SOURCE.md) for what each file is used
+for and the author's statement.
+
 ## SVGCards (Saul Spatz card design)
 
 - Asset: `public/cards/saulspatz/*.svg` (52 card faces and a back)

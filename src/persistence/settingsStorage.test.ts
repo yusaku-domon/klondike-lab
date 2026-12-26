@@ -30,6 +30,11 @@ it.each(['lattice', 'diamonds', 'dotted-lattice'] as const)('round-trips the car
   expect(loadSettings().cardBack).toBe(cardBack)
 })
 
+it('round-trips soundEnabled', () => {
+  saveSettings({ ...DEFAULT_SETTINGS, soundEnabled: true })
+  expect(loadSettings().soundEnabled).toBe(true)
+})
+
 describe('loadSettings', () => {
   it('returns the default (moveNavigationEnabled: true, cardDesign: classic) when nothing has been saved', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
@@ -58,7 +63,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight and cardBack existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack and soundEnabled existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -66,6 +71,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual({
       moveNavigationEnabled: false,
       deckOnRight: false,
+      soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
     })
@@ -77,6 +83,7 @@ describe('loadSettings', () => {
       JSON.stringify({
         moveNavigationEnabled: false,
         deckOnRight: 'left',
+        soundEnabled: 'loud',
         cardDesign: 'saulspatz',
         cardBack: 'plaid',
       }),
@@ -84,6 +91,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual({
       moveNavigationEnabled: false,
       deckOnRight: false,
+      soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
     })

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
+import {
+  AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS,
+  CARD_MOVE_ANIMATION_MS,
+  RECYCLE_STAGGER_MS,
+} from '../animationTiming'
 import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Suit } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
@@ -1693,6 +1697,26 @@ describe('useGameStore', () => {
       expect(store.isAnimating).toBe(true)
       vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
       expect(store.isAnimating).toBe(false)
+    })
+
+    it('lasts until the last card is back when the waste is recycled, also by redo', () => {
+      const store = useGameStore()
+      store.state = emptyState({
+        waste: [createCard('clubs', 1, true), createCard('clubs', 2, true), createCard('clubs', 3, true)],
+      })
+      const expectLockFor = (ms: number) => {
+        vi.advanceTimersByTime(ms - 1)
+        expect(store.isAnimating).toBe(true)
+        vi.advanceTimersByTime(1)
+        expect(store.isAnimating).toBe(false)
+      }
+
+      store.clickStock()
+      expectLockFor(CARD_MOVE_ANIMATION_MS + 2 * RECYCLE_STAGGER_MS)
+      store.undo()
+      expectLockFor(CARD_MOVE_ANIMATION_MS)
+      store.redo()
+      expectLockFor(CARD_MOVE_ANIMATION_MS + 2 * RECYCLE_STAGGER_MS)
     })
 
     it('is reset immediately by newGame even mid-animation', () => {
