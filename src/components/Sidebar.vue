@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: []; select: [item: 'settings' | 'seed'] }>()
+const emit = defineEmits<{ close: []; select: [item: 'restart' | 'settings' | 'seed'] }>()
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
@@ -59,6 +59,10 @@ onBeforeUnmount(() => {
     </button>
 
     <nav v-if="open" class="sidebar-nav" aria-label="Sidebar menu">
+      <button type="button" class="sidebar-item" aria-label="Restart" @click="emit('select', 'restart')">
+        <AppIcon name="restart" />
+        <span>Restart</span>
+      </button>
       <button type="button" class="sidebar-item" aria-label="Settings" @click="emit('select', 'settings')">
         <AppIcon name="settings" />
         <span>Settings</span>

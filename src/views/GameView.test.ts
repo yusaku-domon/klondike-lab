@@ -277,6 +277,101 @@ describe('GameView modal integration', () => {
   )
 })
 
+describe('GameView restart', () => {
+  function pressEscape() {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  }
+
+  function dialog(wrapper: ReturnType<typeof mount>) {
+    return wrapper.find('[role="alertdialog"][aria-label="Restart this game?"]')
+  }
+
+  function answer(wrapper: ReturnType<typeof mount>, label: 'YES' | 'NO') {
+    return dialog(wrapper)
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click')
+  }
+
+  async function chooseFromSidebar(moves: number) {
+    const wrapper = mountView(document.body)
+    const store = useGameStore()
+    store.newGame(42)
+    for (let i = 0; i < moves; i++) store.clickStock()
+    await headerToggle(wrapper).trigger('click')
+    const item = wrapper.get<HTMLElement>('aside [aria-label="Restart"]')
+    item.element.focus()
+    await item.trigger('click')
+    await wrapper.vm.$nextTick()
+    return { wrapper, store, item }
+  }
+
+  async function chooseFromMobileMenu(moves: number) {
+    const wrapper = mountView(document.body)
+    const store = useGameStore()
+    store.newGame(42)
+    for (let i = 0; i < moves; i++) store.clickStock()
+    await mobileMenuToggle(wrapper).trigger('click')
+    await wrapper.get('.mobile-sidebar-menu [aria-label="Restart"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    return { wrapper, store }
+  }
+
+  it('asks before giving up progress, and changes nothing until answered', async () => {
+    const { wrapper, store } = await chooseFromSidebar(2)
+
+    expect(dialog(wrapper).exists()).toBe(true)
+    expect(document.activeElement).toBe(dialog(wrapper).element)
+    expect(store.state.moveCount).toBe(2)
+  })
+
+  it('YES restarts the same seed and closes the sidebar, handing focus to the header button', async () => {
+    const { wrapper, store } = await chooseFromSidebar(2)
+
+    await answer(wrapper, 'YES')
+    await wrapper.vm.$nextTick()
+
+    expect(store.state.seed).toBe(42)
+    expect(store.state.moveCount).toBe(0)
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+    expect(document.activeElement).toBe(headerToggle(wrapper).element)
+  })
+
+  it.each(['NO', 'Escape'])('%s keeps the game, returning focus to the sidebar item', async (how) => {
+    const { wrapper, store, item } = await chooseFromSidebar(2)
+
+    if (how === 'NO') await answer(wrapper, 'NO')
+    else pressEscape()
+    await wrapper.vm.$nextTick()
+
+    expect(store.state.moveCount).toBe(2)
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(aside(wrapper).classes()).toContain('sidebar--open')
+    expect(document.activeElement).toBe(item.element)
+  })
+
+  it('does not ask when there is nothing to lose', async () => {
+    const { wrapper, store } = await chooseFromSidebar(0)
+
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(store.state.seed).toBe(42)
+    expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+  })
+
+  it('works from the mobile menu too, returning focus to the menu button', async () => {
+    const { wrapper, store } = await chooseFromMobileMenu(2)
+    expect(dialog(wrapper).exists()).toBe(true)
+
+    await answer(wrapper, 'YES')
+    await wrapper.vm.$nextTick()
+
+    expect(store.state.seed).toBe(42)
+    expect(store.state.moveCount).toBe(0)
+    expect(document.activeElement).toBe(mobileMenuToggle(wrapper).element)
+  })
+})
+
 describe('GameView save-failure notice', () => {
   it('tells the player when progress could not be saved, without blocking play', async () => {
     const wrapper = mountView()

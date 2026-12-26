@@ -29,10 +29,6 @@ watch(pendingConfirm, focusDialog, { flush: 'post' })
 // this must coerce before checking for blank rather than assuming string.
 const canStartWithSeed = computed(() => String(seedInput.value).trim() !== '')
 
-function needsDiscardConfirmation(): boolean {
-  return store.state.moveCount > 0 && store.state.status !== 'won'
-}
-
 function performStartWithSeed() {
   // Defense in depth alongside the submit button's :disabled binding below —
   // Number('') is 0, a "valid" seed, so an empty field must be rejected
@@ -49,7 +45,7 @@ function performStartWithSeed() {
 
 function startWithSeed() {
   if (!canStartWithSeed.value) return
-  if (needsDiscardConfirmation()) {
+  if (store.hasUnfinishedProgress) {
     pendingConfirm.value = true
     return
   }

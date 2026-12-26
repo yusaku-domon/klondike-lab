@@ -12,6 +12,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Undo, pause/resume (it also pauses by itself when you leave the game), and auto-complete once the board is fully revealed
 - Optional move-navigation hints highlighting legal destinations for the current selection
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)
+- Restart — play the same deal again from the beginning, without counting it as a loss
 - Switchable card designs (Classic, Saul Spatz)
 - Installable, fully offline via a PWA service worker; progress is saved locally between sessions
 

@@ -9,8 +9,8 @@ import AppIcon from './AppIcon.vue'
 // small capsule overlay, not a full-height sliding panel) rather than
 // reusing Sidebar.vue's own markup, per the redesign spec — but it reuses
 // the exact same activeModal wiring one level up in GameView.vue, so
-// Settings/Seed's own event handling is never duplicated.
-const emit = defineEmits<{ select: [item: 'settings' | 'seed'] }>()
+// each item's own event handling is never duplicated.
+const emit = defineEmits<{ select: [item: 'restart' | 'settings' | 'seed'] }>()
 
 const open = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
@@ -19,7 +19,7 @@ const toggleButtonEl = ref<HTMLButtonElement | null>(null)
 function closeAndRestoreFocus() {
   open.value = false
   // Only meaningful when focus had moved into the panel (e.g. Tabbing
-  // through Settings/Seed) — harmless no-op when the toggle button already
+  // through the items) — harmless no-op when the toggle button already
   // has focus, as it does right after the user clicks it to close.
   toggleButtonEl.value?.focus()
 }
@@ -32,9 +32,9 @@ function toggle() {
   }
 }
 
-function select(item: 'settings' | 'seed') {
+function select(item: 'restart' | 'settings' | 'seed') {
   // The chosen item is about to be hidden, so hand focus to the toggle
-  // button first: the modal this opens (see GameView.vue) takes focus from
+  // button first: the dialog this opens (see GameView.vue) takes focus from
   // there, and returns it there on close (see useDialogFocus.ts).
   closeAndRestoreFocus()
   emit('select', item)
@@ -105,6 +105,10 @@ onBeforeUnmount(() => {
     </button>
 
     <nav v-show="open" id="mobile-sidebar-menu-panel" class="menu-panel" aria-label="Sidebar menu">
+      <button type="button" class="menu-item" aria-label="Restart" @click="select('restart')">
+        <AppIcon name="restart" />
+        <span>Restart</span>
+      </button>
       <button type="button" class="menu-item" aria-label="Settings" @click="select('settings')">
         <AppIcon name="settings" />
         <span>Settings</span>
@@ -147,7 +151,8 @@ onBeforeUnmount(() => {
 
   .mobile-sidebar-menu--open {
     width: 4.75rem;
-    height: 10.5rem;
+    /* The toggle, three items and a little room below them. */
+    height: 14rem;
   }
 }
 

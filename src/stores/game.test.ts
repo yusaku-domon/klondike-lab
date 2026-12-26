@@ -70,7 +70,106 @@ describe('useGameStore', () => {
     expect(store.canUndo).toBe(false)
   })
 
+  describe('restart', () => {
+    it('deals the same seed again from the beginning', () => {
+      const store = useGameStore()
+      store.newGame(42)
+      const dealt = store.state
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+      expect(store.state.elapsedSeconds).toBe(3)
+
+      store.restart()
+
+      expect(store.state).toEqual(dealt)
+    })
+
+    it('clears undo and redo, and starts a new epoch', () => {
+      const store = useGameStore()
+      store.clickStock()
+      store.clickStock()
+      store.undo()
+      const epoch = store.gameEpoch
+
+      store.restart()
+
+      expect(store.canUndo).toBe(false)
+      expect(store.canRedo).toBe(false)
+      expect(store.gameEpoch).toBe(epoch + 1)
+    })
+
+    it('waits for the first move before the clock runs again', () => {
+      const store = useGameStore()
+      store.clickStock()
+      store.restart()
+
+      vi.advanceTimersByTime(3000)
+      expect(store.state.elapsedSeconds).toBe(0)
+
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+      expect(store.state.elapsedSeconds).toBe(3)
+    })
+
+    it('leaves a paused game playable', () => {
+      const store = useGameStore()
+      store.clickStock()
+      store.pause()
+
+      store.restart()
+
+      expect(store.state.status).toBe('playing')
+    })
+
+    it('saves the restarted game', () => {
+      const store = useGameStore()
+      store.newGame(42)
+      store.clickStock()
+
+      store.restart()
+
+      setActivePinia(createPinia())
+      const reloaded = useGameStore()
+      expect(reloaded.state.seed).toBe(42)
+      expect(reloaded.state.moveCount).toBe(0)
+    })
+  })
+
+  describe('hasUnfinishedProgress', () => {
+    it.each([
+      { moveCount: 0, status: 'playing', expected: false },
+      { moveCount: 1, status: 'playing', expected: true },
+      { moveCount: 1, status: 'paused', expected: true },
+      { moveCount: 1, status: 'won', expected: false },
+    ] as const)('is $expected after $moveCount moves while $status', ({ moveCount, status, expected }) => {
+      const store = useGameStore()
+      store.state = emptyState({ moveCount, status })
+      expect(store.hasUnfinishedProgress).toBe(expected)
+    })
+  })
+
   describe('seed history recording', () => {
+    it('does not count a restart as a loss', () => {
+      const store = useGameStore()
+      store.state = emptyState({ seed: 111, moveCount: 5, status: 'playing' })
+
+      store.restart()
+
+      expect(store.seedHistory).toEqual([])
+    })
+
+    it('records one loss when a restarted game is then given up', () => {
+      const store = useGameStore()
+      store.newGame(111)
+      store.clickStock()
+      store.restart()
+      store.clickStock()
+
+      store.newGame(222)
+
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'lose' }])
+    })
+
     it('records a loss for an unfinished game when a new one starts', () => {
       const store = useGameStore()
       store.state = emptyState({ seed: 111, moveCount: 5, status: 'playing' })
@@ -141,6 +240,31 @@ describe('useGameStore', () => {
       await done
 
       expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+    })
+
+    it('keeps a win, recorded once, when the won game is restarted', () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+      store.move(winningMove)
+
+      store.restart()
+
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+    })
+
+    it('still counts the win if the game is restarted while the last card is landing', async () => {
+      const store = useGameStore()
+      store.state = oneMoveFromWinning()
+
+      const done = store.autoComplete()
+      expect(store.isWon).toBe(true)
+      store.restart()
+      await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      await done
+
+      expect(store.seedHistory).toEqual([{ seed: 111, result: 'win' }])
+      expect(store.state.moveCount).toBe(0)
+      expect(store.state.status).toBe('playing')
     })
 
     it('records both wins when the same seed is won twice in a row', () => {

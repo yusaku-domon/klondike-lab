@@ -5,6 +5,7 @@ import GameBoard from '../components/GameBoard.vue'
 import GameToolbar from '../components/GameToolbar.vue'
 import MobilePlayBar from '../components/MobilePlayBar.vue'
 import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
+import RestartConfirm from '../components/RestartConfirm.vue'
 import RestoreErrorNotice from '../components/RestoreErrorNotice.vue'
 import SaveErrorNotice from '../components/SaveErrorNotice.vue'
 import SeedModal from '../components/SeedModal.vue'
@@ -12,15 +13,18 @@ import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
 import UpdateNotice from '../components/UpdateNotice.vue'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
+import { useGameStore } from '../stores/game'
 
 useStoredCardImages()
+
+const store = useGameStore()
 
 const sidebarOpen = ref(false)
 // Owned here, not by Sidebar.vue, so both the PC sidebar and
 // MobileSidebarMenu.vue's own mobile capsule can open the same
-// Settings/Seed modals through the same code path — see each component's
-// own @select handler below.
-const activeModal = ref<'settings' | 'seed' | null>(null)
+// dialogs through the same code path — see each component's own @select
+// handler below.
+const activeModal = ref<'restart' | 'settings' | 'seed' | null>(null)
 
 function openSidebar() {
   sidebarOpen.value = true
@@ -34,8 +38,18 @@ function closeSidebar() {
   activeModal.value = null
 }
 
-function openModal(item: 'settings' | 'seed') {
+function handleSelect(item: 'restart' | 'settings' | 'seed') {
+  if (item === 'restart' && !store.hasUnfinishedProgress) {
+    restart()
+    return
+  }
   activeModal.value = item
+}
+
+function restart() {
+  store.restart()
+  // Unlike Settings and Seed, this is done once chosen: show the board.
+  closeSidebar()
 }
 
 function closeModal() {
@@ -45,7 +59,7 @@ function closeModal() {
 
 <template>
   <div class="game-view">
-    <Sidebar :open="sidebarOpen" @close="closeSidebar" @select="openModal" />
+    <Sidebar :open="sidebarOpen" @close="closeSidebar" @select="handleSelect" />
     <GameToolbar :sidebar-open="sidebarOpen" @open-sidebar="openSidebar" />
     <RestoreErrorNotice />
     <SaveErrorNotice />
@@ -53,8 +67,9 @@ function closeModal() {
     <GameBoard />
     <AutoFinishButton :sidebar-open="sidebarOpen" />
     <MobilePlayBar :sidebar-open="sidebarOpen" />
-    <MobileSidebarMenu @select="openModal" />
+    <MobileSidebarMenu @select="handleSelect" />
 
+    <RestartConfirm v-if="activeModal === 'restart'" @confirm="restart" @cancel="closeModal" />
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />
     <SeedModal v-if="activeModal === 'seed'" @close="closeModal" />
   </div>

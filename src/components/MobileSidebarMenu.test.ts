@@ -52,6 +52,16 @@ describe('MobileSidebarMenu', () => {
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
   })
 
+  it('emits select("restart") and collapses when Restart is clicked', async () => {
+    const wrapper = mountMenu()
+    await toggleButton(wrapper).trigger('click')
+
+    await wrapper.get('[aria-label="Restart"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['restart']])
+    expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
+  })
+
   it('emits select("settings") and collapses when Settings is clicked', async () => {
     const wrapper = mountMenu()
     await toggleButton(wrapper).trigger('click')
