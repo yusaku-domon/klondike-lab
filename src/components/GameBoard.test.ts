@@ -152,6 +152,54 @@ describe('GameBoard', () => {
     expect(wrapper.find('.playing-card.selected').exists()).toBe(false)
   })
 
+  describe('clicking a blank part of the board', () => {
+    async function mountWithSelection() {
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState({
+        waste: [createCard('hearts', 5, true)],
+        tableau: [[createCard('clubs', 3, false), createCard('spades', 9, true)], [], [], [], [], [], []],
+      })
+      await wrapper.vm.$nextTick()
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.get('[data-testid="card-hearts-5"]').trigger('click')
+      const isSelected = () =>
+        wrapper.get('[data-testid="card-hearts-5"]').attributes('aria-pressed') === 'true'
+      expect(isSelected()).toBe(true)
+      return { wrapper, store, isSelected }
+    }
+
+    it.each(['.game-board', '.spacer', '.tableau-row', '.tableau-column'])(
+      'clears the selection (%s)',
+      async (selector) => {
+        const { wrapper, store, isSelected } = await mountWithSelection()
+        const before = store.state
+
+        await wrapper.get(selector).trigger('click')
+
+        expect(isSelected()).toBe(false)
+        expect(store.state).toBe(before)
+      },
+    )
+
+    it('keeps the selection when the click lands on a face-down card, which is not blank', async () => {
+      const { wrapper, isSelected } = await mountWithSelection()
+
+      await wrapper.get('[data-testid="card-clubs-3"]').trigger('click')
+
+      expect(isSelected()).toBe(true)
+    })
+
+    it('ignores the click while paused, like all other board input', async () => {
+      const { wrapper, store, isSelected } = await mountWithSelection()
+      store.pause()
+      await wrapper.vm.$nextTick()
+
+      await wrapper.get('.pause-overlay').trigger('click')
+
+      expect(isSelected()).toBe(true)
+    })
+  })
+
   describe('clearing a leftover selection when cards move under it', () => {
     // A selection is a pile position, not a card, so without clearing it
     // would silently carry over to whichever card lands there next.
