@@ -2,7 +2,7 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 
 const FOCUSABLE = ['button', 'input', 'select', 'textarea']
   .map((tag) => `${tag}:not(:disabled)`)
-  .concat('a[href]')
+  .concat('a[href]', '[tabindex="0"]')
   .join(', ')
 
 // Open dialogs, topmost last. Only the topmost reacts to keys, so one
@@ -15,7 +15,9 @@ const openDialogs: symbol[] = []
  * it, and Escape calls `onEscape`; once it goes away, focus returns to where
  * it was. The element needs tabindex="-1" — it takes the initial focus
  * itself, rather than its first button, so that a repeated or stray Enter
- * can't confirm something the player hasn't read yet.
+ * can't confirm something the player hasn't read yet. A dialog with a long
+ * text passes the element that scrolls as `initialFocusEl` instead (with
+ * tabindex="0"), so that the arrow keys work right away.
  *
  * Listens on `document` in the capture phase, so it keeps working if focus
  * drops to <body> (e.g. the focused button was removed or disabled), and
@@ -24,7 +26,11 @@ const openDialogs: symbol[] = []
  * Returns a function that puts focus back on the dialog, for content that
  * replaces the control the player just used.
  */
-export function useDialogFocus(dialogEl: Ref<HTMLElement | null>, onEscape: () => void) {
+export function useDialogFocus(
+  dialogEl: Ref<HTMLElement | null>,
+  onEscape: () => void,
+  initialFocusEl: Ref<HTMLElement | null> = dialogEl,
+) {
   const id = Symbol('dialog')
   let previouslyFocused: HTMLElement | null = null
 
@@ -72,7 +78,7 @@ export function useDialogFocus(dialogEl: Ref<HTMLElement | null>, onEscape: () =
   }
 
   function focusDialog() {
-    dialogEl.value?.focus()
+    initialFocusEl.value?.focus()
   }
 
   watch(dialogEl, (el) => (el ? activate() : deactivate()), { flush: 'post' })

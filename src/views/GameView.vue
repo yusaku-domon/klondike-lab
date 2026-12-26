@@ -5,6 +5,7 @@ import GameBoard from '../components/GameBoard.vue'
 import GameToolbar from '../components/GameToolbar.vue'
 import MobilePlayBar from '../components/MobilePlayBar.vue'
 import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
+import HowToPlayModal from '../components/HowToPlayModal.vue'
 import type { MenuItem } from '../components/menuItem'
 import RestartConfirm from '../components/RestartConfirm.vue'
 import RestoreErrorNotice from '../components/RestoreErrorNotice.vue'
@@ -75,6 +76,7 @@ function closeModal() {
     <StatisticsModal v-if="activeModal === 'statistics'" @close="closeModal" />
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />
     <SeedModal v-if="activeModal === 'seed'" @close="closeModal" />
+    <HowToPlayModal v-if="activeModal === 'how-to-play'" @close="closeModal" />
   </div>
 </template>
 
