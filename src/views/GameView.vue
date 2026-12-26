@@ -10,6 +10,9 @@ import SaveErrorNotice from '../components/SaveErrorNotice.vue'
 import SeedModal from '../components/SeedModal.vue'
 import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
+import { useStoredCardImages } from '../composables/useStoredCardImages'
+
+useStoredCardImages()
 
 const sidebarOpen = ref(false)
 // Owned here, not by Sidebar.vue, so both the PC sidebar and

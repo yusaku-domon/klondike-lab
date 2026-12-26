@@ -30,16 +30,18 @@ export default defineConfig({
         // 'classic', which is plain CSS/text and ships no images at all) —
         // eagerly precaching it would make every first-time visitor download
         // 5MB+ of cards they may never switch to. Excluded here and instead
-        // cached on demand below, so the cost is only paid by someone who
-        // actually picks this design.
+        // stored by the page once someone actually picks this design (see
+        // src/cardImages.ts); the rule below serves them from there.
         globIgnores: ['**/cards/saulspatz/**'],
         runtimeCaching: [
           {
             urlPattern: /\/cards\/saulspatz\/.*\.svg$/,
             handler: 'CacheFirst',
             options: {
+              // Must match CARD_IMAGE_CACHE in src/cardImages.ts. No
+              // expiration: a fixed set of 53 files that never change, and
+              // an expired one would be missing offline.
               cacheName: 'saulspatz-cards',
-              expiration: { maxEntries: 53, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
