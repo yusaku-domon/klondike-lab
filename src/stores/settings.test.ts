@@ -62,11 +62,22 @@ describe('useSettingsStore', () => {
     expect(loadSettings().moveNavigationEnabled).toBe(false)
   })
 
+  it('setCardBack updates state and persists', () => {
+    const store = useSettingsStore()
+    expect(store.cardBack).toBe('dotted-lattice')
+
+    store.setCardBack('lattice')
+
+    expect(store.cardBack).toBe('lattice')
+    expect(loadSettings().cardBack).toBe('lattice')
+  })
+
   it('setDeckOnRight updates state and persists, and no other setting undoes it', () => {
     const store = useSettingsStore()
     expect(store.deckOnRight).toBe(false)
 
     store.setDeckOnRight(true)
+    store.setCardBack('diamonds')
     store.setCardDesign('saulspatz')
     store.setMoveNavigationEnabled(false)
 
@@ -75,6 +86,7 @@ describe('useSettingsStore', () => {
       moveNavigationEnabled: false,
       deckOnRight: true,
       cardDesign: 'saulspatz',
+      cardBack: 'diamonds',
     })
   })
 })

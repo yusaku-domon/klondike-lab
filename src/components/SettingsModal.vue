@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
-import type { CardDesign } from '../persistence/settingsStorage'
+import { createCard } from '../domain/cards'
+import { CARD_BACKS, type CardBack, type CardDesign } from '../persistence/settingsStorage'
 import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
+import PlayingCard from './PlayingCard.vue'
 
 const settings = useSettingsStore()
 const emit = defineEmits<{ close: [] }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
 useDialogFocus(dialogEl, () => emit('close'))
+
+const BACK_NAMES: Record<CardBack, string> = {
+  lattice: 'Lattice',
+  diamonds: 'Diamonds',
+  'dotted-lattice': 'Dotted lattice',
+}
+// Any card will do: only its back shows.
+const faceDownCard = createCard('spades', 1, false)
 </script>
 
 <template>
@@ -55,6 +65,31 @@ useDialogFocus(dialogEl, () => emit('close'))
           <option value="saulspatz">Saul Spatz</option>
         </select>
       </label>
+
+      <!-- Shown rather than named: a pattern is quicker to see than to read. -->
+      <fieldset v-if="settings.cardDesign === 'classic'" class="setting-row back-row">
+        <legend class="visually-hidden">Card Back</legend>
+        <span aria-hidden="true">
+          Card Back
+          <span class="back-name">{{ BACK_NAMES[settings.cardBack] }}</span>
+        </span>
+        <span class="backs">
+          <label v-for="back in CARD_BACKS" :key="back" class="back">
+            <input
+              type="radio"
+              name="card-back"
+              class="visually-hidden"
+              :aria-label="BACK_NAMES[back]"
+              :checked="settings.cardBack === back"
+              @change="settings.setCardBack(back)"
+            />
+            <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
+            <span v-if="settings.cardBack === back" class="back-check">
+              <AppIcon name="check" />
+            </span>
+          </label>
+        </span>
+      </fieldset>
     </div>
   </div>
 </template>
@@ -73,6 +108,82 @@ useDialogFocus(dialogEl, () => emit('close'))
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.back-row {
+  /* Less than the other rows, for the narrowest phones. */
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.625rem 0 0;
+  border: none;
+  cursor: default;
+}
+
+/* Miniature cards, as in HowToPlayModal.vue: the sizes derived from the
+   width have to be repeated. Just wide enough to tap. */
+.backs {
+  --card-width: 2.75rem;
+  --card-height: calc(var(--card-width) * 13 / 9);
+  --card-radius: calc(var(--card-width) * 0.12);
+  display: flex;
+  gap: 0.75rem;
+}
+
+.back {
+  position: relative;
+  border-radius: var(--card-radius);
+  cursor: pointer;
+}
+
+.back:has(:checked) {
+  box-shadow:
+    0 0 0 2px var(--glass-deep),
+    0 0 0 5px #7df0d2;
+}
+
+.back-check {
+  position: absolute;
+  right: -0.5rem;
+  bottom: -0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: #7df0d2;
+  color: var(--color-ink);
+}
+
+.back-check .app-icon {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 3;
+}
+
+.back-name {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  color: var(--color-text-on-dark-soft);
+  /* Two words fit under each other on the narrowest phones. */
+  white-space: normal;
+}
+
+.back:has(:focus-visible) {
+  outline: 2px solid var(--color-text-on-dark);
+  outline-offset: 6px;
+}
+
+/* Still there for the keyboard and screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Still a checkbox, only drawn as a switch. */
@@ -131,6 +242,11 @@ useDialogFocus(dialogEl, () => emit('close'))
 
 /* The switch is drawn with backgrounds, which forced colors remove. */
 @media (forced-colors: active) {
+  .back:has(:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
   .toggle {
     appearance: auto;
   }

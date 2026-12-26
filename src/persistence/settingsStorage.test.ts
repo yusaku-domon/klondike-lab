@@ -8,21 +8,26 @@ beforeEach(() => {
 
 describe('saveSettings / loadSettings round trip', () => {
   it('restores identical settings after saving', () => {
-    expect(saveSettings({ moveNavigationEnabled: false, deckOnRight: true, cardDesign: 'classic' })).toBe(true)
-    expect(loadSettings()).toEqual({ moveNavigationEnabled: false, deckOnRight: true, cardDesign: 'classic' })
+    expect(saveSettings({ ...DEFAULT_SETTINGS, moveNavigationEnabled: false })).toBe(true)
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, moveNavigationEnabled: false })
   })
 
   it('restores true just as reliably as false', () => {
-    saveSettings({ moveNavigationEnabled: true, deckOnRight: false, cardDesign: 'classic' })
-    expect(loadSettings()).toEqual({ moveNavigationEnabled: true, deckOnRight: false, cardDesign: 'classic' })
+    saveSettings({ ...DEFAULT_SETTINGS, moveNavigationEnabled: true })
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, moveNavigationEnabled: true })
   })
 
   it('round-trips each card design', () => {
     for (const cardDesign of ['classic', 'saulspatz'] as const) {
-      saveSettings({ moveNavigationEnabled: true, deckOnRight: false, cardDesign })
+      saveSettings({ ...DEFAULT_SETTINGS, cardDesign })
       expect(loadSettings().cardDesign).toBe(cardDesign)
     }
   })
+})
+
+it.each(['lattice', 'diamonds', 'dotted-lattice'] as const)('round-trips the card back %s', (cardBack) => {
+  saveSettings({ ...DEFAULT_SETTINGS, cardBack })
+  expect(loadSettings().cardBack).toBe(cardBack)
 })
 
 describe('loadSettings', () => {
@@ -53,7 +58,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight existed', () => {
+  it('keeps the settings saved before deckOnRight and cardBack existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -62,18 +67,25 @@ describe('loadSettings', () => {
       moveNavigationEnabled: false,
       deckOnRight: false,
       cardDesign: 'saulspatz',
+      cardBack: 'dotted-lattice',
     })
   })
 
   it('replaces only the setting that is broken', () => {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ moveNavigationEnabled: false, deckOnRight: 'left', cardDesign: 'saulspatz' }),
+      JSON.stringify({
+        moveNavigationEnabled: false,
+        deckOnRight: 'left',
+        cardDesign: 'saulspatz',
+        cardBack: 'plaid',
+      }),
     )
     expect(loadSettings()).toEqual({
       moveNavigationEnabled: false,
       deckOnRight: false,
       cardDesign: 'saulspatz',
+      cardBack: 'dotted-lattice',
     })
   })
 
@@ -90,9 +102,9 @@ describe('saveSettings', () => {
     })
 
     expect(() =>
-      saveSettings({ moveNavigationEnabled: true, deckOnRight: false, cardDesign: 'classic' }),
+      saveSettings({ ...DEFAULT_SETTINGS, moveNavigationEnabled: true }),
     ).not.toThrow()
-    expect(saveSettings({ moveNavigationEnabled: true, deckOnRight: true, cardDesign: 'classic' })).toBe(false)
+    expect(saveSettings({ ...DEFAULT_SETTINGS, deckOnRight: true })).toBe(false)
 
     setItemSpy.mockRestore()
   })

@@ -1,18 +1,25 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { loadSettings, saveSettings, type CardDesign } from '../persistence/settingsStorage'
+import {
+  loadSettings,
+  saveSettings,
+  type CardBack,
+  type CardDesign,
+} from '../persistence/settingsStorage'
 
 export const useSettingsStore = defineStore('settings', () => {
   const initial = loadSettings()
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const deckOnRight = ref(initial.deckOnRight)
   const cardDesign = ref<CardDesign>(initial.cardDesign)
+  const cardBack = ref<CardBack>(initial.cardBack)
 
   function save() {
     saveSettings({
       moveNavigationEnabled: moveNavigationEnabled.value,
       deckOnRight: deckOnRight.value,
       cardDesign: cardDesign.value,
+      cardBack: cardBack.value,
     })
   }
 
@@ -31,6 +38,11 @@ export const useSettingsStore = defineStore('settings', () => {
     save()
   }
 
+  function setCardBack(value: CardBack) {
+    cardBack.value = value
+    save()
+  }
+
   return {
     moveNavigationEnabled,
     setMoveNavigationEnabled,
@@ -38,5 +50,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setDeckOnRight,
     cardDesign,
     setCardDesign,
+    cardBack,
+    setCardBack,
   }
 })

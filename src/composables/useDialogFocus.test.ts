@@ -86,6 +86,35 @@ describe('useDialogFocus', () => {
     expect(document.activeElement).toBe(text)
   })
 
+  it('knows that Tab stops only once in a group of radio buttons, on the chosen one', async () => {
+    const Choice = defineComponent({
+      setup() {
+        const el = ref<HTMLElement | null>(null)
+        useDialogFocus(el, () => {})
+        return { el }
+      },
+      template: `<div ref="el" tabindex="-1">
+        <button data-testid="close">x</button>
+        <input type="radio" name="back" data-testid="chosen" checked />
+        <input type="radio" name="back" />
+      </div>`,
+    })
+    const wrapper = mount(Choice, { attachTo: document.body })
+    unmount = () => wrapper.unmount()
+    const close = wrapper.get<HTMLElement>('[data-testid="close"]').element
+    const chosen = wrapper.get<HTMLElement>('[data-testid="chosen"]').element
+
+    await nextTick()
+
+    // The browser would skip the last radio button and leave the dialog.
+    chosen.focus()
+    expect(press('Tab').defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(close)
+
+    press('Tab', { shiftKey: true })
+    expect(document.activeElement).toBe(chosen)
+  })
+
   it('wraps Tab at both ends, skipping disabled controls', async () => {
     const { el, show } = await mountHost()
     await show({ outer: true })

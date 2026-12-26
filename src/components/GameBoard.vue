@@ -672,6 +672,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
           :destination-highlights="destinationCardHighlights"
           :animation-duration-ms="cardAnimationDurationMs"
           :card-design="settings.cardDesign"
+          :card-back="settings.cardBack"
         />
       </div>
     </div>

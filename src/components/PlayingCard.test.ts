@@ -28,6 +28,23 @@ describe('PlayingCard', () => {
     })
   })
 
+  describe('cardBack', () => {
+    it.each(['lattice', 'diamonds', 'dotted-lattice'] as const)('draws the %s back on a face-down card', (cardBack) => {
+      const wrapper = mount(PlayingCard, { props: { card: createCard('spades', 5, false), cardBack } })
+      expect(wrapper.classes()).toContain(`back-${cardBack}`)
+    })
+
+    it('has the dotted lattice unless told otherwise', () => {
+      const wrapper = mount(PlayingCard, { props: { card: createCard('spades', 5, false) } })
+      expect(wrapper.classes()).toContain('back-dotted-lattice')
+    })
+
+    it('leaves a face-up card alone', () => {
+      const wrapper = mount(PlayingCard, { props: { card: createCard('spades', 5, true), cardBack: 'diamonds' } })
+      expect(wrapper.classes().some((name) => name.startsWith('back-'))).toBe(false)
+    })
+  })
+
   describe('an image that cannot be loaded', () => {
     const mountCard = (faceUp = true) =>
       mount(PlayingCard, { props: { card: createCard('spades', 12, faceUp), cardDesign: 'saulspatz' } })

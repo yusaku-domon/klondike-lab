@@ -5,6 +5,7 @@
 // button around it.
 const ICONS = {
   menu: 'M4 7h16M4 12h16M4 17h10',
+  check: 'm5 12.5 5 5L19 7.5',
   close: 'M6 6l12 12M18 6 6 18',
   plus: 'M12 5v14M5 12h14',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
