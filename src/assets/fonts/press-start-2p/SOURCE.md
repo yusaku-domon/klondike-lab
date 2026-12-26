@@ -6,7 +6,7 @@ canonical repository:
 https://github.com/google/fonts/blob/main/ofl/pressstart2p/PressStart2P-Regular.ttf
 
 Designed by CodeMan38, based on the font used in 1980s Namco arcade
-games. Used here for the win-banner title only.
+games. Used here for the win and pause titles and for icon-like buttons.
 
 ## License
 
