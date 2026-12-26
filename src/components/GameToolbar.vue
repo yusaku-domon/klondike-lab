@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { useGameStore } from '../stores/game'
 import SidebarToggleIcon from './SidebarToggleIcon.vue'
 
-defineProps<{ sidebarOpen: boolean }>()
+const props = defineProps<{ sidebarOpen: boolean }>()
 defineEmits<{ 'open-sidebar': [] }>()
 
 const store = useGameStore()
+
+// The other half of Sidebar.vue's focus handling: closing the panel removes
+// whatever had focus inside it, so take it back here — unless the player
+// had already moved on to something else, like a card.
+const sidebarToggleEl = ref<HTMLButtonElement | null>(null)
+watch(
+  () => props.sidebarOpen,
+  (open) => {
+    if (!open && document.activeElement === document.body) sidebarToggleEl.value?.focus()
+  },
+  { flush: 'post' },
+)
+
 // Whether the New-Game discard-confirmation overlay below is showing — set
 // instead of switching games immediately whenever there's real, unfinished
 // progress (moved at least once, not already won) that would otherwise be
@@ -112,6 +125,7 @@ const formattedElapsed = computed(() => {
            can never actually open on mobile, so nothing else about it needs
            to change there. -->
       <button
+        ref="sidebarToggleEl"
         type="button"
         class="btn sidebar-toggle sidebar-toggle--pc"
         aria-label="Open sidebar"

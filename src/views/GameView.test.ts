@@ -108,6 +108,55 @@ describe('GameView sidebar integration', () => {
     expect(headerToggle(wrapper).attributes('inert')).toBeUndefined()
   })
 
+  describe('keyboard focus', () => {
+    function pressEscape() {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    }
+
+    async function openWithFocus() {
+      const wrapper = mountView(document.body)
+      const toggle = headerToggle(wrapper).element as HTMLElement
+      toggle.focus()
+      await headerToggle(wrapper).trigger('click')
+      await wrapper.vm.$nextTick()
+      return { wrapper, toggle }
+    }
+
+    it('moves into the panel on open, since the button used becomes inert', async () => {
+      const { wrapper } = await openWithFocus()
+      expect(document.activeElement).toBe(panelClose(wrapper).element)
+    })
+
+    it('returns to the header button when closed via the in-panel button', async () => {
+      const { wrapper, toggle } = await openWithFocus()
+      await panelClose(wrapper).trigger('click')
+      await wrapper.vm.$nextTick()
+      expect(document.activeElement).toBe(toggle)
+    })
+
+    it('returns to the header button when closed via Escape', async () => {
+      const { wrapper, toggle } = await openWithFocus()
+      pressEscape()
+      await wrapper.vm.$nextTick()
+      expect(document.activeElement).toBe(toggle)
+    })
+
+    it('leaves focus alone on close if it had already moved elsewhere', async () => {
+      const { wrapper } = await openWithFocus()
+      const stock = wrapper.get<HTMLElement>('[data-testid="stock-pile"]').element
+      stock.focus()
+      pressEscape()
+      await wrapper.vm.$nextTick()
+      expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+      expect(document.activeElement).toBe(stock)
+    })
+
+    it('does not take focus on page load', () => {
+      mountView(document.body)
+      expect(document.activeElement).toBe(document.body)
+    })
+  })
+
   it('survives repeated open/close cycles', async () => {
     const wrapper = mountView()
 

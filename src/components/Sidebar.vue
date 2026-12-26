@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import SidebarToggleIcon from './SidebarToggleIcon.vue'
 
 const props = defineProps<{ open: boolean }>()
@@ -22,6 +22,18 @@ watch(
   },
 )
 
+// The header button that opened the panel is inert by now, which drops its
+// focus, so carry it into the panel. preventScroll: the panel is still
+// off-screen at the start of its slide.
+const closeButtonEl = ref<HTMLButtonElement | null>(null)
+watch(
+  () => props.open,
+  (open) => {
+    if (open) closeButtonEl.value?.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
+
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleKeydown)
 })
@@ -35,6 +47,7 @@ onBeforeUnmount(() => {
          zero risk of drifting out of sync. -->
     <button
       v-if="open"
+      ref="closeButtonEl"
       type="button"
       class="btn sidebar-toggle sidebar-close"
       aria-label="Close sidebar"
@@ -87,6 +100,12 @@ onBeforeUnmount(() => {
   transform: translateX(-100%);
   transition: transform 0.25s ease;
   overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
 }
 
 /* Root cause of a reported dark line down the left/top edge of the game

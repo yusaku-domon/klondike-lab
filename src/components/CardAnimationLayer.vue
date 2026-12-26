@@ -124,4 +124,13 @@ const cardsById = computed<Map<string, Card>>(() => {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   will-change: transform;
 }
+
+/* Cards jump straight to their new place. The store's input lock and
+   auto-complete pacing still use the same durations, so auto-complete stays
+   easy to follow: one card at a time, just without the slide. */
+@media (prefers-reduced-motion: reduce) {
+  .card-wrapper {
+    transition-property: none;
+  }
+}
 </style>
