@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { autoCompleteSteps } from '../domain/autoComplete'
 import { createCard, RANKS, SUITS, type Suit } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
@@ -11,7 +11,7 @@ import {
   type PileRef,
 } from '../domain/moves'
 import { emptyState } from '../testFixtures'
-import { clearGame, isValidGameState, loadGame, saveGame, STORAGE_KEY } from './gameStorage'
+import { isValidGameState, loadGame, saveGame, STORAGE_KEY } from './gameStorage'
 
 beforeEach(() => {
   localStorage.clear()
@@ -183,13 +183,30 @@ describe('saveGame', () => {
   })
 })
 
-describe('clearGame', () => {
-  it('removes the saved game', () => {
-    saveGame(createInitialGameState(1))
-    expect(loadGame().status).toBe('restored')
+// Raising one of these numbers must be enough: new games carry it, and are
+// restored; games from before it are not.
+describe.each([
+  ['SCORING_VERSION', '../domain/scoring', 'scoringVersion'],
+  ['SHUFFLE_VERSION', '../domain/shuffle', 'shuffleVersion'],
+] as const)('after raising %s', (constant, module, field) => {
+  afterEach(() => {
+    vi.doUnmock(module)
+    vi.resetModules()
+  })
 
-    clearGame()
+  it('restores new games, but not older ones', async () => {
+    const older = createInitialGameState(1)
+    vi.resetModules()
+    vi.doMock(module, async (importOriginal) => ({ ...(await importOriginal<object>()), [constant]: 2 }))
+    const deal = await import('../domain/deal')
+    const storage = await import('./gameStorage')
 
-    expect(loadGame()).toEqual({ status: 'none' })
+    const state = deal.createInitialGameState(1)
+    expect(state[field]).toBe(2)
+    storage.saveGame(state)
+    expect(storage.loadGame()).toEqual({ status: 'restored', state })
+
+    storage.saveGame(older)
+    expect(storage.loadGame()).toEqual({ status: 'invalid' })
   })
 })

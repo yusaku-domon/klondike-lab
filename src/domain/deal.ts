@@ -1,5 +1,6 @@
 import type { Card, Suit } from './cards'
 import { createStandardDeck } from './deck'
+import { SCORING_VERSION } from './scoring'
 import { SHUFFLE_VERSION, shuffleDeck, type ShuffleSeed } from './shuffle'
 
 export type GameStatus = 'playing' | 'paused' | 'won'
@@ -7,8 +8,8 @@ export type GameStatus = 'playing' | 'paused' | 'won'
 export interface GameState {
   schemaVersion: 1
   rulesVersion: 1
-  shuffleVersion: 1
-  scoringVersion: 1
+  shuffleVersion: typeof SHUFFLE_VERSION
+  scoringVersion: typeof SCORING_VERSION
   seed: number
   stock: Card[]
   waste: Card[]
@@ -42,7 +43,7 @@ export function createInitialGameState(seed: ShuffleSeed): GameState {
     schemaVersion: 1,
     rulesVersion: 1,
     shuffleVersion: SHUFFLE_VERSION,
-    scoringVersion: 1,
+    scoringVersion: SCORING_VERSION,
     seed,
     stock,
     waste: [],

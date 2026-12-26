@@ -121,10 +121,3 @@ function simpleSteps(state: GameState): GameState[] {
 export function autoCompleteSteps(state: GameState): GameState[] {
   return plannedSteps(state) ?? simpleSteps(state)
 }
-
-/** The final state after every step in `autoCompleteSteps` — for callers
- * that only want the end result and don't need the intermediate states. */
-export function autoCompleteAll(state: GameState): GameState {
-  const steps = autoCompleteSteps(state)
-  return steps.length > 0 ? steps[steps.length - 1]! : state
-}
