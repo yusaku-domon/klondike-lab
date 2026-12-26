@@ -1,3 +1,4 @@
+import { planAutoComplete } from './autoCompletePlan'
 import type { GameState } from './deal'
 import { applyMove, clickStock, type MoveCommand } from './moves'
 import { canPlaceOnFoundation } from './rules'
@@ -15,9 +16,9 @@ export function isFullyRevealed(state: GameState): boolean {
 
 /**
  * Auto-complete is only offered once the board is fully revealed AND the
- * game is actually playing. This is a mechanical shortcut for moves the
- * player could already see and make themselves — not a solver — so it
- * deliberately does not search or backtrack.
+ * game is actually playing. From there every board can be won: the lowest
+ * card left is always either on top of its column or somewhere in the
+ * stock/waste, which can be cycled through without limit.
  */
 export function canAutoComplete(state: GameState): boolean {
   return state.status === 'playing' && isFullyRevealed(state)
@@ -46,26 +47,37 @@ function findNextFoundationMove(state: GameState): MoveCommand | null {
   return null
 }
 
+/** The planned shortest finish as states, or null without a usable plan. */
+function plannedSteps(state: GameState): GameState[] | null {
+  if (!isFullyRevealed(state)) return null
+  const plan = planAutoComplete(state)
+  if (!plan) return null
+
+  const steps: GameState[] = []
+  let current = state
+  for (const action of plan) {
+    const next = action.type === 'stock' ? clickStock(current) : applyMove(current, action.command)
+    // The plan is made on a simplified board; the real rules have the
+    // final say on every move.
+    if (next === current) return null
+    current = next
+    steps.push(current)
+  }
+  return steps
+}
+
 /**
- * Repeatedly sends any waste/tableau top card that is immediately eligible
- * for its foundation. Since every tableau card is already face up, this
- * never needs to guess or try alternatives about tableau order — but the
- * stock/waste can still be hiding a needed card beneath its current top
+ * The fallback for the few boards where finding the shortest finish takes
+ * too long. Repeatedly sends any waste/tableau top card that is immediately
+ * eligible for its foundation, and nothing else. The stock/waste can still
+ * be hiding a needed card beneath its current top
  * (or behind other undrawn stock cards). clickStock (draw, or recycle-then-
  * redraw once the stock runs out) is the only way to bring each of those
  * cards to the top in turn, so this interleaves that cycling with
- * foundation checks until either progress dries up for a full lap through
- * the combined stock+waste pile (genuinely stuck — a poorly-ordered pile
- * can still block itself) or nothing is left to draw.
- *
- * Returns every intermediate state along the way (one entry per atomic
- * foundation move or stock click), not just the final result, so a caller
- * can play them back one at a time — e.g. to animate each card's move
- * individually instead of jumping straight to the end state. Purely a
- * state-transition sequence: doesn't know or care whether/how a caller
- * paces or displays it.
+ * foundation checks until nothing is left to draw. (It also stops after a
+ * full lap without progress, which a real game can't get to.)
  */
-export function autoCompleteSteps(state: GameState): GameState[] {
+function simpleSteps(state: GameState): GameState[] {
   const steps: GameState[] = []
   let current = state
   let drawsSinceProgress = 0
@@ -93,6 +105,21 @@ export function autoCompleteSteps(state: GameState): GameState[] {
     steps.push(current)
     drawsSinceProgress += 1
   }
+}
+
+/**
+ * Finishes the game in the fewest moves, scored by the normal rules like
+ * any other moves.
+ *
+ * Returns every intermediate state along the way (one entry per atomic
+ * foundation move or stock click), not just the final result, so a caller
+ * can play them back one at a time — e.g. to animate each card's move
+ * individually instead of jumping straight to the end state. Purely a
+ * state-transition sequence: doesn't know or care whether/how a caller
+ * paces or displays it.
+ */
+export function autoCompleteSteps(state: GameState): GameState[] {
+  return plannedSteps(state) ?? simpleSteps(state)
 }
 
 /** The final state after every step in `autoCompleteSteps` — for callers

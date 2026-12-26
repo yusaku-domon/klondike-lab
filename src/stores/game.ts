@@ -6,7 +6,12 @@ import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
 import { loadGame, saveGame } from '../persistence/gameStorage'
-import { loadSeedHistory, recordSeedResult, type SeedHistoryEntry } from '../persistence/seedHistoryStorage'
+import {
+  loadSeedHistory,
+  recordSeedResult,
+  type SeedHistoryEntry,
+  type SeedResult,
+} from '../persistence/seedHistoryStorage'
 
 export const MAX_UNDO_HISTORY = 100
 const ELAPSED_SECONDS_SAVE_INTERVAL_TICKS = 10
@@ -155,6 +160,10 @@ export const useGameStore = defineStore('game', () => {
     }
   }
 
+  function recordResult(result: SeedResult) {
+    seedHistory.value = recordSeedResult(state.value.seed, result)
+  }
+
   function applyIfChanged(next: GameState): boolean {
     const previous = state.value
     if (next === previous) return false
@@ -165,19 +174,24 @@ export const useGameStore = defineStore('game', () => {
     redoHistory.value = []
     state.value = next
     persist()
+    if (next.status === 'won') recordResult('win')
     syncTimer()
     triggerMoveAnimation()
     return true
   }
 
   function newGame(seed: ShuffleSeed = generateSeed()) {
-    // Only a game the player actually touched counts as a result worth
-    // recording — a reroll before making a single move isn't a loss, it's
-    // just picking a different deal. Reaching 'won' is the only way to
-    // win; anything else (still playing, or paused) at the moment the
-    // player moves on counts as a loss.
-    if (state.value.moveCount > 0) {
-      seedHistory.value = recordSeedResult(state.value.seed, state.value.status === 'won' ? 'win' : 'lose')
+    if (state.value.status === 'won') {
+      // Normally recorded already, the moment it was won. Not so if this
+      // cuts off auto-complete just as its last card lands, or if the game
+      // was won in an older version that only recorded results here.
+      const latest = seedHistory.value[0]
+      if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
+    } else if (state.value.moveCount > 0) {
+      // Moving on from an unfinished game is a loss — but only once it was
+      // actually touched: a reroll before making a single move is just
+      // picking a different deal.
+      recordResult('lose')
     }
     state.value = createInitialGameState(seed)
     history.value = []
@@ -269,6 +283,7 @@ export const useGameStore = defineStore('game', () => {
     // action (as one atomic undo step), so any pending redo is stale.
     redoHistory.value = []
     persist()
+    if (state.value.status === 'won') recordResult('win')
     // Cleared before syncTimer() so it can actually restart the clock now
     // that the cascade is genuinely finished (syncTimer() itself refuses
     // to run while isAutoCompletingRef is still true).
