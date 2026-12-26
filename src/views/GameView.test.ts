@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { STORAGE_KEY } from '../persistence/gameStorage'
 import { useGameStore } from '../stores/game'
 import GameView from './GameView.vue'
 
@@ -216,5 +217,26 @@ describe('GameView save-failure notice', () => {
       broken.mockRestore()
       wrapper.unmount()
     }
+  })
+})
+
+describe('GameView broken-save notice', () => {
+  it('explains that the saved game was replaced, and can be dismissed', async () => {
+    localStorage.setItem(STORAGE_KEY, '{not valid json')
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain("Your saved game couldn't be restored")
+    await wrapper.get('button[aria-label="Dismiss"]').trigger('click')
+    expect(wrapper.text()).not.toContain("Your saved game couldn't be restored")
+    wrapper.unmount()
+  })
+
+  it('shows nothing on a first visit', async () => {
+    const wrapper = mountView()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.notice-bar').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
