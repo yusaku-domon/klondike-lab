@@ -6,6 +6,7 @@ import { SUITS } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
+import { addLoss, addWin, type Statistics } from '../domain/statistics'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
 import {
   loadSeedHistory,
@@ -14,6 +15,11 @@ import {
   type SeedHistoryEntry,
   type SeedResult,
 } from '../persistence/seedHistoryStorage'
+import {
+  loadStatistics,
+  saveStatistics,
+  STATISTICS_STORAGE_KEY,
+} from '../persistence/statisticsStorage'
 
 export const MAX_UNDO_HISTORY = 100
 const ELAPSED_SECONDS_SAVE_INTERVAL_TICKS = 10
@@ -48,6 +54,7 @@ export const useGameStore = defineStore('game', () => {
   // both stacks empty.
   const redoHistory = shallowRef<GameState[]>([])
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
+  const statistics = shallowRef<Statistics>(loadStatistics())
 
   // Bumped by newGame() and restart(), and when another tab's progress
   // replaces the board (see adoptNewerSave), never by a move/undo. UI
@@ -62,6 +69,10 @@ export const useGameStore = defineStore('game', () => {
   const hasUnfinishedProgress = computed(
     () => state.value.moveCount > 0 && state.value.status !== 'won',
   )
+
+  /** Whether this deal was ever played on. Undoing every move takes
+   * moveCount back to 0, but not the time. */
+  const hasStarted = computed(() => state.value.moveCount > 0 || state.value.elapsedSeconds > 0)
 
   const canUndo = computed(() => history.value.length > 0 && state.value.status === 'playing')
   const canRedo = computed(() => redoHistory.value.length > 0 && state.value.status === 'playing')
@@ -215,15 +226,16 @@ export const useGameStore = defineStore('game', () => {
     // Don't start counting while the player is just looking at a freshly
     // dealt board — the clock begins the moment the first card actually
     // moves (a draw or a move both increment moveCount). Once it has begun
-    // it stays running even if undo brings moveCount back to 0, hence the
-    // elapsedSeconds check. Also never while
-    // an auto-complete cascade is in flight (including while it's paused
-    // partway through) — resume() calls this too, and without the extra
-    // check it would restart the clock for whatever's left of the
+    // it stays running even if undo brings moveCount back to 0. Also never
+    // while an auto-complete cascade is in flight (including while it's
+    // paused partway through) — resume() calls this too, and without the
+    // extra check it would restart the clock for whatever's left of the
     // cascade, undoing the "cascade time never counts" guarantee.
-    const hasStarted = state.value.moveCount > 0 || state.value.elapsedSeconds > 0
     const shouldRun =
-      state.value.status === 'playing' && hasStarted && !isAutoCompletingRef.value && !following
+      state.value.status === 'playing' &&
+      hasStarted.value &&
+      !isAutoCompletingRef.value &&
+      !following
     if (shouldRun && timerHandle === null) {
       timerHandle = setInterval(tick, 1000)
     } else if (!shouldRun) {
@@ -233,6 +245,11 @@ export const useGameStore = defineStore('game', () => {
 
   function recordResult(result: SeedResult) {
     seedHistory.value = recordSeedResult(state.value.seed, result)
+    // From storage, not from this tab's copy: another tab may have added
+    // results that this one, frozen in the background, never heard about.
+    const before = loadStatistics()
+    statistics.value = result === 'win' ? addWin(before, state.value) : addLoss(before)
+    saveStatistics(statistics.value)
   }
 
   function applyIfChanged(next: GameState): boolean {
@@ -260,8 +277,9 @@ export const useGameStore = defineStore('game', () => {
     if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
   }
 
-  function deal(seed: ShuffleSeed) {
-    state.value = createInitialGameState(seed)
+  function deal(seed: ShuffleSeed, replayed: boolean) {
+    const dealt = createInitialGameState(seed)
+    state.value = replayed ? { ...dealt, replayed } : dealt
     history.value = []
     redoHistory.value = []
     restoreFailed.value = false
@@ -279,14 +297,16 @@ export const useGameStore = defineStore('game', () => {
     // actually touched: a reroll before making a single move is just
     // picking a different deal.
     if (hasUnfinishedProgress.value) recordResult('lose')
-    deal(seed)
+    // Copied from the history, most likely: a deal the player has seen.
+    const replayed = seedHistory.value.some((entry) => entry.seed === seed)
+    deal(seed, replayed)
   }
 
   /** The same deal from the beginning. Not a loss: the player is still
    * working on it, and the attempt that settles it is the one recorded. */
   function restart() {
     recordMissedWin()
-    deal(state.value.seed)
+    deal(state.value.seed, hasStarted.value || state.value.replayed === true)
   }
 
   function clickStock() {
@@ -469,6 +489,7 @@ export const useGameStore = defineStore('game', () => {
   function handleStorage(event: StorageEvent) {
     if (event.key === STORAGE_KEY) adoptNewerSave()
     if (event.key === SEED_HISTORY_STORAGE_KEY) seedHistory.value = loadSeedHistory()
+    if (event.key === STATISTICS_STORAGE_KEY) statistics.value = loadStatistics()
   }
 
   if (typeof document !== 'undefined') {
@@ -513,6 +534,7 @@ export const useGameStore = defineStore('game', () => {
   return {
     state,
     seedHistory,
+    statistics,
     saveFailed,
     restoreFailed,
     hasUnfinishedProgress,

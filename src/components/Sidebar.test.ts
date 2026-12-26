@@ -52,6 +52,14 @@ describe('Sidebar', () => {
     expect(wrapper.emitted('select')).toEqual([['restart']])
   })
 
+  it('emits select("statistics") when the Statistics menu item is clicked', async () => {
+    const wrapper = mountSidebar(true)
+
+    await wrapper.get('[aria-label="Statistics"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['statistics']])
+  })
+
   it('emits select("settings") when the Settings menu item is clicked', async () => {
     const wrapper = mountSidebar(true)
 

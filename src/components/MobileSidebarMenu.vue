@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import type { MenuItem } from './menuItem'
 
 // Mobile-only (<=600px) replacement for the PC sidebar at this breakpoint —
 // GameToolbar.vue's own menu button is hidden entirely here (see its
@@ -10,7 +11,7 @@ import AppIcon from './AppIcon.vue'
 // reusing Sidebar.vue's own markup, per the redesign spec — but it reuses
 // the exact same activeModal wiring one level up in GameView.vue, so
 // each item's own event handling is never duplicated.
-const emit = defineEmits<{ select: [item: 'restart' | 'settings' | 'seed'] }>()
+const emit = defineEmits<{ select: [item: MenuItem] }>()
 
 const open = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
@@ -32,7 +33,7 @@ function toggle() {
   }
 }
 
-function select(item: 'restart' | 'settings' | 'seed') {
+function select(item: MenuItem) {
   // The chosen item is about to be hidden, so hand focus to the toggle
   // button first: the dialog this opens (see GameView.vue) takes focus from
   // there, and returns it there on close (see useDialogFocus.ts).
@@ -109,6 +110,10 @@ onBeforeUnmount(() => {
         <AppIcon name="restart" />
         <span>Restart</span>
       </button>
+      <button type="button" class="menu-item" aria-label="Statistics" @click="select('statistics')">
+        <AppIcon name="statistics" />
+        <span>Statistics</span>
+      </button>
       <button type="button" class="menu-item" aria-label="Settings" @click="select('settings')">
         <AppIcon name="settings" />
         <span>Settings</span>
@@ -151,8 +156,8 @@ onBeforeUnmount(() => {
 
   .mobile-sidebar-menu--open {
     width: 4.75rem;
-    /* The toggle, three items and a little room below them. */
-    height: 14rem;
+    /* The toggle, four items and a little room below them. */
+    height: 17.5rem;
   }
 }
 

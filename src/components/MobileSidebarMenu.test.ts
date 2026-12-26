@@ -62,6 +62,16 @@ describe('MobileSidebarMenu', () => {
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
   })
 
+  it('emits select("statistics") and collapses when Statistics is clicked', async () => {
+    const wrapper = mountMenu()
+    await toggleButton(wrapper).trigger('click')
+
+    await wrapper.get('[aria-label="Statistics"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['statistics']])
+    expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
+  })
+
   it('emits select("settings") and collapses when Settings is clicked', async () => {
     const wrapper = mountMenu()
     await toggleButton(wrapper).trigger('click')

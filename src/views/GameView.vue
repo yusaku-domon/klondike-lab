@@ -5,12 +5,14 @@ import GameBoard from '../components/GameBoard.vue'
 import GameToolbar from '../components/GameToolbar.vue'
 import MobilePlayBar from '../components/MobilePlayBar.vue'
 import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
+import type { MenuItem } from '../components/menuItem'
 import RestartConfirm from '../components/RestartConfirm.vue'
 import RestoreErrorNotice from '../components/RestoreErrorNotice.vue'
 import SaveErrorNotice from '../components/SaveErrorNotice.vue'
 import SeedModal from '../components/SeedModal.vue'
 import SettingsModal from '../components/SettingsModal.vue'
 import Sidebar from '../components/Sidebar.vue'
+import StatisticsModal from '../components/StatisticsModal.vue'
 import UpdateNotice from '../components/UpdateNotice.vue'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
 import { useGameStore } from '../stores/game'
@@ -24,7 +26,7 @@ const sidebarOpen = ref(false)
 // MobileSidebarMenu.vue's own mobile capsule can open the same
 // dialogs through the same code path — see each component's own @select
 // handler below.
-const activeModal = ref<'restart' | 'settings' | 'seed' | null>(null)
+const activeModal = ref<MenuItem | null>(null)
 
 function openSidebar() {
   sidebarOpen.value = true
@@ -38,7 +40,7 @@ function closeSidebar() {
   activeModal.value = null
 }
 
-function handleSelect(item: 'restart' | 'settings' | 'seed') {
+function handleSelect(item: MenuItem) {
   if (item === 'restart' && !store.hasUnfinishedProgress) {
     restart()
     return
@@ -48,7 +50,7 @@ function handleSelect(item: 'restart' | 'settings' | 'seed') {
 
 function restart() {
   store.restart()
-  // Unlike Settings and Seed, this is done once chosen: show the board.
+  // Unlike the other items, this is done once chosen: show the board.
   closeSidebar()
 }
 
@@ -70,6 +72,7 @@ function closeModal() {
     <MobileSidebarMenu @select="handleSelect" />
 
     <RestartConfirm v-if="activeModal === 'restart'" @confirm="restart" @cancel="closeModal" />
+    <StatisticsModal v-if="activeModal === 'statistics'" @close="closeModal" />
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />
     <SeedModal v-if="activeModal === 'seed'" @close="closeModal" />
   </div>

@@ -203,6 +203,15 @@ describe('GameView modal integration', () => {
     expect(wrapper.find('[aria-label="Seed"][aria-modal="true"]').exists()).toBe(true)
   })
 
+  it('opens Statistics via the PC sidebar panel', async () => {
+    const wrapper = mountView()
+    await headerToggle(wrapper).trigger('click')
+
+    await wrapper.get('[aria-label="Statistics"]').trigger('click')
+
+    expect(wrapper.find('[aria-label="Statistics"][aria-modal="true"]').exists()).toBe(true)
+  })
+
   it('opens Settings via MobileSidebarMenu.vue, independent of the PC panel', async () => {
     const wrapper = mountView()
     await mobileMenuToggle(wrapper).trigger('click')
@@ -257,7 +266,7 @@ describe('GameView modal integration', () => {
     expect(aside(wrapper).classes()).not.toContain('sidebar--open')
   })
 
-  it.each(['Settings', 'Seed'])(
+  it.each(['Statistics', 'Settings', 'Seed'])(
     'Escape closes %s opened from the mobile menu, returning focus to the menu button',
     async (label) => {
       const wrapper = mountView(document.body)

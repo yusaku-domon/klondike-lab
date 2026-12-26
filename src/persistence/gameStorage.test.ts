@@ -93,6 +93,16 @@ describe('loadGame', () => {
     expect(loadGame()).toEqual({ status: 'invalid' })
   })
 
+  it.each([true, false, undefined])('accepts replayed: %s', (replayed) => {
+    saveGame({ ...createInitialGameState(1), replayed })
+    expect(loadGame().status).toBe('restored')
+  })
+
+  it('reports invalid when replayed is not a boolean', () => {
+    saveGame({ ...createInitialGameState(1), replayed: 'yes' as unknown as boolean })
+    expect(loadGame()).toEqual({ status: 'invalid' })
+  })
+
   it.each([0, 0xffffffff])('accepts the boundary seed %s', (seed) => {
     saveGame(createInitialGameState(seed))
     expect(loadGame().status).toBe('restored')
