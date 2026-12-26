@@ -11,6 +11,7 @@ defineEmits<{ dismiss: [] }>()
   <div role="status">
     <div v-if="show" class="notice-bar">
       <p class="notice-text"><slot /></p>
+      <slot name="action" />
       <button type="button" class="notice-dismiss" aria-label="Dismiss" @click="$emit('dismiss')">
         ×
       </button>
@@ -30,9 +31,26 @@ defineEmits<{ dismiss: [] }>()
 }
 
 .notice-text {
+  flex: 1;
   margin: 0;
   font-size: 0.9rem;
   line-height: 1.35;
+}
+
+/* A button passed in through the "action" slot. */
+:slotted(.notice-action) {
+  flex: none;
+  min-height: 44px;
+  padding: 0 1rem;
+  appearance: none;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
 }
 
 .notice-dismiss {
@@ -50,6 +68,8 @@ defineEmits<{ dismiss: [] }>()
   cursor: pointer;
 }
 
+:slotted(.notice-action:hover),
+:slotted(.notice-action:active),
 .notice-dismiss:hover,
 .notice-dismiss:active {
   background: rgba(0, 0, 0, 0.08);
