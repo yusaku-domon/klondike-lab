@@ -11,7 +11,7 @@ import {
   type PileRef,
 } from '../domain/moves'
 import { emptyState } from '../testFixtures'
-import { clearGame, isValidGameState, loadGame, saveGame, STORAGE_KEY } from './gameStorage'
+import { isValidGameState, loadGame, saveGame, STORAGE_KEY } from './gameStorage'
 
 beforeEach(() => {
   localStorage.clear()
@@ -180,17 +180,6 @@ describe('saveGame', () => {
     expect(saveGame(state)).toBe(false)
 
     setItemSpy.mockRestore()
-  })
-})
-
-describe('clearGame', () => {
-  it('removes the saved game', () => {
-    saveGame(createInitialGameState(1))
-    expect(loadGame().status).toBe('restored')
-
-    clearGame()
-
-    expect(loadGame()).toEqual({ status: 'none' })
   })
 })
 

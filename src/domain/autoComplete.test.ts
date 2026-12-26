@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Rank } from './cards'
-import { autoCompleteAll, autoCompleteSteps, canAutoComplete } from './autoComplete'
+import type { GameState } from './deal'
+import { autoCompleteSteps, canAutoComplete } from './autoComplete'
 
 // King-to-Ace order so index0 (bottom) is King and the last index (top) is
 // Ace — exposing exactly the next rank each suit's foundation needs.
 const descendingRanks: Rank[] = [...RANKS].reverse()
+
+function finalState(state: GameState): GameState {
+  return autoCompleteSteps(state).at(-1) ?? state
+}
 
 describe('canAutoComplete', () => {
   it('is false while any tableau card is face down', () => {
@@ -58,7 +63,7 @@ describe('canAutoComplete', () => {
   })
 })
 
-describe('autoCompleteAll', () => {
+describe('the board auto-complete ends on', () => {
   it('fully clears a board where every column already exposes the next needed rank', () => {
     const state = emptyState({
       tableau: [
@@ -72,7 +77,7 @@ describe('autoCompleteAll', () => {
       ],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.status).toBe('won')
     expect(result.foundations.clubs).toHaveLength(13)
@@ -84,7 +89,7 @@ describe('autoCompleteAll', () => {
 
   it('prefers the waste top card when it is also eligible', () => {
     const state = emptyState({ waste: [createCard('hearts', 1, true)] })
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
     expect(result.foundations.hearts).toEqual([createCard('hearts', 1, true)])
     expect(result.waste).toEqual([])
   })
@@ -96,7 +101,7 @@ describe('autoCompleteAll', () => {
     const stuckColumn = [createCard('hearts', 1, true), createCard('hearts', 2, true)]
     const state = emptyState({ tableau: [stuckColumn, [], [], [], [], [], []] })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result).toBe(state)
     expect(result.foundations.hearts).toEqual([])
@@ -104,7 +109,7 @@ describe('autoCompleteAll', () => {
 
   it('is a no-op when there is nothing eligible to move', () => {
     const state = emptyState()
-    expect(autoCompleteAll(state)).toBe(state)
+    expect(finalState(state)).toBe(state)
   })
 
   it('cycles the stock to reach a card buried under the waste top', () => {
@@ -116,7 +121,7 @@ describe('autoCompleteAll', () => {
       waste: [createCard('hearts', 1, true), createCard('spades', 13, true)],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.hearts).toEqual([createCard('hearts', 1, true)])
   })
@@ -127,7 +132,7 @@ describe('autoCompleteAll', () => {
       tableau: [[createCard('hearts', 2, true)], [], [], [], [], [], []],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.hearts).toEqual([
       createCard('hearts', 1, true),
@@ -141,7 +146,7 @@ describe('autoCompleteAll', () => {
       waste: [createCard('spades', 13, true), createCard('hearts', 13, true)],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.spades).toEqual([])
     expect(result.foundations.hearts).toEqual([])
@@ -158,7 +163,7 @@ describe('autoCompleteAll', () => {
       waste: stuckCards.map((rank, i) => createCard(suits[i]!, rank, true)),
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(Object.values(result.foundations).every((pile) => pile.length === 0)).toBe(true)
     expect(result.stock.length + result.waste.length).toBe(8)
@@ -175,7 +180,7 @@ describe('autoCompleteAll', () => {
       stock: [createCard('hearts', 8, false), createCard('hearts', 7, false)],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.hearts).toEqual(([1, 2, 3, 4, 5, 6, 7, 8] as const).map((r) => createCard('hearts', r, true)))
     expect(result.stock).toEqual([])
@@ -190,7 +195,7 @@ describe('autoCompleteAll', () => {
       stock: [createCard('spades', 5, false)],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.spades).toEqual(([1, 2, 3, 4, 5, 6] as const).map((r) => createCard('spades', r, true)))
     expect(result.stock).toEqual([])
@@ -210,7 +215,7 @@ describe('autoCompleteAll', () => {
       stock: [createCard('spades', 6, false)],
     })
 
-    const result = autoCompleteAll(state)
+    const result = finalState(state)
 
     expect(result.foundations.clubs).toHaveLength(4)
     expect(result.foundations.diamonds).toHaveLength(2)
@@ -226,26 +231,6 @@ describe('autoCompleteSteps', () => {
   it('is empty when there is nothing eligible to move', () => {
     const state = emptyState()
     expect(autoCompleteSteps(state)).toEqual([])
-  })
-
-  it("its last entry equals autoCompleteAll's result", () => {
-    const state = emptyState({
-      tableau: [
-        descendingRanks.map((rank) => createCard('clubs', rank, true)),
-        descendingRanks.map((rank) => createCard('diamonds', rank, true)),
-        descendingRanks.map((rank) => createCard('hearts', rank, true)),
-        descendingRanks.map((rank) => createCard('spades', rank, true)),
-        [],
-        [],
-        [],
-      ],
-    })
-
-    const steps = autoCompleteSteps(state)
-    const all = autoCompleteAll(state)
-
-    expect(steps.length).toBeGreaterThan(0)
-    expect(steps[steps.length - 1]).toEqual(all)
   })
 
   it('moves exactly one card at a time, each state differing from the previous by a single relocated card', () => {

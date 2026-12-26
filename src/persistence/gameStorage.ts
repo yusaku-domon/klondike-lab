@@ -124,11 +124,3 @@ export function loadGame(): LoadResult {
     return { status: 'invalid' }
   }
 }
-
-export function clearGame(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // Non-fatal: nothing to clean up if storage is unavailable.
-  }
-}
