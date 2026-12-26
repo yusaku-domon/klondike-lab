@@ -96,7 +96,7 @@ describe('GameBoard', () => {
     expect(store.state.moveCount).toBe(moveCountAfterWin)
   })
 
-  it('keeps the board visible (grayed out) and still blocks card operations while paused', async () => {
+  it('hides every card and pile while paused, and blocks card operations', async () => {
     const { wrapper, store } = mountBoard()
     store.state = emptyState({ stock: [createCard('spades', 13, false)] })
     await wrapper.vm.$nextTick()
@@ -104,11 +104,16 @@ describe('GameBoard', () => {
     store.pause()
     await wrapper.vm.$nextTick()
 
-    // The board the player paused on stays visible underneath the overlay...
-    expect(wrapper.find('[data-testid="stock-pile"]').exists()).toBe(true)
+    // Hidden, not merely covered: that also keeps the cards from keyboard
+    // focus and screen readers. Still rendered, so the layout holds still.
+    const hidden = () =>
+      ['.top-row', '.tableau-row', '.card-animation-layer'].map(
+        (selector) => wrapper.get<HTMLElement>(selector).element.style.visibility,
+      )
+    expect(hidden()).toEqual(['hidden', 'hidden', 'hidden'])
     expect(wrapper.find('.pause-overlay').exists()).toBe(true)
 
-    // ...but clicking it still has no effect while paused.
+    // Clicking a pile has no effect while paused either.
     await wrapper.get('[data-testid="stock-pile"]').trigger('click')
     expect(store.state.stock).toHaveLength(1)
 
@@ -120,7 +125,7 @@ describe('GameBoard', () => {
 
     expect(store.state.status).toBe('playing')
     expect(wrapper.find('.pause-overlay').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="stock-pile"]').exists()).toBe(true)
+    expect(hidden()).toEqual(['', '', ''])
   })
 
   it('the pause overlay has no button of its own — just the "Paused" text', async () => {

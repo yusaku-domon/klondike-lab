@@ -525,6 +525,14 @@ function handleBoardClick(event: MouseEvent) {
   selection.value = null
 }
 
+// The clock is stopped while paused, so the cards must not be there to
+// study. visibility rather than just an opaque cover: it also takes them
+// out of the tab order and away from screen readers, while keeping the
+// layout (and the measured slots) exactly as it was.
+const pausedVisibility = computed(() =>
+  store.state.status === 'paused' ? ({ visibility: 'hidden' } as const) : undefined,
+)
+
 function isSelected(target: ClickTarget): boolean {
   const s = selection.value
   if (!s) return false
@@ -572,7 +580,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
     @focusout="syncFocusedCard"
     @keyup="syncFocusedCard"
   >
-    <div class="top-row">
+    <div class="top-row" :style="pausedVisibility">
       <div ref="stockSlotEl" class="pile-slot">
         <StockPile
           :stock-count="store.state.stock.length"
@@ -609,7 +617,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       </div>
     </div>
 
-    <div class="tableau-row">
+    <div class="tableau-row" :style="pausedVisibility">
       <div
         v-for="(column, columnIndex) in store.state.tableau"
         :key="columnIndex"
@@ -632,6 +640,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
     <CardAnimationLayer
       v-if="slotLayout"
+      :style="pausedVisibility"
       :state="store.state"
       :positions="displayedCardPositions"
       :selected-card-ids="selectedCardIds"
@@ -643,8 +652,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       :card-design="settings.cardDesign"
     />
 
-    <!-- Grays out the board in place rather than replacing it, so the
-         player sees exactly the layout they paused on — matching
+    <!-- Darkens the (emptied, see pausedVisibility) board, matching
          .win-banner/.auto-complete-prompt's same overlay-on-top pattern
          below, never shown together since 'paused' is mutually exclusive
          with 'won' and with isPlayable. No button of its own: resuming is
