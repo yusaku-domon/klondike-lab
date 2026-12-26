@@ -39,7 +39,9 @@
      w = (150/13)vw. Below the floor a phone gets a smaller-than-ideal but
      still legible card rather than an ever-shrinking one; above the
      ceiling every value below reduces to today's fixed desktop size. */
-  --card-width: clamp(2rem, calc(150vw / 13), 4.5rem);
+  /* 12vh takes over only on screens under 600px tall, in practice a phone
+     held sideways: at full size a freshly dealt board wouldn't fit. */
+  --card-width: clamp(2rem, min(calc(150vw / 13), 12vh), 4.5rem);
   --card-height: calc(var(--card-width) * 13 / 9);
 
   /* Stacking for whole overlay layers (win banner, prompts, the pause

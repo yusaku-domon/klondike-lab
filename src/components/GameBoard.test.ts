@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { emptyState } from '../testFixtures'
-import { createCard, RANKS, type Card, type Suit } from '../domain/cards'
+import { createCard, RANKS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import { saveGame } from '../persistence/gameStorage'
@@ -1164,6 +1164,73 @@ describe('GameBoard', () => {
 
       await wrapper.get('[data-testid="card-clubs-8"]').trigger('click')
       expect(navClasses(wrapper)).toEqual([])
+    })
+  })
+
+  // Only the arithmetic: whether cards can really be seen and scrolled to
+  // needs a browser, since jsdom lays nothing out.
+  describe('columns taller than the board', () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    async function mountLongColumn(viewportHeight: number) {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const inTableau = this.parentElement?.classList.contains('tableau-row')
+        return this.classList.contains('pile-slot') ? new DOMRect(0, inTableau ? 160 : 0, 72, 104) : new DOMRect()
+      })
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(viewportHeight)
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState({
+        tableau: [
+          [
+            ...RANKS.slice(0, 6).map((rank) => createCard('clubs', rank, false)),
+            ...RANKS.map((rank, i) => createCard(i % 2 ? 'spades' : 'hearts', (14 - rank) as Rank, true)),
+          ],
+          [], [], [], [], [], [],
+        ],
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      return wrapper
+    }
+
+    const ghostTop = (wrapper: ReturnType<typeof mount>, id: string) => {
+      const slot = wrapper.get(`[data-testid="card-${id}"]`).element.closest<HTMLElement>('.card-slot')!
+      return Number(/\* ([\d.]+)/.exec(slot.style.top)![1]) * 104
+    }
+    const shownTop = (wrapper: ReturnType<typeof mount>, label: string) => {
+      const card = wrapper.get(`.card-animation-layer [aria-label="${label}"]`).element
+      return Number(/, ([\d.]+)px/.exec(card.closest<HTMLElement>('.card-wrapper')!.style.transform)![1]) - 160
+    }
+
+    it.each([400, 700, 2000])('draws each card where it can be clicked (board height %s)', async (height) => {
+      const wrapper = await mountLongColumn(height)
+      for (const [id, label] of [['hearts-13', 'K of Hearts'], ['spades-2', '2 of Spades'], ['hearts-1', 'A of Hearts']]) {
+        expect(shownTop(wrapper, label!)).toBeCloseTo(ghostTop(wrapper, id!), 3)
+      }
+    })
+
+    it('closes the column up to fit, and only when it has to', async () => {
+      const lastCardBottom = async (height: number) => {
+        const wrapper = await mountLongColumn(height)
+        return 160 + shownTop(wrapper, 'A of Hearts') + 104
+      }
+      expect(await lastCardBottom(2000)).toBeCloseTo(160 + 18 * 25.6 + 104)
+      expect(await lastCardBottom(700)).toBeCloseTo(700)
+    })
+
+    it('makes a column as tall as its cards, so the board knows to scroll', async () => {
+      const wrapper = await mountLongColumn(400)
+      const height = Number(/\* ([\d.]+)/.exec(wrapper.get<HTMLElement>('.tableau-column').element.style.minHeight)![1])
+      expect(height * 104).toBeCloseTo(ghostTop(wrapper, 'hearts-1') + 104, 3)
+    })
+
+    it('keeps the overlays out of the scrolled area, so they always cover the whole board', async () => {
+      const { wrapper, store } = mountBoard()
+      store.clickStock()
+      store.pause()
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('.board-scroll .tableau-row').exists()).toBe(true)
+      expect(wrapper.find('.pause-overlay').exists()).toBe(true)
+      expect(wrapper.find('.board-scroll .pause-overlay').exists()).toBe(false)
     })
   })
 

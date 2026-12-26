@@ -103,6 +103,8 @@ const cardsById = computed<Map<string, Card>>(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* A card dragged past the edge mustn't make the board scrollable. */
+  overflow: hidden;
   /*
    * Establishes a stacking context so the per-card z-index values below
    * (0..N, based on position within a pile) are contained here and never

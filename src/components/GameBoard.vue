@@ -13,7 +13,7 @@ import {
   computeMovedCardIds,
   exceedsDragThreshold,
   hitTestDropTarget,
-  TABLEAU_STACK_OFFSET_RATIO,
+  stackOffsets,
   type CardPosition,
   type DestinationHighlightLevel,
   type HighlightLevel,
@@ -208,7 +208,11 @@ function handlePointerCancel(event: PointerEvent) {
 // flexible spacer to push foundations to the right edge, so their real
 // on-screen position depends on the viewport width and must come from the
 // actual DOM rather than an assumption about the CSS layout.
+//
+// boardEl is what scrolls inside scrollEl. Positions are relative to it, not
+// to the visible area, so scrolling changes none of them.
 const boardEl = ref<HTMLElement | null>(null)
+const scrollEl = ref<HTMLElement | null>(null)
 const stockSlotEl = ref<HTMLElement | null>(null)
 const wasteSlotEl = ref<HTMLElement | null>(null)
 const foundationSlotEls: Partial<Record<Suit, HTMLElement>> = {}
@@ -223,13 +227,15 @@ function setTableauSlotEl(index: number, el: Element | null) {
 }
 
 const slotLayout = ref<SlotLayout | null>(null)
-const stackOffsetPx = ref(0)
 // Real rendered card box size in px — needed (alongside slotLayout) to
 // hit-test where a drag was dropped, since --card-width/--card-height are a
 // responsive clamp() (see style.css), not a fixed rem convertible with a
 // single root-font-size constant.
 const cardWidthPx = ref(0)
 const cardHeightPx = ref(0)
+// How tall a tableau column can get, in card heights, before the board has
+// to scroll. Unlimited until there is a real layout to measure.
+const columnRoom = ref(Infinity)
 
 function measureSlots() {
   const boardRect = boardEl.value?.getBoundingClientRect()
@@ -257,7 +263,13 @@ function measureSlots() {
   const cardRect = stockSlotEl.value.getBoundingClientRect()
   cardWidthPx.value = cardRect.width
   cardHeightPx.value = cardRect.height
-  stackOffsetPx.value = cardRect.height * TABLEAU_STACK_OFFSET_RATIO
+
+  const visibleHeight = scrollEl.value?.clientHeight ?? 0
+  const paddingBottom = parseFloat(getComputedStyle(boardEl.value!).paddingBottom) || 0
+  columnRoom.value =
+    visibleHeight > 0 && cardRect.height > 0
+      ? (visibleHeight - slotLayout.value.tableau[0]!.y - paddingBottom) / cardRect.height
+      : Infinity
 }
 
 let resizeObserver: ResizeObserver | null = null
@@ -266,9 +278,11 @@ onMounted(async () => {
   await nextTick()
   measureSlots()
 
-  if (typeof ResizeObserver !== 'undefined' && boardEl.value) {
+  // The visible area, not its content: the content's height follows the
+  // columns, which follow this measurement.
+  if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
     resizeObserver = new ResizeObserver(() => measureSlots())
-    resizeObserver.observe(boardEl.value)
+    resizeObserver.observe(scrollEl.value)
   }
 })
 
@@ -277,9 +291,13 @@ onBeforeUnmount(() => {
   if (dragState.value) endDrag()
 })
 
+const columnOffsets = computed(() =>
+  store.state.tableau.map((column) => stackOffsets(column, columnRoom.value)),
+)
+
 const cardPositions = computed(() => {
   if (!slotLayout.value) return new Map()
-  return computeCardPositions(store.state, slotLayout.value, stackOffsetPx.value)
+  return computeCardPositions(store.state, slotLayout.value, cardHeightPx.value, columnOffsets.value)
 })
 
 const draggingCardIds = computed<ReadonlySet<string>>(() =>
@@ -573,84 +591,88 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
 <template>
   <div
-    ref="boardEl"
     class="game-board"
     @click="handleBoardClick"
     @focusin="syncFocusedCard"
     @focusout="syncFocusedCard"
     @keyup="syncFocusedCard"
   >
-    <div class="top-row" :style="pausedVisibility">
-      <div ref="stockSlotEl" class="pile-slot">
-        <StockPile
-          :stock-count="store.state.stock.length"
-          :waste-count="store.state.waste.length"
+    <div ref="scrollEl" class="board-scroll">
+      <div ref="boardEl" class="board-content">
+        <div class="top-row" :style="pausedVisibility">
+          <div ref="stockSlotEl" class="pile-slot">
+            <StockPile
+              :stock-count="store.state.stock.length"
+              :waste-count="store.state.waste.length"
+              :card-design="settings.cardDesign"
+              @click="handleClick({ type: 'stock' })"
+            />
+          </div>
+          <div ref="wasteSlotEl" class="pile-slot">
+            <WastePile
+              :waste="store.state.waste"
+              :selected="isSelected({ type: 'waste' })"
+              :card-design="settings.cardDesign"
+              @click="handleClick({ type: 'waste' })"
+              @dragstart="(event) => handleDragStart({ type: 'waste' }, event)"
+            />
+          </div>
+          <div class="spacer" />
+          <div
+            v-for="suit in SUITS"
+            :key="suit"
+            class="pile-slot"
+            :ref="(el) => setFoundationSlotEl(suit, el as Element | null)"
+          >
+            <FoundationPile
+              :suit="suit"
+              :pile="store.state.foundations[suit]"
+              :selected="isSelected({ type: 'foundation', suit })"
+              :highlight="foundationHighlight(suit)"
+              :card-design="settings.cardDesign"
+              @click="handleClick({ type: 'foundation', suit })"
+              @dragstart="(event) => handleDragStart({ type: 'foundation', suit }, event)"
+            />
+          </div>
+        </div>
+
+        <div class="tableau-row" :style="pausedVisibility">
+          <div
+            v-for="(column, columnIndex) in store.state.tableau"
+            :key="columnIndex"
+            class="pile-slot"
+            :ref="(el) => setTableauSlotEl(columnIndex, el as Element | null)"
+          >
+            <TableauColumn
+              :column="column"
+              :column-index="columnIndex"
+              :selected-from-index="tableauSelectedFromIndex(columnIndex)"
+              :offsets="columnOffsets[columnIndex]"
+              :highlight="tableauHighlight(columnIndex)"
+              :card-design="settings.cardDesign"
+              @select="(cardIndex) => handleClick({ type: 'tableau', column: columnIndex, cardIndex })"
+              @dragstart="
+                (cardIndex, event) => handleDragStart({ type: 'tableau', column: columnIndex, cardIndex }, event)
+              "
+            />
+          </div>
+        </div>
+
+        <CardAnimationLayer
+          v-if="slotLayout"
+          :style="pausedVisibility"
+          :state="store.state"
+          :positions="displayedCardPositions"
+          :selected-card-ids="selectedCardIds"
+          :focused-card-id="focusedCardId"
+          :animating-card-ids="animatingCardIds"
+          :dragging-card-ids="draggingCardIds"
+          :destination-highlights="destinationCardHighlights"
+          :animation-duration-ms="cardAnimationDurationMs"
           :card-design="settings.cardDesign"
-          @click="handleClick({ type: 'stock' })"
-        />
-      </div>
-      <div ref="wasteSlotEl" class="pile-slot">
-        <WastePile
-          :waste="store.state.waste"
-          :selected="isSelected({ type: 'waste' })"
-          :card-design="settings.cardDesign"
-          @click="handleClick({ type: 'waste' })"
-          @dragstart="(event) => handleDragStart({ type: 'waste' }, event)"
-        />
-      </div>
-      <div class="spacer" />
-      <div
-        v-for="suit in SUITS"
-        :key="suit"
-        class="pile-slot"
-        :ref="(el) => setFoundationSlotEl(suit, el as Element | null)"
-      >
-        <FoundationPile
-          :suit="suit"
-          :pile="store.state.foundations[suit]"
-          :selected="isSelected({ type: 'foundation', suit })"
-          :highlight="foundationHighlight(suit)"
-          :card-design="settings.cardDesign"
-          @click="handleClick({ type: 'foundation', suit })"
-          @dragstart="(event) => handleDragStart({ type: 'foundation', suit }, event)"
         />
       </div>
     </div>
-
-    <div class="tableau-row" :style="pausedVisibility">
-      <div
-        v-for="(column, columnIndex) in store.state.tableau"
-        :key="columnIndex"
-        class="pile-slot"
-        :ref="(el) => setTableauSlotEl(columnIndex, el as Element | null)"
-      >
-        <TableauColumn
-          :column="column"
-          :column-index="columnIndex"
-          :selected-from-index="tableauSelectedFromIndex(columnIndex)"
-          :highlight="tableauHighlight(columnIndex)"
-          :card-design="settings.cardDesign"
-          @select="(cardIndex) => handleClick({ type: 'tableau', column: columnIndex, cardIndex })"
-          @dragstart="
-            (cardIndex, event) => handleDragStart({ type: 'tableau', column: columnIndex, cardIndex }, event)
-          "
-        />
-      </div>
-    </div>
-
-    <CardAnimationLayer
-      v-if="slotLayout"
-      :style="pausedVisibility"
-      :state="store.state"
-      :positions="displayedCardPositions"
-      :selected-card-ids="selectedCardIds"
-      :focused-card-id="focusedCardId"
-      :animating-card-ids="animatingCardIds"
-      :dragging-card-ids="draggingCardIds"
-      :destination-highlights="destinationCardHighlights"
-      :animation-duration-ms="cardAnimationDurationMs"
-      :card-design="settings.cardDesign"
-    />
 
     <!-- Darkens the (emptied, see pausedVisibility) board, matching
          .win-banner/.auto-complete-prompt's same overlay-on-top pattern
@@ -705,15 +727,10 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 <style scoped>
 .game-board {
   position: relative;
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 2rem;
-  /* Kept as 1/3 of --card-width (matching --card-width's own clamp() math
-     in style.css) rather than a fixed rem, so the board's edge margin
-     shrinks in step with the cards instead of eating into the width the
-     7-column fit calculation already accounts for. */
-  padding: calc(var(--card-width) / 3);
+  /* Takes the space that is left instead of growing with its cards, so
+     that .board-scroll has something to scroll within. */
+  min-height: 0;
   /* The felt image itself lives on the shared parent (GameView.vue's
      .game-view) so it paints as one continuous, seamlessly-positioned
      surface behind both this and the header, rather than two
@@ -724,7 +741,28 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
      flat CSS overlay, not a re-edit of the image file) so cards read as
      the focal point, with the felt only noticeable on a closer look. */
   background-image: linear-gradient(rgba(14, 122, 68, 0.8), rgba(14, 122, 68, 0.8));
+}
+
+/* A child rather than .game-board itself: the overlays (pause, win,
+   auto-complete prompt) are anchored to .game-board, and must keep covering
+   all of it however far the cards are scrolled. */
+.board-scroll {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.board-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-height: 100%;
   box-sizing: border-box;
+  /* Kept as 1/3 of --card-width (matching --card-width's own clamp() math
+     in style.css) rather than a fixed rem, so the board's edge margin
+     shrinks in step with the cards instead of eating into the width the
+     7-column fit calculation already accounts for. */
+  padding: calc(var(--card-width) / 3);
 }
 
 /* Keep this 600px literal in sync with MobilePlayBar.vue's/GameToolbar.vue's/
@@ -732,14 +770,14 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
    where Undo/Pause/Redo move into the fixed bottom bar and Auto moves into
    the floating Auto Finish button above it. */
 @media (max-width: 600px) {
-  .game-board {
+  .board-content {
     /* Reserves enough room below the last row of cards that neither the
        play bar nor Auto Finish can ever sit over them, using the same
        height/offset/gap tokens those two are built from (see style.css)
        rather than a second, independently-guessed number. Always reserves
        Auto Finish's own space, whether or not it's actually showing right
        now — recalculating this padding only when it appears/disappears
-       would resize .game-board's own box exactly at the moment the tableau
+       would resize the board's own box exactly at the moment the tableau
        becomes fully revealed, triggering a real (if small) reflow at a
        moment the player's attention is on the board, not the chrome around
        it. A little permanently-unused space near the very end of a typical
@@ -748,13 +786,12 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       (var(--card-width) / 3) + var(--mobile-play-bar-clearance) + var(--mobile-auto-finish-height) +
         var(--mobile-auto-finish-gap)
     );
-    /* .game-board's flex: 1 height would otherwise stretch to fit a long,
-       fully-revealed tableau column instead of respecting the space
-       actually available (flex items default to a content-based minimum
-       size unless overflow is something other than visible) — this both
-       fixes that and lets a column taller than the viewport still be
-       reached by scrolling, bar or no bar. */
-    overflow-y: auto;
+  }
+
+  /* A card focused from the keyboard is scrolled clear of the play bar too,
+     not just to the edge of the screen behind it. */
+  .board-scroll {
+    scroll-padding-bottom: var(--mobile-play-bar-clearance);
   }
 }
 
