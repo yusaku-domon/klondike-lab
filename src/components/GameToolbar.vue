@@ -29,16 +29,12 @@ watch(
 // same confirmation inside SeedModal.vue.)
 const pendingNewGame = ref(false)
 
-function needsDiscardConfirmation(): boolean {
-  return store.state.moveCount > 0 && store.state.status !== 'won'
-}
-
 function performNewGame() {
   store.newGame()
 }
 
 function startNewGame() {
-  if (needsDiscardConfirmation()) {
+  if (store.hasUnfinishedProgress) {
     pendingNewGame.value = true
     return
   }

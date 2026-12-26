@@ -49,13 +49,19 @@ export const useGameStore = defineStore('game', () => {
   const redoHistory = shallowRef<GameState[]>([])
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
 
-  // Bumped by newGame(), and when another tab's progress replaces the board
-  // (see adoptNewerSave), never by a move/undo. UI layers (GameBoard)
-  // watch this to clear any pile selection they're holding locally — a
+  // Bumped by newGame() and restart(), and when another tab's progress
+  // replaces the board (see adoptNewerSave), never by a move/undo. UI
+  // layers (GameBoard) watch this to clear any pile selection they're holding locally — a
   // fresh deal reuses the same pile shapes (e.g. tableau column 6 always
   // ends at cardIndex 6), so a leftover selection can otherwise keep
   // resolving to a real-looking card in the new game instead of nothing.
   const gameEpoch = shallowRef(0)
+
+  /** Whether leaving this game now would throw away something the player
+   * did. The UI asks first when it would. */
+  const hasUnfinishedProgress = computed(
+    () => state.value.moveCount > 0 && state.value.status !== 'won',
+  )
 
   const canUndo = computed(() => history.value.length > 0 && state.value.status === 'playing')
   const canRedo = computed(() => redoHistory.value.length > 0 && state.value.status === 'playing')
@@ -245,19 +251,16 @@ export const useGameStore = defineStore('game', () => {
     return true
   }
 
-  function newGame(seed: ShuffleSeed = generateSeed()) {
-    if (state.value.status === 'won') {
-      // Normally recorded already, the moment it was won. Not so if this
-      // cuts off auto-complete just as its last card lands, or if the game
-      // was won in an older version that only recorded results here.
-      const latest = seedHistory.value[0]
-      if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
-    } else if (state.value.moveCount > 0) {
-      // Moving on from an unfinished game is a loss — but only once it was
-      // actually touched: a reroll before making a single move is just
-      // picking a different deal.
-      recordResult('lose')
-    }
+  /** A win is normally recorded already, the moment it happens. Not so if
+   * the next game cuts off auto-complete just as its last card lands, or if
+   * the game was won in an older version that only recorded results here. */
+  function recordMissedWin() {
+    if (state.value.status !== 'won') return
+    const latest = seedHistory.value[0]
+    if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
+  }
+
+  function deal(seed: ShuffleSeed) {
     state.value = createInitialGameState(seed)
     history.value = []
     redoHistory.value = []
@@ -268,6 +271,22 @@ export const useGameStore = defineStore('game', () => {
     // move in the previous game is meaningless now.
     clearAnimationLock()
     gameEpoch.value += 1
+  }
+
+  function newGame(seed: ShuffleSeed = generateSeed()) {
+    recordMissedWin()
+    // Moving on from an unfinished game is a loss — but only once it was
+    // actually touched: a reroll before making a single move is just
+    // picking a different deal.
+    if (hasUnfinishedProgress.value) recordResult('lose')
+    deal(seed)
+  }
+
+  /** The same deal from the beginning. Not a loss: the player is still
+   * working on it, and the attempt that settles it is the one recorded. */
+  function restart() {
+    recordMissedWin()
+    deal(state.value.seed)
   }
 
   function clickStock() {
@@ -323,8 +342,8 @@ export const useGameStore = defineStore('game', () => {
     stopTimer()
 
     for (const step of steps) {
-      // A new game started mid-cascade (gameEpoch only changes there):
-      // newGame() already reset state/history/persist and cleared the
+      // A new game or a restart mid-cascade (gameEpoch only changes there):
+      // deal() already reset state/history/persist and cleared the
       // animation lock itself, so stop immediately without touching any
       // of it again — applying a stale step now would resurrect cards
       // from the abandoned game into the fresh deal.
@@ -496,6 +515,7 @@ export const useGameStore = defineStore('game', () => {
     seedHistory,
     saveFailed,
     restoreFailed,
+    hasUnfinishedProgress,
     canUndo,
     canRedo,
     isWon,
@@ -505,6 +525,7 @@ export const useGameStore = defineStore('game', () => {
     isAutoCompleting,
     gameEpoch,
     newGame,
+    restart,
     clickStock,
     move,
     undo,

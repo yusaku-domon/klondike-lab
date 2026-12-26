@@ -24,11 +24,12 @@ describe('Sidebar', () => {
     expect(wrapper.find('[aria-label="Seed"]').exists()).toBe(false)
   })
 
-  it('shows the Settings and Seed menu items when open', async () => {
+  it('shows the menu items when open', async () => {
     const wrapper = mountSidebar(true)
 
     const aside = wrapper.get('aside#app-sidebar')
     expect(aside.classes()).toContain('sidebar--open')
+    expect(wrapper.find('[aria-label="Restart"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="Settings"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="Seed"]').exists()).toBe(true)
   })
@@ -41,6 +42,14 @@ describe('Sidebar', () => {
     await wrapper.setProps({ open: true })
     await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('emits select("restart") when the Restart menu item is clicked', async () => {
+    const wrapper = mountSidebar(true)
+
+    await wrapper.get('[aria-label="Restart"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['restart']])
   })
 
   it('emits select("settings") when the Settings menu item is clicked', async () => {
