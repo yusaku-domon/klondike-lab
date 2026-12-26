@@ -36,6 +36,16 @@ useDialogFocus(dialogEl, () => emit('close'))
       </label>
 
       <label class="setting-row">
+        Deck on Right
+        <input
+          type="checkbox"
+          class="toggle"
+          :checked="settings.deckOnRight"
+          @change="settings.setDeckOnRight(($event.target as HTMLInputElement).checked)"
+        />
+      </label>
+
+      <label class="setting-row">
         Card Design
         <select
           :value="settings.cardDesign"

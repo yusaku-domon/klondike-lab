@@ -61,4 +61,20 @@ describe('useSettingsStore', () => {
     // The other setting's own persisted value must survive this call.
     expect(loadSettings().moveNavigationEnabled).toBe(false)
   })
+
+  it('setDeckOnRight updates state and persists, and no other setting undoes it', () => {
+    const store = useSettingsStore()
+    expect(store.deckOnRight).toBe(false)
+
+    store.setDeckOnRight(true)
+    store.setCardDesign('saulspatz')
+    store.setMoveNavigationEnabled(false)
+
+    expect(store.deckOnRight).toBe(true)
+    expect(loadSettings()).toEqual({
+      moveNavigationEnabled: false,
+      deckOnRight: true,
+      cardDesign: 'saulspatz',
+    })
+  })
 })

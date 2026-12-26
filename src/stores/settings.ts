@@ -5,17 +5,38 @@ import { loadSettings, saveSettings, type CardDesign } from '../persistence/sett
 export const useSettingsStore = defineStore('settings', () => {
   const initial = loadSettings()
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
+  const deckOnRight = ref(initial.deckOnRight)
   const cardDesign = ref<CardDesign>(initial.cardDesign)
+
+  function save() {
+    saveSettings({
+      moveNavigationEnabled: moveNavigationEnabled.value,
+      deckOnRight: deckOnRight.value,
+      cardDesign: cardDesign.value,
+    })
+  }
 
   function setMoveNavigationEnabled(value: boolean) {
     moveNavigationEnabled.value = value
-    saveSettings({ moveNavigationEnabled: value, cardDesign: cardDesign.value })
+    save()
+  }
+
+  function setDeckOnRight(value: boolean) {
+    deckOnRight.value = value
+    save()
   }
 
   function setCardDesign(value: CardDesign) {
     cardDesign.value = value
-    saveSettings({ moveNavigationEnabled: moveNavigationEnabled.value, cardDesign: value })
+    save()
   }
 
-  return { moveNavigationEnabled, setMoveNavigationEnabled, cardDesign, setCardDesign }
+  return {
+    moveNavigationEnabled,
+    setMoveNavigationEnabled,
+    deckOnRight,
+    setDeckOnRight,
+    cardDesign,
+    setCardDesign,
+  }
 })

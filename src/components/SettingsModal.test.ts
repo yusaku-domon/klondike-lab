@@ -35,6 +35,17 @@ describe('SettingsModal', () => {
     expect(settings.moveNavigationEnabled).toBe(false)
   })
 
+  it('toggles deckOnRight via its own checkbox', async () => {
+    const { wrapper, settings } = mountModal()
+    expect(settings.deckOnRight).toBe(false)
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Deck on Right')!
+    await row.get('input[type="checkbox"]').setValue(true)
+
+    expect(settings.deckOnRight).toBe(true)
+    expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
   it('changes cardDesign via the select', async () => {
     const { wrapper, settings } = mountModal()
 
