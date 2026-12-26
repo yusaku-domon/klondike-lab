@@ -8,6 +8,7 @@ import { createInitialGameState, type GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import type { MoveCommand } from '../domain/moves'
 import { loadGame, STORAGE_KEY } from '../persistence/gameStorage'
+import { SEED_HISTORY_STORAGE_KEY } from '../persistence/seedHistoryStorage'
 import { useGameStore } from './game'
 
 function allCards(state: GameState) {
@@ -1344,6 +1345,232 @@ describe('useGameStore', () => {
       store.clickStock()
 
       expect(store.state.waste).toHaveLength(2)
+    })
+  })
+
+  // Two stores over one localStorage. Real browsers notify every tab but the
+  // writer; here both hear it, which is harmless: a tab ignores its own save.
+  describe('the same game open in two tabs', () => {
+    const tabs: ReturnType<typeof useGameStore>[] = []
+    function openTab() {
+      const tab = useGameStore(createPinia())
+      tabs.push(tab)
+      return tab
+    }
+    const notify = () => {
+      for (const key of [STORAGE_KEY, SEED_HISTORY_STORAGE_KEY]) window.dispatchEvent(new StorageEvent('storage', { key }))
+    }
+    const leave = () => window.dispatchEvent(new Event('beforeunload'))
+    const cards = ({ stock, waste, tableau, foundations }: GameState) => ({ stock, waste, tableau, foundations })
+
+    /** A has made one move, B has loaded it and made two more. */
+    function playInBothTabs() {
+      const a = openTab()
+      a.newGame(7)
+      a.clickStock()
+      const b = openTab()
+      b.clickStock()
+      b.clickStock()
+      return { a, b }
+    }
+
+    afterEach(() => {
+      for (const tab of tabs.splice(0)) tab.$dispose()
+      vi.restoreAllMocks()
+    })
+
+    // As when a phone froze the tab: it was never told about the other's moves.
+    it('closing a tab that fell behind does not overwrite the newer progress', () => {
+      const { b } = playInBothTabs()
+      const newest = cards(b.state)
+      b.$dispose()
+
+      leave()
+
+      expect(readPersistedState()?.moveCount).toBe(3)
+      expect(cards(readPersistedState()!)).toEqual(newest)
+    })
+
+    it.each([
+      ['its periodic save', () => vi.advanceTimersByTime(11_000)],
+      [
+        'being hidden',
+        () => {
+          vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+          document.dispatchEvent(new Event('visibilitychange'))
+        },
+      ],
+    ])('%s does not overwrite the newer progress either', (_, happens) => {
+      const { a, b } = playInBothTabs()
+      b.$dispose()
+
+      happens()
+
+      expect(readPersistedState()?.moveCount).toBe(3)
+      expect(a.state.moveCount).toBe(3)
+    })
+
+    it('follows the other tab as it plays, without offering to undo into its past', () => {
+      const { a, b } = playInBothTabs()
+      expect(a.canUndo).toBe(true)
+
+      notify()
+
+      expect(cards(a.state)).toEqual(cards(b.state))
+      expect(a.canUndo).toBe(false)
+      expect(b.canUndo).toBe(true)
+    })
+
+    it('carries on from the newest state when the player returns to the first tab', () => {
+      const { a, b } = playInBothTabs()
+      notify()
+      a.clickStock()
+      notify()
+
+      expect(a.state.moveCount).toBe(4)
+      expect(b.state.moveCount).toBe(4)
+      expect(readPersistedState()?.moveCount).toBe(4)
+    })
+
+    it('runs the clock only in the tab last used', () => {
+      const { a, b } = playInBothTabs()
+      notify()
+      vi.advanceTimersByTime(5000)
+      expect([a.state.elapsedSeconds, b.state.elapsedSeconds]).toEqual([0, 5])
+
+      leave() // saves B's clock
+      notify()
+      a.pause()
+      vi.advanceTimersByTime(100)
+      a.resume()
+      notify()
+      vi.advanceTimersByTime(3000)
+      expect([a.state.elapsedSeconds, b.state.elapsedSeconds]).toEqual([8, 5])
+    })
+
+    it('takes the clock over when the player comes back, keeping both tabs\' undo', () => {
+      const { a, b } = playInBothTabs()
+      notify()
+      a.clickStock()
+      notify()
+      // B's window gets the focus; in here both hear it, A as the current one.
+      window.dispatchEvent(new Event('focus'))
+      notify()
+      vi.advanceTimersByTime(4000)
+
+      expect(b.state.elapsedSeconds).toBe(4)
+      expect(a.canUndo).toBe(true)
+    })
+
+    it('does not run the clock in a tab opened in the background', () => {
+      const a = openTab()
+      a.newGame(7)
+      a.clickStock()
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      const b = openTab()
+
+      vi.advanceTimersByTime(5000)
+
+      expect(a.state.elapsedSeconds).toBe(5)
+      expect(b.state.elapsedSeconds).toBe(0)
+    })
+
+    it('follows pause and resume', () => {
+      const { a, b } = playInBothTabs()
+      b.pause()
+      notify()
+      expect(a.state.status).toBe('paused')
+      b.resume()
+      notify()
+      expect(a.state.status).toBe('playing')
+    })
+
+    it('switches to a new game started in the other tab, and shows its result', () => {
+      const { a, b } = playInBothTabs()
+      const epoch = a.gameEpoch
+      b.newGame(8)
+      notify()
+
+      expect(a.state.seed).toBe(8)
+      expect(a.gameEpoch).toBeGreaterThan(epoch)
+      expect(a.seedHistory).toEqual([{ seed: 7, result: 'lose' }])
+
+      a.newGame(9)
+      expect(a.seedHistory).toEqual([{ seed: 7, result: 'lose' }])
+    })
+
+    describe('while auto-complete is running', () => {
+      function almostWon(): GameState {
+        const up = (suit: Suit, n: number) => RANKS.slice(0, n).map((rank) => createCard(suit, rank, true))
+        return {
+          ...createInitialGameState(7),
+          stock: [],
+          waste: [],
+          foundations: { clubs: up('clubs', 12), diamonds: up('diamonds', 12), hearts: up('hearts', 12), spades: up('spades', 12) },
+          tableau: [
+            [createCard('clubs', 13, true)],
+            [createCard('diamonds', 13, true)],
+            [createCard('hearts', 13, true)],
+            [createCard('spades', 13, true)],
+            [], [], [],
+          ],
+          moveCount: 90,
+          elapsedSeconds: 60,
+        }
+      }
+
+      it('is not interrupted by the clock of the other tab', async () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: almostWon(), savedAt: 0 }))
+        const a = openTab()
+        const b = openTab()
+        vi.advanceTimersByTime(9500)
+
+        const done = a.autoComplete()
+        notify()
+        for (let i = 0; i < 10; i++) {
+          await vi.advanceTimersByTimeAsync(AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+          notify()
+        }
+        await done
+        notify()
+
+        expect(a.state.status).toBe('won')
+        expect(b.state.status).toBe('won')
+        expect(readPersistedState()?.status).toBe('won')
+      })
+
+      it('stops for good if the other tab starts a new game', async () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: almostWon(), savedAt: 0 }))
+        const a = openTab()
+        const b = openTab()
+
+        const done = a.autoComplete()
+        await vi.advanceTimersByTimeAsync(AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+        b.newGame(8)
+        notify()
+        await vi.advanceTimersByTimeAsync(20 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+        await done
+
+        expect(a.state).toEqual(createInitialGameState(8))
+        expect(a.isAnimating).toBe(false)
+        expect(readPersistedState()?.seed).toBe(8)
+      })
+    })
+
+    it.each([
+      ['cleared', () => localStorage.clear()],
+      ['broken', () => localStorage.setItem(STORAGE_KEY, '{not valid json')],
+    ])('keeps playing, and saves again, when the stored game is %s', (_, damage) => {
+      const a = openTab()
+      a.newGame(7)
+      a.clickStock()
+      damage()
+      notify()
+      expect(a.state.moveCount).toBe(1)
+      expect(a.canUndo).toBe(true)
+
+      leave()
+      expect(readPersistedState()?.moveCount).toBe(1)
     })
   })
 

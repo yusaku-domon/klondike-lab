@@ -2,13 +2,15 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { autoCompleteSteps, canAutoComplete as canAutoCompleteState } from '../domain/autoComplete'
+import { SUITS } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
-import { loadGame, saveGame } from '../persistence/gameStorage'
+import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
 import {
   loadSeedHistory,
   recordSeedResult,
+  SEED_HISTORY_STORAGE_KEY,
   type SeedHistoryEntry,
   type SeedResult,
 } from '../persistence/seedHistoryStorage'
@@ -20,7 +22,16 @@ function generateSeed(): ShuffleSeed {
   return Math.floor(Math.random() * 0x100000000)
 }
 
+/** Whether every card lies in the same place. moveCount alone can't tell:
+ * undoing and then moving differently ends on the same count. */
+function isSameBoard(a: GameState, b: GameState): boolean {
+  const cards = ({ seed, stock, waste, tableau, foundations }: GameState) =>
+    JSON.stringify([seed, stock, waste, tableau, SUITS.map((suit) => foundations[suit])])
+  return cards(a) === cards(b)
+}
+
 export const useGameStore = defineStore('game', () => {
+  let lastSeenSave = readRawSave()
   const loaded = loadGame()
   const state = shallowRef<GameState>(
     loaded.status === 'restored' ? loaded.state : createInitialGameState(generateSeed()),
@@ -38,7 +49,8 @@ export const useGameStore = defineStore('game', () => {
   const redoHistory = shallowRef<GameState[]>([])
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
 
-  // Bumped only by newGame(), never by a move/undo. UI layers (GameBoard)
+  // Bumped by newGame(), and when another tab's progress replaces the board
+  // (see adoptNewerSave), never by a move/undo. UI layers (GameBoard)
   // watch this to clear any pile selection they're holding locally — a
   // fresh deal reuses the same pile shapes (e.g. tableau column 6 always
   // ends at cardIndex 6), so a leftover selection can otherwise keep
@@ -107,8 +119,61 @@ export const useGameStore = defineStore('game', () => {
   // player, and the next successful save clears it.
   const saveFailed = shallowRef(false)
 
+  // All tabs share one save, so they must share one game too. The tab the
+  // player last used leads: it runs the clock and saves in the background.
+  // The others only follow what it saves, until the player returns to them.
+  // A tab opened in the background waits for that as well.
+  let following = loaded.status === 'restored' && document.visibilityState === 'hidden'
+
+  /** For anything the player does here, which also makes this tab lead. */
   function persist() {
+    following = false
     saveFailed.value = !saveGame(state.value)
+    lastSeenSave = readRawSave()
+  }
+
+  /** For saves nobody asked for (the clock, leaving the page). They must
+   * never replace progress made in another tab: this one may have been
+   * frozen and not know about it yet. */
+  function persistInBackground() {
+    if (following || adoptNewerSave()) return
+    persist()
+  }
+
+  /** Switches to the game another tab has saved, if there is one. */
+  function adoptNewerSave(): boolean {
+    const raw = readRawSave()
+    if (raw === null || raw === lastSeenSave) return false
+    lastSeenSave = raw
+    const saved = loadGame()
+    if (saved.status !== 'restored') return false
+
+    following = true
+    restoreFailed.value = false
+    if (!isAutoCompletingRef.value && isSameBoard(state.value, saved.state)) {
+      // Only the clock or the pause differs. The last save can be a few
+      // seconds old, so never let it turn this tab's clock back.
+      const elapsedSeconds = Math.max(state.value.elapsedSeconds, saved.state.elapsedSeconds)
+      state.value = { ...saved.state, elapsedSeconds }
+    } else {
+      // Undoing from here would jump past the other tab's moves, back into
+      // this one's own past.
+      state.value = saved.state
+      history.value = []
+      redoHistory.value = []
+      clearAnimationLock()
+      gameEpoch.value += 1
+    }
+    syncTimer()
+    return true
+  }
+
+  /** The player is looking at this tab again. */
+  function takeLead() {
+    adoptNewerSave()
+    if (!following) return
+    persist()
+    syncTimer()
   }
 
   function pushHistory(snapshot: GameState) {
@@ -128,7 +193,7 @@ export const useGameStore = defineStore('game', () => {
     ticksSinceSave += 1
     if (ticksSinceSave >= ELAPSED_SECONDS_SAVE_INTERVAL_TICKS) {
       ticksSinceSave = 0
-      persist()
+      persistInBackground()
     }
   }
 
@@ -152,7 +217,7 @@ export const useGameStore = defineStore('game', () => {
     // cascade, undoing the "cascade time never counts" guarantee.
     const hasStarted = state.value.moveCount > 0 || state.value.elapsedSeconds > 0
     const shouldRun =
-      state.value.status === 'playing' && hasStarted && !isAutoCompletingRef.value
+      state.value.status === 'playing' && hasStarted && !isAutoCompletingRef.value && !following
     if (shouldRun && timerHandle === null) {
       timerHandle = setInterval(tick, 1000)
     } else if (!shouldRun) {
@@ -231,6 +296,10 @@ export const useGameStore = defineStore('game', () => {
 
     const steps = autoCompleteSteps(state.value)
     if (steps.length === 0) return
+
+    // Take the lead before the first card moves: a save by another tab's
+    // clock would otherwise put the board back in the middle of this.
+    persist()
 
     const previous = state.value
     const startEpoch = gameEpoch.value
@@ -344,18 +413,29 @@ export const useGameStore = defineStore('game', () => {
     releaseResumeWaiters()
   }
 
-  function persistOnHidden() {
-    if (document.visibilityState === 'hidden') persist()
+  function handleVisibilityChange() {
+    if (document.visibilityState === 'hidden') persistInBackground()
+    else takeLead()
+  }
+
+  // Fired only by changes made in other tabs.
+  function handleStorage(event: StorageEvent) {
+    if (event.key === STORAGE_KEY) adoptNewerSave()
+    if (event.key === SEED_HISTORY_STORAGE_KEY) seedHistory.value = loadSeedHistory()
   }
 
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', persistOnHidden)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', persist)
+    window.addEventListener('beforeunload', persistInBackground)
+    window.addEventListener('focus', takeLead)
+    window.addEventListener('storage', handleStorage)
   }
 
+  // Tell a tab that already has this game open that the player is here now.
+  if (loaded.status === 'restored' && !following) persist()
   syncTimer()
   onScopeDispose(() => {
     if (timerHandle !== null) clearInterval(timerHandle)
@@ -366,10 +446,12 @@ export const useGameStore = defineStore('game', () => {
     // up another pair of listeners forever, each still closing over this
     // instance's now-abandoned `state`/`persist`.
     if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', persistOnHidden)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
     if (typeof window !== 'undefined') {
-      window.removeEventListener('beforeunload', persist)
+      window.removeEventListener('beforeunload', persistInBackground)
+      window.removeEventListener('focus', takeLead)
+      window.removeEventListener('storage', handleStorage)
     }
   })
 

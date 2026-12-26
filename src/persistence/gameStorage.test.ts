@@ -158,6 +158,18 @@ describe('isValidGameState accepts every state real play can reach', () => {
 })
 
 describe('saveGame', () => {
+  it('never repeats the previous save exactly, or other tabs would not be told', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000)
+    const state = createInitialGameState(1)
+    saveGame(state)
+    const first = localStorage.getItem(STORAGE_KEY)
+    saveGame(state)
+
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBe(first)
+    expect(loadGame()).toEqual({ status: 'restored', state })
+    vi.restoreAllMocks()
+  })
+
   it('returns false without throwing when localStorage.setItem fails', () => {
     const state = createInitialGameState(1)
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

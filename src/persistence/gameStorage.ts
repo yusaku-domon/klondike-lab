@@ -84,21 +84,30 @@ export function isValidGameState(value: unknown): value is GameState {
 
 export function saveGame(state: GameState): boolean {
   try {
-    const payload: PersistedGame = { state, savedAt: Date.now() }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    const serialize = (savedAt: number) => JSON.stringify({ state, savedAt } satisfies PersistedGame)
+    // Other tabs only hear about a save that differs from the one before.
+    // Switching tabs can save the same state twice within a millisecond.
+    const now = Date.now()
+    const payload = serialize(now)
+    localStorage.setItem(STORAGE_KEY, payload === readRawSave() ? serialize(now + 1) : payload)
     return true
   } catch {
     return false
   }
 }
 
-export function loadGame(): LoadResult {
-  let raw: string | null
+/** The save exactly as stored — enough to tell whether another tab has
+ * replaced it since. null if there is none, or storage can't be read. */
+export function readRawSave(): string | null {
   try {
-    raw = localStorage.getItem(STORAGE_KEY)
+    return localStorage.getItem(STORAGE_KEY)
   } catch {
-    return { status: 'none' }
+    return null
   }
+}
+
+export function loadGame(): LoadResult {
+  const raw = readRawSave()
   if (raw === null) return { status: 'none' }
 
   try {
