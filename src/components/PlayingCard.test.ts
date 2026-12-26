@@ -24,6 +24,37 @@ describe('PlayingCard', () => {
     })
   })
 
+  describe('an image that cannot be loaded', () => {
+    const mountCard = (faceUp = true) =>
+      mount(PlayingCard, { props: { card: createCard('spades', 12, faceUp), cardDesign: 'saulspatz' } })
+
+    it('shows the classic face instead, so the card can still be told apart', async () => {
+      const wrapper = mountCard()
+      await wrapper.get('img').trigger('error')
+
+      expect(wrapper.find('img').exists()).toBe(false)
+      expect(wrapper.get('.corner').text()).toBe('Q♠')
+      expect(wrapper.classes()).not.toContain('image-backed')
+    })
+
+    it('shows the classic back for a face-down card', async () => {
+      const wrapper = mountCard(false)
+      await wrapper.get('img').trigger('error')
+
+      expect(wrapper.find('img').exists()).toBe(false)
+      expect(wrapper.find('.corner').exists()).toBe(false)
+      expect(wrapper.classes()).toContain('face-down')
+    })
+
+    it('tries again once the card is turned over', async () => {
+      const wrapper = mountCard(false)
+      await wrapper.get('img').trigger('error')
+      await wrapper.setProps({ card: createCard('spades', 12, true) })
+
+      expect(wrapper.get('img').attributes('src')).toContain('spades-12.svg')
+    })
+  })
+
   describe('cardDesign: saulspatz', () => {
     it('renders the front image for a face-up card, with no classic markup', () => {
       const wrapper = mount(PlayingCard, {

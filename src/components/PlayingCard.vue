@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { getCardColor, SUIT_NAMES, SUIT_SYMBOLS, type Card } from '../domain/cards'
 import type { CardDesign } from '../persistence/settingsStorage'
 import SvgCardFace from './SvgCardFace.vue'
@@ -41,6 +41,20 @@ const rankLabel = computed(() => RANK_LABELS[props.card.rank] ?? String(props.ca
 const suitSymbol = computed(() => SUIT_SYMBOLS[props.card.suit])
 const colorClass = computed(() => (getCardColor(props.card.suit) === 'red' ? 'red' : 'black'))
 
+// An image that isn't stored can't load offline. The browser's broken-image
+// icon would leave the player guessing which card it is, so draw that card
+// the classic way until there is another image to try.
+const imageUnavailable = ref(false)
+watch(
+  () => [props.cardDesign, props.card.id, props.card.faceUp],
+  () => {
+    imageUnavailable.value = false
+  },
+)
+const imageDeck = computed(() =>
+  props.cardDesign === 'classic' || imageUnavailable.value ? null : props.cardDesign,
+)
+
 const ariaLabel = computed(() => {
   if (!props.card.faceUp) return 'Face-down card'
   const base = `${rankLabel.value} of ${SUIT_NAMES[props.card.suit]}`
@@ -55,14 +69,14 @@ const ariaLabel = computed(() => {
     class="playing-card"
     :class="[
       card.faceUp ? colorClass : 'face-down',
-      { selected, focused, interactive, ghost, 'image-backed': cardDesign !== 'classic' },
+      { selected, focused, interactive, ghost, 'image-backed': imageDeck !== null },
     ]"
     :data-testid="decorative ? undefined : `card-${card.id}`"
     :aria-pressed="interactive ? selected : undefined"
     :aria-label="ariaLabel"
     @click="interactive && $emit('select')"
   >
-    <template v-if="cardDesign === 'classic'">
+    <template v-if="imageDeck === null">
       <template v-if="card.faceUp">
         <span class="corner top" aria-hidden="true">{{ rankLabel }}{{ suitSymbol }}</span>
         <span class="suit-symbol-large" aria-hidden="true">{{ suitSymbol }}</span>
@@ -70,7 +84,7 @@ const ariaLabel = computed(() => {
       </template>
     </template>
 
-    <SvgCardFace v-else :deck="cardDesign" :card="card" />
+    <SvgCardFace v-else :deck="imageDeck" :card="card" @unavailable="imageUnavailable = true" />
   </component>
 </template>
 
