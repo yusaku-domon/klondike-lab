@@ -978,6 +978,108 @@ describe('useGameStore', () => {
     })
   })
 
+  describe('pausing when the player leaves', () => {
+    function setVisibility(visibility: DocumentVisibilityState) {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const switchTab = () => setVisibility('hidden')
+    const switchApp = () => window.dispatchEvent(new Event('blur'))
+    function comeBack() {
+      setVisibility('visible')
+      window.dispatchEvent(new Event('focus'))
+    }
+    const ways: [string, () => void][] = [
+      ['another tab', switchTab],
+      ['another app, with the page still in view', switchApp],
+    ]
+
+    let store: ReturnType<typeof useGameStore>
+    beforeEach(() => {
+      store = useGameStore()
+      store.newGame(7)
+    })
+    afterEach(() => {
+      store.$dispose()
+      vi.restoreAllMocks()
+    })
+
+    it.each(ways)('pauses for %s, and stays paused until the player resumes', (_, leave) => {
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+
+      leave()
+      expect(store.state.status).toBe('paused')
+      expect(readPersistedState()).toMatchObject({ status: 'paused', elapsedSeconds: 3 })
+
+      vi.advanceTimersByTime(60_000)
+      comeBack()
+      vi.advanceTimersByTime(5000)
+      expect(store.state).toMatchObject({ status: 'paused', elapsedSeconds: 3 })
+
+      store.resume()
+      vi.advanceTimersByTime(2000)
+      expect(store.state).toMatchObject({ status: 'playing', elapsedSeconds: 5 })
+      expect(store.canUndo).toBe(true)
+    })
+
+    it('keeps playing when Tab moves the focus past the end of the page', () => {
+      const press = (type: string, init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent(type, init))
+      store.clickStock()
+
+      press('keydown', { key: 'Tab' })
+      switchApp()
+      expect(store.state.status).toBe('playing')
+
+      // Only for that one step: leaving later on still counts...
+      comeBack()
+      switchApp()
+      expect(store.state.status).toBe('paused')
+      store.resume()
+
+      // ...as it does once Tab has been released inside the page...
+      press('keydown', { key: 'Tab' })
+      press('keyup', { key: 'Tab' })
+      switchApp()
+      expect(store.state.status).toBe('paused')
+      store.resume()
+
+      // ...or when Tab is part of the system's shortcut for switching apps.
+      press('keydown', { key: 'Tab', altKey: true })
+      switchApp()
+      expect(store.state.status).toBe('paused')
+    })
+
+    it.each(ways)('leaves a deal nobody has played yet alone (%s)', (_, leave) => {
+      leave()
+      expect(store.state.status).toBe('playing')
+    })
+
+    it.each(ways)('lets auto-complete finish, since its time is not counted (%s)', async (_, leave) => {
+      store.state = emptyState({
+        foundations: {
+          clubs: RANKS.map((rank) => createCard('clubs', rank, true)),
+          diamonds: RANKS.map((rank) => createCard('diamonds', rank, true)),
+          spades: RANKS.map((rank) => createCard('spades', rank, true)),
+          hearts: RANKS.slice(0, 11).map((rank) => createCard('hearts', rank, true)),
+        },
+        tableau: [[createCard('hearts', 13, true), createCard('hearts', 12, true)], [], [], [], [], [], []],
+        moveCount: 90,
+        elapsedSeconds: 60,
+      })
+      const done = store.autoComplete()
+      await vi.advanceTimersByTimeAsync(1)
+
+      leave()
+      await vi.advanceTimersByTimeAsync(3 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      await done
+      expect(store.state).toMatchObject({ status: 'won', elapsedSeconds: 60 })
+
+      leave()
+      expect(store.state.status).toBe('won')
+    })
+  })
+
   describe('autoComplete', () => {
     const descendingRanks = [...RANKS].reverse()
 
@@ -1400,6 +1502,7 @@ describe('useGameStore', () => {
           document.dispatchEvent(new Event('visibilitychange'))
         },
       ],
+      ['losing the focus', () => window.dispatchEvent(new Event('blur'))],
     ])('%s does not overwrite the newer progress either', (_, happens) => {
       const { a, b } = playInBothTabs()
       b.$dispose()
@@ -1408,6 +1511,8 @@ describe('useGameStore', () => {
 
       expect(readPersistedState()?.moveCount).toBe(3)
       expect(a.state.moveCount).toBe(3)
+      // Nor may leaving this tab pause the game being played in the other.
+      expect(readPersistedState()?.status).toBe('playing')
     })
 
     it('follows the other tab as it plays, without offering to undo into its past', () => {
@@ -1473,6 +1578,17 @@ describe('useGameStore', () => {
 
       expect(a.state.elapsedSeconds).toBe(5)
       expect(b.state.elapsedSeconds).toBe(0)
+    })
+
+    it('is not paused by leaving a tab that only follows', () => {
+      const { a, b } = playInBothTabs()
+      notify()
+      b.$dispose()
+
+      window.dispatchEvent(new Event('blur'))
+
+      expect(a.state.status).toBe('playing')
+      expect(readPersistedState()?.status).toBe('playing')
     })
 
     it('follows pause and resume', () => {
@@ -1575,7 +1691,7 @@ describe('useGameStore', () => {
   })
 
   describe('lifecycle cleanup', () => {
-    it('removes its visibilitychange/beforeunload listeners when disposed', () => {
+    it('removes its visibilitychange/beforeunload/blur listeners when disposed', () => {
       const docAddSpy = vi.spyOn(document, 'addEventListener')
       const docRemoveSpy = vi.spyOn(document, 'removeEventListener')
       const winAddSpy = vi.spyOn(window, 'addEventListener')
@@ -1589,7 +1705,9 @@ describe('useGameStore', () => {
       const beforeUnloadHandler = winAddSpy.mock.calls.find(
         (call) => call[0] === 'beforeunload',
       )?.[1]
+      const blurHandler = winAddSpy.mock.calls.find((call) => call[0] === 'blur')?.[1]
       expect(visibilityHandler).toBeTypeOf('function')
+      expect(blurHandler).toBeTypeOf('function')
       expect(beforeUnloadHandler).toBeTypeOf('function')
 
       // Without cleanup, a re-instantiated store (dev HMR, another test)
@@ -1599,6 +1717,7 @@ describe('useGameStore', () => {
 
       expect(docRemoveSpy).toHaveBeenCalledWith('visibilitychange', visibilityHandler)
       expect(winRemoveSpy).toHaveBeenCalledWith('beforeunload', beforeUnloadHandler)
+      expect(winRemoveSpy).toHaveBeenCalledWith('blur', blurHandler)
     })
   })
 })

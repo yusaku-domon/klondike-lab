@@ -413,9 +413,37 @@ export const useGameStore = defineStore('game', () => {
     releaseResumeWaiters()
   }
 
+  /** The player turned to something else. Only a running clock needs
+   * stopping: an untouched deal, a finished game and an auto-complete
+   * cascade (whose time never counts) are left as they are. It takes the
+   * player to resume, so the clock can't start before they are ready. */
+  function pauseWhileAway() {
+    adoptNewerSave() // which stops the clock, if the game moved on elsewhere
+    if (timerHandle !== null) pause()
+  }
+
+  // Tabbing past the last control hands the focus to the browser's own
+  // toolbar, which looks just like switching to another app. Someone playing
+  // by keyboard does that all the time, without leaving.
+  let isTabHeld = false
+
+  function trackTabKey(event: KeyboardEvent) {
+    const isShortcut = event.altKey || event.ctrlKey || event.metaKey
+    isTabHeld = event.type === 'keydown' && event.key === 'Tab' && !isShortcut
+  }
+
+  function handleBlur() {
+    if (!isTabHeld) pauseWhileAway()
+    isTabHeld = false // its keyup goes to whatever has the focus now
+  }
+
   function handleVisibilityChange() {
-    if (document.visibilityState === 'hidden') persistInBackground()
-    else takeLead()
+    if (document.visibilityState === 'hidden') {
+      pauseWhileAway()
+      persistInBackground()
+    } else {
+      takeLead()
+    }
   }
 
   // Fired only by changes made in other tabs.
@@ -431,6 +459,11 @@ export const useGameStore = defineStore('game', () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('beforeunload', persistInBackground)
     window.addEventListener('focus', takeLead)
+    // Switching to another app can leave the page in view, and then
+    // visibilitychange never fires.
+    window.addEventListener('blur', handleBlur)
+    window.addEventListener('keydown', trackTabKey, true)
+    window.addEventListener('keyup', trackTabKey, true)
     window.addEventListener('storage', handleStorage)
   }
 
@@ -451,6 +484,9 @@ export const useGameStore = defineStore('game', () => {
     if (typeof window !== 'undefined') {
       window.removeEventListener('beforeunload', persistInBackground)
       window.removeEventListener('focus', takeLead)
+      window.removeEventListener('blur', handleBlur)
+      window.removeEventListener('keydown', trackTabKey, true)
+      window.removeEventListener('keyup', trackTabKey, true)
       window.removeEventListener('storage', handleStorage)
     }
   })
