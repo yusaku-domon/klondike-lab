@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import type { MenuItem } from './menuItem'
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: []; select: [item: 'restart' | 'settings' | 'seed'] }>()
+const emit = defineEmits<{ close: []; select: [item: MenuItem] }>()
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
@@ -62,6 +63,10 @@ onBeforeUnmount(() => {
       <button type="button" class="sidebar-item" aria-label="Restart" @click="emit('select', 'restart')">
         <AppIcon name="restart" />
         <span>Restart</span>
+      </button>
+      <button type="button" class="sidebar-item" aria-label="Statistics" @click="emit('select', 'statistics')">
+        <AppIcon name="statistics" />
+        <span>Statistics</span>
       </button>
       <button type="button" class="sidebar-item" aria-label="Settings" @click="emit('select', 'settings')">
         <AppIcon name="settings" />

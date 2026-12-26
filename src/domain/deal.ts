@@ -19,6 +19,9 @@ export interface GameState {
   elapsedSeconds: number
   status: GameStatus
   moveCount: number
+  /** Set when the player had already played this deal. Optional, so that
+   * games saved before it existed stay valid. */
+  replayed?: boolean
 }
 
 const TABLEAU_COLUMN_COUNT = 7

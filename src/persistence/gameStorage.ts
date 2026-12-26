@@ -73,6 +73,7 @@ export function isValidGameState(value: unknown): value is GameState {
   if (typeof state.elapsedSeconds !== 'number' || state.elapsedSeconds < 0) return false
   if (!isGameStatus(state.status)) return false
   if (typeof state.moveCount !== 'number' || state.moveCount < 0) return false
+  if (state.replayed !== undefined && typeof state.replayed !== 'boolean') return false
 
   const allCards: Card[] = [
     ...(state.stock as Card[]),
