@@ -40,3 +40,9 @@ npm run preview    # serve the production build locally
 Third-party assets (font, card deck, sounds) are documented in
 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) and in `SOURCE.md` files
 alongside the assets themselves under `public/` and `src/assets/`.
+
+## License
+
+Copyright (c) 2026 Yusaku Domon. All rights reserved. The source code is
+public for viewing only and is not open source; see [`LICENSE`](./LICENSE).
+The third-party assets above keep their own licenses.

@@ -63,7 +63,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 
 Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本とする。ゲームの正否判定をVueコンポーネントに直接書かない。
 
-フォント（Figtree）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。Classicのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。
+フォント（Figtree）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。Classicのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。アプリ本体の権利は留保し、商用利用、複製、改変、再配布を許可しない（`LICENSE`）。
 
 ## 3. ゲームルール
 
