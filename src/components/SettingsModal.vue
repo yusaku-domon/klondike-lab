@@ -56,6 +56,16 @@ const faceDownCard = createCard('spades', 1, false)
       </label>
 
       <label class="setting-row">
+        Sound
+        <input
+          type="checkbox"
+          class="toggle"
+          :checked="settings.soundEnabled"
+          @change="settings.setSoundEnabled(($event.target as HTMLInputElement).checked)"
+        />
+      </label>
+
+      <label class="setting-row">
         Card Design
         <select
           :value="settings.cardDesign"

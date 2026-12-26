@@ -46,6 +46,17 @@ describe('SettingsModal', () => {
     expect(settings.moveNavigationEnabled).toBe(true)
   })
 
+  it('toggles soundEnabled via its own checkbox', async () => {
+    const { wrapper, settings } = mountModal()
+    expect(settings.soundEnabled).toBe(false)
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Sound')!
+    await row.get('input[type="checkbox"]').setValue(true)
+
+    expect(settings.soundEnabled).toBe(true)
+    expect(settings.deckOnRight).toBe(false)
+  })
+
   describe('card back', () => {
     const backs = (wrapper: ReturnType<typeof mountModal>['wrapper']) =>
       wrapper.findAll<HTMLInputElement>('input[type="radio"][name="card-back"]')

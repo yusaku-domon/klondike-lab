@@ -72,6 +72,16 @@ describe('useSettingsStore', () => {
     expect(loadSettings().cardBack).toBe('lattice')
   })
 
+  it('keeps sound off until it is turned on, and persists that', () => {
+    const store = useSettingsStore()
+    expect(store.soundEnabled).toBe(false)
+
+    store.setSoundEnabled(true)
+
+    expect(store.soundEnabled).toBe(true)
+    expect(loadSettings().soundEnabled).toBe(true)
+  })
+
   it('setDeckOnRight updates state and persists, and no other setting undoes it', () => {
     const store = useSettingsStore()
     expect(store.deckOnRight).toBe(false)
@@ -85,6 +95,7 @@ describe('useSettingsStore', () => {
     expect(loadSettings()).toEqual({
       moveNavigationEnabled: false,
       deckOnRight: true,
+      soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'diamonds',
     })
