@@ -214,16 +214,18 @@ describe('GameView modal integration', () => {
   })
 
   it.each([
-    ['the PC sidebar panel', headerToggle, 'aside'],
-    ['the mobile menu', mobileMenuToggle, '.mobile-sidebar-menu'],
-  ])('opens How to Play via %s, and Escape returns to where it was', async (_, toggle, menu) => {
+    ['How to Play', 'the PC sidebar panel', headerToggle, 'aside'],
+    ['How to Play', 'the mobile menu', mobileMenuToggle, '.mobile-sidebar-menu'],
+    ['About', 'the PC sidebar panel', headerToggle, 'aside'],
+    ['About', 'the mobile menu', mobileMenuToggle, '.mobile-sidebar-menu'],
+  ])('opens %s via %s, and Escape returns to where it was', async (name, _, toggle, menu) => {
     const wrapper = mountView(document.body)
     await toggle(wrapper).trigger('click')
-    const item = wrapper.get<HTMLElement>(`${menu} [aria-label="How to Play"]`)
+    const item = wrapper.get<HTMLElement>(`${menu} [aria-label="${name}"]`)
     item.element.focus()
     await item.trigger('click')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('[aria-label="How to Play"][aria-modal="true"]').exists()).toBe(true)
+    expect(wrapper.find(`[aria-label="${name}"][aria-modal="true"]`).exists()).toBe(true)
 
     pressEscape()
     await wrapper.vm.$nextTick()

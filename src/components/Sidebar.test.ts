@@ -87,6 +87,14 @@ describe('Sidebar', () => {
     expect(wrapper.emitted('select')).toEqual([['how-to-play']])
   })
 
+  it('emits select("about") when the About menu item is clicked', async () => {
+    const wrapper = mountSidebar(true)
+
+    await wrapper.get('[aria-label="About"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['about']])
+  })
+
   describe('in-panel close button', () => {
     function closeButton(wrapper: ReturnType<typeof mountSidebar>) {
       return wrapper.get('.sidebar-close')

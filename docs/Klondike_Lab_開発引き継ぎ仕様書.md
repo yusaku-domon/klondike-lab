@@ -38,6 +38,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 効果音（Sound） | 12 |
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
 | 遊び方の説明（How to Play） | 12 |
+| プライバシーとライセンスの表示（About） | 12 |
 
 ### 対象外
 
@@ -276,6 +277,7 @@ src/
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
+    useGuideLanguage.ts    How to PlayとAboutの言語
     useGameSounds.ts       盤面の変化に合わせた効果音の再生
     useKeyboardShortcuts.ts  ショートカットを受け付ける条件の判定
     useStoredCardImages.ts 選択中のデザインの画像を保存するきっかけの管理
@@ -293,7 +295,8 @@ src/
     Sidebar.vue            PC用サイドバー
     AppIcon.vue / SuitIcon.vue  操作アイコンとカードのマーク（SVG）
     menuItem.ts            2つのメニューで共有する項目の型
-    SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue
+    SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue / AboutModal.vue
+    GuideDialog.vue        How to PlayとAboutの枠と、言語の切り替え
     GameList.vue           Statisticsから開くゲームの一覧
     CopySeedButton.vue     seedのコピーボタンと、結果の通知
     RestartConfirm.vue     やり直しの確認ダイアログ
@@ -303,6 +306,8 @@ src/
   animationTiming.ts   アニメーション時間の定数
   formatElapsed.ts     経過時間の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
+  aboutText.ts         Aboutの文章（英語と日本語）
+  licenses.ts          使っている素材とライブラリのライセンス
   keyboardShortcuts.ts  押されたキーと操作の対応
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
   soundCues.ts         盤面の変化から、鳴らす音を決める
@@ -484,7 +489,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 12. UI要件
 
-画面の表示文言と`aria-label`は英語とする。例外として、How to Playの本文は日本語でも表示できる。
+画面の表示文言と`aria-label`は英語とする。例外として、How to PlayとAboutの本文は日本語でも表示できる。
 
 ### レイアウト
 
@@ -495,7 +500,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | New | ヘッダー左のNew game | ヘッダー右上の「＋」 |
 | Undo / Pause / Redo | 画面下部のドック | 画面下部のドック |
 | 自動完了 | ドックのAuto。使用不可のときはdisabled | ドックの上のAuto Finish。使用可能なときだけ表示 |
-| Restart / Statistics / Settings / Seed / How to Play | 左から開くサイドバー | 左上のハンバーガーメニュー |
+| Restart / Statistics / Settings / Seed / How to Play / About | 左から開くサイドバー | 左上のハンバーガーメニュー |
 
 - スコア、経過時間、手数は、どちらの幅でもヘッダーに表示する。seedは、PCではヘッダー、スマートフォンでは幅が足りないためSeedモーダルに表示する（SeedモーダルにはPCでも表示する）
 - PCの幅で高さが600px以下の画面（主に横向きのスマートフォン）では、ドックを盤面の下ではなく右側に縦に置く
@@ -579,6 +584,16 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 配点は`domain/scoring.ts`の値を表示する。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`howToPlayText.ts`の両方の言語を見直す
 - 見出し、言語の切り替え、閉じるボタンを固定し、本文だけをスクロールする。開いたら本文へフォーカスを移し、矢印キーですぐに読み進められるようにする
 
+### プライバシーとライセンス（About）
+
+メニューのAboutで、著作権、プライバシー、使っている素材とライブラリのライセンスを英語か日本語で説明する。画面の枠と言語の切り替えはHow to Playと共通の`GuideDialog.vue`で、選んだ言語も共通にする。
+
+- プライバシーの説明は、実際の動作と一致させる。保存するデータの種類、通信先、Cookie、広告、解析、公開場所のどれかを変えるときは、`aboutText.ts`の両方の言語も同時に直す
+- 問い合わせ先はGitHubのIssuesとする。個人のメールアドレスは載せない
+- ライセンスは`licenses.ts`にまとめ、名前を押すと全文を開く。全文は、フォントに同梱した`OFL.txt`と、ライブラリのパッケージに入っている`LICENSE`からビルド時に取り込むため、オフラインでも読める。全文は日本語版でも英語の原文のまま表示する
+- 素材を追加したら`THIRD_PARTY_NOTICES.md`と`licenses.ts`の両方に、公開版に入るライブラリを追加したら`licenses.ts`に書く。`THIRD_PARTY_NOTICES.md`の見出しか`package.json`の`dependencies`にあって`licenses.ts`にないものは、テストが失敗して分かる
+- 外部へのリンクは新しいタブで開き、`rel="noopener noreferrer"`を付ける
+
 ### アクセシビリティ
 
 - 操作対象は`button`とし、キーボードでフォーカスできる。裏向きのカードは操作対象にしない
@@ -586,7 +601,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - `aria-label`でカード、山、列、操作内容を識別できる。記号だけのボタンにも操作名を付ける
 - カードの選択状態を`aria-pressed`とラベルで通知する
 - 移動後は、移動したカードへフォーカスを戻す
-- モーダルと確認ダイアログ（New GameとRestartの破棄確認、自動完了の確認）は、開いたときにダイアログ自体へフォーカスを移す。誤ってEnterで実行しないよう、ボタンには移さない（How to Playだけは、スクロールする本文へ移す）。Tabは内部で循環し、閉じると元の場所へフォーカスを戻す
+- モーダルと確認ダイアログ（New GameとRestartの破棄確認、自動完了の確認）は、開いたときにダイアログ自体へフォーカスを移す。誤ってEnterで実行しないよう、ボタンには移さない（How to PlayとAboutは、スクロールする本文へ移す）。Tabは内部で循環し、閉じると元の場所へフォーカスを戻す
 - Escapeは一番手前のものだけを閉じる。確認ダイアログではNOと同じ扱いとし、Seedモーダル内の確認では入力画面に戻る。サイドバーから開いたモーダルは、1回目でモーダル、2回目でサイドバーを閉じる
 - 新しいダイアログを追加するときは、`composables/useDialogFocus.ts`を使う
 - タップ領域は、カードを除いて44px以上を目安とする
@@ -595,7 +610,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で47ファイル、800件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で48ファイル、817件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

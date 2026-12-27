@@ -102,6 +102,16 @@ describe('MobileSidebarMenu', () => {
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
   })
 
+  it('emits select("about") and collapses when About is clicked', async () => {
+    const wrapper = mountMenu()
+    await toggleButton(wrapper).trigger('click')
+
+    await wrapper.get('[aria-label="About"]').trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['about']])
+    expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
+  })
+
   it('closes on Escape while open, but not while closed', async () => {
     const wrapper = mountMenu()
     await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
