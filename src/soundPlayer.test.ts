@@ -147,6 +147,18 @@ describe('soundPlayer', () => {
     expect(contexts[0]!.starts).toHaveLength(1)
   })
 
+  it.each([
+    ['plays in the app, which hands over its own files without a status', true, 0, [10]],
+    ['takes an error page of the website for a failed download', false, 404, []],
+  ])('%s', async (_name, isApp, status, starts) => {
+    vi.doMock('./platform', () => ({ IS_APP: isApp }))
+    fetchMock.mockResolvedValueOnce({ ok: false, status, arrayBuffer: async () => new ArrayBuffer(4) } as never)
+    const { playSound } = await player()
+    await playSound('move', 280, 100)
+    vi.doUnmock('./platform')
+    expect(contexts[0]!.starts).toEqual(starts)
+  })
+
   it('does nothing, and does not throw, where there is no Web Audio', async () => {
     vi.stubGlobal('AudioContext', undefined)
     const { playSound, wakeSound } = await player()

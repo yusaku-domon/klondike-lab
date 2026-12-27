@@ -125,8 +125,10 @@ describe('LICENSES', () => {
     expect(names).toEqual(expect.arrayContaining(headings))
   })
 
-  it('covers the libraries built into the app', () => {
-    const libraries = Object.keys(JSON.parse(packageJson).dependencies)
+  it('covers the libraries built into the website', () => {
+    // Capacitor is only in the app: see AboutModal.app.test.ts.
+    const libraries = Object.keys(JSON.parse(packageJson).dependencies).filter((name) => !name.startsWith('@capacitor/'))
+    expect(names).not.toContain('Capacitor')
     expect(names.map((name) => name.toLowerCase())).toEqual(expect.arrayContaining(libraries))
   })
 

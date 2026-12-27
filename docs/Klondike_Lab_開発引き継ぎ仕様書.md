@@ -1,6 +1,6 @@
 # Klondike Lab 開発引き継ぎ仕様書
 
-更新日: 2026-12-26  
+更新日: 2026-12-27  
 対象: 別のAIエージェントおよび実装担当者  
 位置づけ: 現在の実装（`main`）の仕様。実装が満たしていない要件は、本文に混ぜず17章にまとめる
 
@@ -11,6 +11,8 @@
 Klondike Labは、ブラウザ上で動作するオフラインファーストのクロンダイク・ソリティアである。サーバーを持たない静的なPWAで、`main`の内容をGitHub Pagesに公開する。
 
 公開URL: https://yusaku-domon.github.io/klondike-lab/
+
+同じコードから、iPhone・iPad用のアプリも作れる（14章）。App Storeでの配信は未定で、Web版の動作には影響しない。本書で「アプリ版」と書いた箇所以外は、両方に共通する。
 
 ### 目的
 
@@ -60,7 +62,8 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | ビルド | Vite 6。`base`は`/klondike-lab/` |
 | 状態管理 | Pinia |
 | PWA | vite-plugin-pwa（`generateSW`、`registerType: 'prompt'`） |
-| 永続化 | localStorage |
+| 永続化 | localStorage。アプリ版は`@capacitor/preferences`にも写す（10章） |
+| アプリ版 | Capacitor 9。iOS 16以上のiPhoneとiPad |
 | テスト | Vitest。コンポーネントテストは@vue/test-utils + jsdom |
 | 配信 | GitHub ActionsからGitHub Pagesへ自動デプロイ |
 
@@ -274,6 +277,7 @@ src/
     settings.ts        表示設定
   persistence/
     gameStorage.ts     ゲームの保存、検証、復元
+    storage.ts         すべての保存が通る書き込み口
     migrations.ts      保存形式の移行
     seedHistoryStorage.ts  シード履歴
     statisticsStorage.ts   通算の成績
@@ -314,6 +318,8 @@ src/
   howToPlayText.ts     遊び方の文章（英語と日本語）
   aboutText.ts         Aboutの文章（英語と日本語）
   licenses.ts          使っている素材とライブラリのライセンス
+  platform.ts          アプリ版かWeb版かの区別
+  deviceStorage.ts     アプリ版だけの、端末への保存と復元
   keyboardShortcuts.ts  押されたキーと操作の対応
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
   soundCues.ts         盤面の変化から、鳴らす音を決める
@@ -321,6 +327,8 @@ src/
 scripts/               開発時だけ使い、公開版には入らない
   solver.ts            配札を解き、ゲームのルールで再生して確かめる
   findDailyDeals.ts    今日の配札の一覧の作成
+capacitor.config.ts    アプリ版の名前、ID、画面の設定
+ios/                   アプリ版のXcodeプロジェクト
 ```
 
 ### 設計上の約束
@@ -459,6 +467,14 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
 | `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
 
+### アプリ版の保存先
+
+アプリの中のlocalStorageは、端末の空きが足りないときなどにOSが消すことがある。そのためアプリ版では、同じ内容をアプリ自身の設定領域（iOSのUserDefaults）にも保存する。
+
+- 保存は必ず`persistence/storage.ts`の`writeItem()`で行う。`localStorage.setItem()`を直接呼ぶと、アプリ版で写しが残らない
+- 起動時に、画面を作る前に`deviceStorage.ts`が写しをlocalStorageへ戻す。読み込みと検証は、その後にWeb版と同じ処理で行う
+- 写しの保存や読み込みに失敗しても、localStorageだけでプレイを続ける
+
 ### ゲームの保存
 
 - 保存タイミング: 盤面の変更、新規ゲーム、Undo / Redo、pause / resume、経過時間10秒ごと、ページが非表示になったとき、`beforeunload`
@@ -514,6 +530,8 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
   - 初回の訪問から開いたままのタブは、Service Workerの管理下にない。ライブラリはこのタブを読み込み直さないため、`UpdateNotice.vue`で補っている
 - 表示は`standalone`、画面の向きは`portrait`
 - PWAの確認は、本番ビルド（`npm run preview`）またはHTTPS配信環境で行う
+- アプリ版は、全画像を含むすべてのファイルをアプリに同梱する。Service Workerと更新の通知は使わず、カード画像の保存もしない。画面は横向きにもできる
+- アプリ版では、`fetch`で読む音声ファイルの応答は`status`が0、`ok`が`false`になる（Capacitorの仕様）。`ok`で成否を判断すると音が鳴らない。ファイルがないときは`fetch`自体が失敗する
 
 ## 12. UI要件
 
@@ -617,6 +635,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 メニューのAboutで、著作権、プライバシー、使っている素材とライブラリのライセンスを英語か日本語で説明する。画面の枠と言語の切り替えはHow to Playと共通の`GuideDialog.vue`で、選んだ言語も共通にする。
 
 - プライバシーの説明は、実際の動作と一致させる。保存するデータの種類、通信先、Cookie、広告、解析、公開場所のどれかを変えるときは、`aboutText.ts`の両方の言語も同時に直す
+- アプリ版では、データの保存先の説明を変え、公開場所（GitHub Pages）の項目を出さない。ライセンスは、Workboxの代わりにCapacitorを載せる
 - 問い合わせ先はGitHubのIssuesとする。個人のメールアドレスは載せない
 - ライセンスは`licenses.ts`にまとめ、名前を押すと全文を開く。全文は、フォントに同梱した`OFL.txt`と、ライブラリのパッケージに入っている`LICENSE`からビルド時に取り込むため、オフラインでも読める。全文は日本語版でも英語の原文のまま表示する
 - 素材を追加したら`THIRD_PARTY_NOTICES.md`と`licenses.ts`の両方に、公開版に入るライブラリを追加したら`licenses.ts`に書く。`THIRD_PARTY_NOTICES.md`の見出しか`package.json`の`dependencies`にあって`licenses.ts`にないものは、テストが失敗して分かる
@@ -638,7 +657,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で52ファイル、875件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で54ファイル、888件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -667,11 +686,26 @@ npm test           # テスト
 npm run build      # 本番ビルド
 npm run preview    # 本番ビルドの確認
 npm run daily-deals  # 今日の配札の一覧の作り直し（8章。通常は不要）
+npm run build:app  # アプリ版のビルド（dist-app）
+npm run ios        # アプリ版をビルドしてiosへ写し、Xcodeを開く
 ```
 
 - CIはNode.js 26を使う
 - 作業は`main`から切ったブランチで行い、`main`へマージする。ブランチ名は`feature/`、`fix/`、`design/`、`docs/`などで始める
 - `main`へpushすると、GitHub Actionsが型検査、テスト、ビルドを実行し、すべて成功した場合だけGitHub Pagesへ公開する。`main`へのpushは本番公開を意味する
+
+### アプリ版（iOS）
+
+`npm run ios`でXcodeを開き、シミュレーターか実機を選んで実行する。Xcodeが必要。`src/`を変えたら、もう一度`npm run ios`を実行する。CIではビルドせず、`main`へpushしても配信されない。
+
+- `ios/`はリポジトリに含める。ただし、ゲーム本体の写し（`public`）と`capacitor.config.json`は毎回作り直すため含めない
+- アプリID（`io.github.yusakudomon.klondikelab`）は、App Storeに登録した後は変更できない
+- アプリアイコン（1024px）は、`icon-source.svg`の角丸をなくして描いたもの。角はiOSが丸める。透明な部分があるとApp Storeに受け付けられない
+- `PrivacyInfo.xcprivacy`で、データの収集と追跡をしないこと、UserDefaultsを使う理由を申告している。プライバシーの説明と同じく、実際の動作と一致させる
+- 2026-12-27に、シミュレーターのiPhone（iOS 27と18.5）とiPad mini（iOS 27）で起動と表示を確認した。保存の復元、横向き、画面を離れたときの自動pauseは、iPhone（iOS 27）で確認した
+- 同じ日に、実機のiPad mini（第6世代、iPadOS 27.2.1）で、起動して遊べることと効果音を確認した。iPhoneの実機では確認していない
+- 実機で試すときは、Xcodeの`Signing & Capabilities`で、Teamに自分のPersonal Teamを選び、Bundle Identifierの末尾に`.dev`を付ける。本番用のIDを無料のアカウントで登録しないため。この変更は`project.pbxproj`に書き込まれるので、コミットしない。無料のアカウントで入れたアプリは7日で起動しなくなる
+- 効果音は端末の消音モードに従う
 
 ### セキュリティ
 
@@ -728,6 +762,9 @@ npm run daily-deals  # 今日の配札の一覧の作り直し（8章。通常�
 - vite-plugin-pwa  
   https://vite-pwa-org.netlify.app/guide/  
   https://vite-pwa-org.netlify.app/guide/service-worker-strategies-and-behaviors
+- Capacitor  
+  https://capacitorjs.com/docs/ios  
+  https://capacitorjs.com/docs/guides/storage
 - Vitest  
   https://vitest.dev/guide/
 

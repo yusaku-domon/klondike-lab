@@ -15,7 +15,16 @@ interface Linked {
  */
 interface AboutText {
   title: string
-  privacy: { heading: string; collects: string; keeps: string; hosting: Linked; contact: Linked }
+  privacy: {
+    heading: string
+    collects: string
+    /** On the website, and in the app. */
+    keeps: string
+    keepsInApp: string
+    /** Only for the website. */
+    hosting: Linked
+    contact: Linked
+  }
   licenses: { heading: string; intro: string }
 }
 
@@ -27,6 +36,8 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
       collects: 'The game does not collect personal data. It has no accounts, ads, analytics or cookies.',
       keeps:
         "Your games, statistics and settings are saved only in this browser, on your device. To delete them, clear the data of this site in the browser's settings.",
+      keepsInApp:
+        'Your games, statistics and settings are saved only on your device, and in the backups you make of it. Deleting the app deletes them from the device.',
       hosting: {
         before:
           'The game is hosted on GitHub Pages. GitHub logs the IP address of every visitor for security purposes, as described in the ',
@@ -48,6 +59,8 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
       collects: 'このゲームは個人情報を集めません。アカウント、広告、アクセス解析、Cookieはありません。',
       keeps:
         'ゲームの記録、成績、設定は、お使いの端末のこのブラウザの中だけに保存します。消すときは、ブラウザの設定でこのサイトのデータを削除してください。',
+      keepsInApp:
+        'ゲームの記録、成績、設定は、お使いの端末と、その端末のバックアップの中だけに保存します。アプリを削除すると、端末からも消えます。',
       hosting: {
         before:
           'このゲームはGitHub Pagesで公開しています。GitHubは、安全のために訪問者のIPアドレスを記録します。詳しくは',

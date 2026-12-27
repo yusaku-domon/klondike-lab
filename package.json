@@ -8,16 +8,22 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:app": "vite build --mode app",
+    "ios": "npm run build:app && cap sync ios && cap open ios",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "daily-deals": "esbuild scripts/findDailyDeals.ts --bundle --format=esm --outfile=node_modules/.cache/daily-deals.mjs && node node_modules/.cache/daily-deals.mjs > src/domain/dailyDealOffsets.ts"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
     "pinia": "^4.0.3",
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.11",
     "jsdom": "^30.0.1",

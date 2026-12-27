@@ -1,12 +1,15 @@
 // The texts come from the files that arrive with each work, so that an
 // update brings its own. A library's package doesn't export its license,
 // hence the paths.
+import capacitorLicense from '../node_modules/@capacitor/core/LICENSE?raw'
+import preferencesLicense from '../node_modules/@capacitor/preferences/LICENSE?raw'
 import piniaLicense from '../node_modules/pinia/LICENSE?raw'
 import vueLicense from '../node_modules/vue/LICENSE?raw'
 import workboxLicense from '../node_modules/workbox-core/LICENSE?raw'
 import figtreeLicense from './assets/fonts/figtree/OFL.txt?raw'
 import zenKakuGothicNewLicense from './assets/fonts/zen-kaku-gothic-new/OFL.txt?raw'
 import type { GuideLanguage } from './persistence/settingsStorage'
+import { IS_APP } from './platform'
 
 type Text = Record<GuideLanguage, string>
 
@@ -33,7 +36,8 @@ function reflow(text: string): string {
 }
 
 /**
- * Everything by others that is part of the published game. The MIT License
+ * Everything by others that is part of the published game, be it the website
+ * or the app. The MIT License
  * and the Open Font License ask for their text to come along with it.
  * THIRD_PARTY_NOTICES.md and the SOURCE.md files say where the fonts, sounds
  * and cards were found and what was changed.
@@ -85,10 +89,17 @@ export const LICENSES: License[] = [
     license: 'MIT License',
     text: reflow(piniaLicense),
   },
-  {
-    name: 'Workbox',
-    use: { en: 'Offline play', ja: 'オフラインでの動作' },
-    license: 'MIT License',
-    text: reflow(workboxLicense),
-  },
+  IS_APP
+    ? {
+        name: 'Capacitor',
+        use: { en: 'Phone app', ja: 'スマートフォンのアプリ化' },
+        license: 'MIT License',
+        text: `${reflow(capacitorLicense)}\n\n${reflow(preferencesLicense)}`,
+      }
+    : {
+        name: 'Workbox',
+        use: { en: 'Offline play', ja: 'オフラインでの動作' },
+        license: 'MIT License',
+        text: reflow(workboxLicense),
+      },
 ]

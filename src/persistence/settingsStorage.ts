@@ -1,3 +1,5 @@
+import { writeItem } from './storage'
+
 export const STORAGE_KEY = 'klondike-lab.settings'
 
 export const CARD_DESIGNS = ['simple', 'classic', 'saulspatz'] as const
@@ -80,7 +82,7 @@ function isSoundVolume(value: unknown): value is number {
 
 export function saveSettings(settings: Settings): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    writeItem(STORAGE_KEY, JSON.stringify(settings))
     return true
   } catch {
     return false

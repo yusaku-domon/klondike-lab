@@ -5,6 +5,7 @@ import { hasValidPiles, isCompleteUniqueDeck } from '../domain/invariants'
 import { SCORING_VERSION } from '../domain/scoring'
 import { SHUFFLE_VERSION } from '../domain/shuffle'
 import { migrateToCurrentSchema } from './migrations'
+import { writeItem } from './storage'
 
 export const STORAGE_KEY = 'klondike-lab.game'
 
@@ -94,7 +95,7 @@ export function saveGame(state: GameState): boolean {
     // Switching tabs can save the same state twice within a millisecond.
     const now = Date.now()
     const payload = serialize(now)
-    localStorage.setItem(STORAGE_KEY, payload === readRawSave() ? serialize(now + 1) : payload)
+    writeItem(STORAGE_KEY, payload === readRawSave() ? serialize(now + 1) : payload)
     return true
   } catch {
     return false
