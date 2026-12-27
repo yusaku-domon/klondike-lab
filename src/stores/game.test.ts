@@ -11,8 +11,10 @@ import { createCard, RANKS, type Suit } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import type { MoveCommand } from '../domain/moves'
+import { EMPTY_GAME_HISTORY } from '../domain/gameHistory'
 import { EMPTY_STATISTICS } from '../domain/statistics'
 import { loadGame, STORAGE_KEY } from '../persistence/gameStorage'
+import { GAME_HISTORY_STORAGE_KEY, saveGameHistory } from '../persistence/gameHistoryStorage'
 import { SEED_HISTORY_STORAGE_KEY } from '../persistence/seedHistoryStorage'
 import { saveStatistics, STATISTICS_STORAGE_KEY } from '../persistence/statisticsStorage'
 import { useGameStore } from './game'
@@ -423,7 +425,77 @@ describe('useGameStore', () => {
       })
     })
 
+    describe('game history', () => {
+      it('keeps how each game ended, once, also after a reload', () => {
+        vi.setSystemTime(new Date(2026, 11, 28, 9))
+        const store = useGameStore()
+        store.state = { ...oneMoveFromWinning(), seed: 111, elapsedSeconds: 240, score: 600 }
+        store.move(winningMove)
+        const win = {
+          result: 'win',
+          endedAt: Date.now(),
+          seed: 111,
+          score: 610,
+          seconds: 240,
+          moves: store.state.moveCount,
+        }
+        expect(store.gameHistory.wins).toEqual([win])
+        expect(store.gameHistory.best.time).toEqual([{ value: 240, game: win }])
+
+        store.newGame(222)
+        store.clickStock()
+        store.newGame(333)
+        expect(store.gameHistory.wins).toHaveLength(1)
+        expect(store.gameHistory.losses).toMatchObject([{ result: 'lose', seed: 222, moves: 1 }])
+
+        const before = store.gameHistory
+        setActivePinia(createPinia())
+        expect(useGameStore().gameHistory).toEqual(before)
+      })
+
+      it('does not rank a replayed deal', () => {
+        const store = useGameStore()
+        store.state = { ...oneMoveFromWinning(), replayed: true }
+        store.move(winningMove)
+        expect(store.gameHistory.wins).toHaveLength(1)
+        expect(store.gameHistory.best.time).toEqual([])
+      })
+
+      it('starts from the records set before there was a history', () => {
+        saveStatistics({ ...EMPTY_STATISTICS, wins: 1, bestSeconds: 200, highScore: 900, fewestMoves: 0 })
+        const store = useGameStore()
+        expect(store.gameHistory.best.time).toEqual([{ value: 200, game: null }])
+        store.state = { ...oneMoveFromWinning(), elapsedSeconds: 150 }
+        store.move(winningMove)
+        expect(store.gameHistory.best.time.map((entry) => entry.value)).toEqual([150, 200])
+      })
+
+      it('follows a game finished in another tab', () => {
+        const store = useGameStore()
+        const game = { result: 'lose', endedAt: 1, seed: 5, score: 0, seconds: 3, moves: 2 } as const
+        saveGameHistory({ ...EMPTY_GAME_HISTORY, losses: [game] })
+        window.dispatchEvent(new StorageEvent('storage', { key: GAME_HISTORY_STORAGE_KEY }))
+        expect(store.gameHistory.losses).toEqual([game])
+
+        store.clickStock()
+        store.newGame(2)
+        expect(store.gameHistory.losses).toHaveLength(2)
+      })
+    })
+
     describe('replayed deals, which set no records', () => {
+      it('marks a seed that is only in the statistics by now', () => {
+        const store = useGameStore()
+        for (let seed = 1; seed <= 9; seed++) {
+          store.newGame(seed)
+          store.clickStock()
+        }
+        store.newGame(100)
+        expect(store.seedHistory.some((entry) => entry.seed === 2)).toBe(false)
+        store.newGame(2)
+        expect(store.state.replayed).toBe(true)
+      })
+
       it('marks a restarted game, also after a reload', () => {
         const store = useGameStore()
         store.newGame(42)

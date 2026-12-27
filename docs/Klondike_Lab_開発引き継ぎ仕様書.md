@@ -29,7 +29,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 移動先のハイライト（Move Navigation） | 3.7 |
 | 自動完了（Auto Complete / Auto Finish） | 3.8 |
 | スコア、経過時間、手数、一時停止（画面を離れたときは自動） | 4、5 |
-| シード指定、同じ配札のやり直し（Restart）、直近5件の勝敗履歴、通算の成績（Statistics） | 8 |
+| シード指定、同じ配札のやり直し（Restart）、直近5件の勝敗履歴、通算の成績と過去のゲームの一覧（Statistics） | 8 |
 | Undo / Redo | 9 |
 | 自動保存と復元 | 10 |
 | オフライン動作、インストール | 11 |
@@ -262,6 +262,7 @@ src/
     autoComplete.ts    自動完了の条件と手順生成
     autoCompletePlan.ts  最小手数の手順の探索
     statistics.ts      通算の成績の集計
+    gameHistory.ts     過去のゲームの一覧と自己ベストの順位
     invariants.ts      52枚の一意性と、各山の並び・表裏の検証
   stores/
     game.ts            ゲーム状態、Undo / Redo、タイマー、自動完了の進行
@@ -271,6 +272,7 @@ src/
     migrations.ts      保存形式の移行
     seedHistoryStorage.ts  シード履歴
     statisticsStorage.ts   通算の成績
+    gameHistoryStorage.ts  過去のゲームの一覧
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
@@ -292,6 +294,7 @@ src/
     AppIcon.vue / SuitIcon.vue  操作アイコンとカードのマーク（SVG）
     menuItem.ts            2つのメニューで共有する項目の型
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue
+    GameList.vue           Statisticsから開くゲームの一覧
     CopySeedButton.vue     seedのコピーボタンと、結果の通知
     RestartConfirm.vue     やり直しの確認ダイアログ
   views/
@@ -378,11 +381,27 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - 最短時間、最高スコア、最少手数は、初めて遊ぶ配札だけを対象にする。カードの位置を知っていると有利なため。一度遊んだ配札でも、勝敗と連勝には数える
 - 一度遊んだ配札とみなすのは、次の場合。`GameState`の`replayed`に記録し、再読込後も引き継ぐ
   - 1手以上遊んだゲームをRestartでやり直したとき。最初の配置までUndoしてからやり直した場合も含む
-  - 勝敗履歴（直近5件）に残っているseedで、新しいゲームを開始したとき。履歴から消えた古いseedは判別できない
+  - 勝敗履歴（直近5件）かゲームの一覧（下記）に残っているseedで、新しいゲームを開始したとき。一覧からseedをコピーして記録を作れないようにするため。どちらからも消えた古いseedは判別できない
 - 最少手数は、クリアしたときの手数で比べる。Undoした手は手数に含まれない
 - 更新したときは、クリア画面の該当する項目に「New record」と表示する。前の記録と同じ値のときと、比べる記録がまだないとき（最初のクリアなど）は表示しない。クリア後に再読込すると、この表示だけが消える
 - まだ値がない項目は「–」と表示する
 - 集計は、この機能を追加した版から始まる。それより前の勝敗は、直近5件の履歴に残っていても数えない。最少手数はあとから追加したため、ほかの記録より後に始まる
+
+### 過去のゲームの一覧
+
+Statisticsの項目を押すと、同じダイアログの中で一覧に切り替わる。「Back」かEscapeで成績に戻り、押した項目へフォーカスを戻す。
+
+| 項目 | 一覧 |
+| --- | --- |
+| Played | 直近の10ゲーム |
+| Wins / Losses | 直近の10勝 / 10敗 |
+| Best time / High score / Fewest moves | 自己ベスト10（良い順） |
+| Win rate / Current streak / Best streak | なし。1ゲームごとの値がなく、流れはPlayedの一覧で分かるため |
+
+- 1件ごとに、勝敗か順位、終了した日付、スコア、時間、手数、seed（コピー可）を表示する。負けたゲームの値は、やめた時点のもの。自己ベスト10では、順位を決める値を見出しにし、下の行ではくり返さない
+- 記録する条件は通算の成績と同じ。自己ベスト10は、最短時間などと同じく初めて遊ぶ配札だけを対象にする。同じ値なら、先に出したほうを上にする
+- 一覧は、この機能を追加した版から貯まる。それより前の分があって10件に満たないときは「Older games were not kept.」と表示する
+- 自己ベスト10の先頭は、通算の成績の記録と必ず一致させる。一覧にない記録（この機能より前のものなど）は、値だけを「Earlier record」として載せる
 
 ## 9. Undo / Redo
 
@@ -404,6 +423,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
+| `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
 
 ### ゲームの保存
@@ -412,7 +432,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - 自動完了では、途中の各手ではなく完了時にまとめて保存する。ただし、途中でpauseした場合やページを閉じた場合は、その時点の状態を保存する
 - 自動完了の開始時にも保存する。理由は「複数のタブ」を参照
 - 保存に失敗してもプレイは続けられる。ヘッダーと盤面の間に通知を表示し、次の保存に成功すると自動で消す。閉じた通知は、保存が一度回復してから再び失敗するまで表示しない
-- 通知の対象はゲームの保存だけで、設定、シード履歴、成績の保存失敗は通知しない
+- 通知の対象はゲームの保存だけで、設定、シード履歴、成績、ゲームの一覧の保存失敗は通知しない
 
 ### ゲームの復元
 
@@ -434,7 +454,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 保存データは1つだけなので、複数のタブで開いた場合は、すべてのタブで同じゲームを表示する。
 
 - 最後に操作した、または最後に表示したタブを主とする。経過時間の加算、画面を離れたときの自動pause、操作を伴わない保存（10秒ごと、非表示になったとき、ページを閉じるとき）は、主のタブだけが行う
-- ほかのタブは、主のタブの保存を`storage`イベントで受け取り、その状態に合わせる。新規ゲーム、pause、勝敗履歴、成績も反映する。そのため、プレイ中に別のタブへ移ると、移った先でもpauseの状態で表示する
+- ほかのタブは、主のタブの保存を`storage`イベントで受け取り、その状態に合わせる。新規ゲーム、pause、勝敗履歴、成績、ゲームの一覧も反映する。そのため、プレイ中に別のタブへ移ると、移った先でもpauseの状態で表示する
 - 操作を伴わない保存の前には、ほかのタブが新しい状態を保存していないかを必ず確かめる。保存していれば上書きせずに取り込む。スマートフォンなどで停止していたタブには、イベントが届いていないことがあるため
 - 別のタブの手を取り込んだタブでは、Undo / Redo履歴を破棄する。経過時間やpauseだけの違いなら破棄しない
 - 自動完了の開始時に保存するのは、そのタブを主にして、途中でほかのタブの保存に巻き戻されないようにするため
@@ -442,7 +462,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ### 成績の復元
 
-項目ごとに検証し、壊れている項目や欠けている項目だけを初期値にする。1つの値のために通算の成績をすべて失わないようにするため。
+項目ごとに検証し、壊れている項目や欠けている項目だけを初期値にする。1つの値のために通算の成績をすべて失わないようにするため。ゲームの一覧も1件ごとに検証し、壊れている件だけを取り除く。
 
 ### 設定の復元
 
@@ -572,11 +592,11 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で45ファイル、764件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で47ファイル、800件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
-| domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、選択、成績の集計 |
+| domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、選択、成績の集計、自己ベストの順位 |
 | stores | Undo / Redo、履歴の上限と破棄、タイマー、pause / resume、画面を離れたときの自動pause、自動完了の中断と再開、保存と復元、シード履歴、成績 |
 | persistence | 保存と読込の往復、破損データ、未知のversion |
 | components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、ショートカット、各ダイアログ、PCとスマートフォンの操作部品 |

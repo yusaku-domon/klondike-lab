@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { type DOMWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { Statistics } from '../domain/statistics'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { addGame, EMPTY_GAME_HISTORY, type PlayedGame } from '../domain/gameHistory'
+import { EMPTY_STATISTICS, type Statistics } from '../domain/statistics'
+import { saveGameHistory } from '../persistence/gameHistoryStorage'
 import { saveStatistics } from '../persistence/statisticsStorage'
 import StatisticsModal from './StatisticsModal.vue'
 
-function mountModal(statistics?: Statistics) {
+enableAutoUnmount(afterEach)
+
+function mountModal(statistics?: Statistics, attachTo?: HTMLElement) {
   if (statistics) saveStatistics(statistics)
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(StatisticsModal, { global: { plugins: [pinia] } })
+  return mount(StatisticsModal, { global: { plugins: [pinia] }, attachTo })
 }
 
 function shown(wrapper: ReturnType<typeof mountModal>) {
@@ -62,6 +66,119 @@ describe('StatisticsModal', () => {
 
   it('says which games count toward the records', () => {
     expect(mountModal().text()).toContain('Best time, high score and fewest moves count only the first try at a deal.')
+  })
+
+  describe('lists of games', () => {
+    const day = (n: number) => new Date(2026, 11, n, 12).getTime()
+    const games: PlayedGame[] = [
+      { result: 'win', endedAt: day(20), seed: 11, score: 640, seconds: 272, moves: 121 },
+      { result: 'lose', endedAt: day(21), seed: 12, score: 35, seconds: 61, moves: 14 },
+      { result: 'win', endedAt: day(22), seed: 13, score: 700, seconds: 3700, moves: 140 },
+    ]
+    const statistics: Statistics = {
+      ...EMPTY_STATISTICS,
+      wins: 2,
+      losses: 1,
+      bestSeconds: 272,
+      highScore: 700,
+      fewestMoves: 121,
+    }
+
+    async function open(label: string, totals = statistics, history = games) {
+      saveGameHistory(history.reduce((before, game) => addGame(before, game, false), EMPTY_GAME_HISTORY))
+      const wrapper = mountModal(totals, document.body)
+      await wrapper.vm.$nextTick()
+      const button = wrapper.findAll('dt button').find((candidate) => candidate.text() === label)!
+      await button.trigger('click')
+      await wrapper.vm.$nextTick()
+      return wrapper
+    }
+    const rows = (wrapper: ReturnType<typeof mountModal>) =>
+      wrapper.findAll('li').map((row) => row.get('.headline').text())
+    const details = (row: Pick<DOMWrapper<Element>, 'findAll'>) => row.findAll('.details span').map((detail) => detail.text())
+    const seeds = (wrapper: ReturnType<typeof mountModal>) => wrapper.findAll('li .seed').map((seed) => seed.text())
+
+    it('opens from the six results that single games make up', () => {
+      const wrapper = mountModal()
+      expect(wrapper.findAll('dt button').map((button) => button.text())).toEqual([
+        'Played',
+        'Wins',
+        'Losses',
+        'Best time',
+        'High score',
+        'Fewest moves',
+      ])
+    })
+
+    it.each([
+      ['Played', 'Last 10 Games', ['Win', 'Lose', 'Win'], ['Seed 13', 'Seed 12', 'Seed 11']],
+      ['Wins', 'Last 10 Wins', ['Win', 'Win'], ['Seed 13', 'Seed 11']],
+      ['Losses', 'Last 10 Losses', ['Lose'], ['Seed 12']],
+      ['Best time', 'Best Times', ['4:32', '1:01:40'], ['Seed 11', 'Seed 13']],
+      ['High score', 'High Scores', ['700', '640'], ['Seed 13', 'Seed 11']],
+      ['Fewest moves', 'Fewest Moves', ['121', '140'], ['Seed 11', 'Seed 13']],
+    ])('%s lists its games', async (label, title, headlines, expectedSeeds) => {
+      const wrapper = await open(label)
+      expect(wrapper.get('h2').text()).toBe(title)
+      expect(rows(wrapper)).toEqual(headlines)
+      expect(seeds(wrapper)).toEqual(expectedSeeds)
+    })
+
+    it('shows when and how each game ended, and offers its seed', async () => {
+      const wrapper = await open('Losses')
+      const row = wrapper.get('li')
+      expect(row.get('time').text()).toBe('Dec 21, 2026')
+      expect(details(row)).toEqual(['Score 35', 'Time 1:01', 'Moves 14'])
+      expect(row.find('[aria-label="Copy seed 12"]').exists()).toBe(true)
+    })
+
+    it.each([
+      ['Best time', ['Score 640', 'Moves 121']],
+      ['High score', ['Time 1:01:40', 'Moves 140']],
+      ['Fewest moves', ['Score 640', 'Time 4:32']],
+    ])('does not repeat under the headline what %s is ranked by', async (label, expected) => {
+      const wrapper = await open(label)
+      expect(details(wrapper.get('li'))).toEqual(expected)
+    })
+
+    it('shows a record from before the lists without the details it never had', async () => {
+      const wrapper = await open('Best time', { ...statistics, bestSeconds: 200 })
+      expect(rows(wrapper)).toEqual(['3:20', '4:32', '1:01:40'])
+      const row = wrapper.findAll('li')[0]!
+      expect(row.text()).toContain('Earlier record')
+      expect(row.find('button').exists()).toBe(false)
+    })
+
+    it('explains why games are missing, and an empty list', async () => {
+      const older = await open('Wins', { ...statistics, wins: 8 })
+      expect(older.text()).toContain('Older games were not kept.')
+      const complete = await open('Wins')
+      expect(complete.text()).not.toContain('Older games were not kept.')
+      const none = await open('Losses', EMPTY_STATISTICS, [])
+      expect(none.text()).toContain('No games yet.')
+    })
+
+    it('goes back with the button or Escape, to the result it came from', async () => {
+      const wrapper = await open('Wins')
+      const focused = () => document.activeElement?.textContent?.trim()
+      expect(wrapper.element.contains(document.activeElement)).toBe(true)
+
+      await wrapper.get('[aria-label="Back"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('h2').text()).toBe('Statistics')
+      expect(focused()).toBe('Wins')
+
+      await wrapper.findAll('dt button')[2]!.trigger('click')
+      await wrapper.vm.$nextTick()
+      const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      escape()
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+      expect(focused()).toBe('Losses')
+      expect(wrapper.emitted('close')).toBeUndefined()
+      escape()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    })
   })
 
   it('emits close when the × button is clicked', async () => {
