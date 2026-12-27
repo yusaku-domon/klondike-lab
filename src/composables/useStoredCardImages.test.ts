@@ -27,6 +27,15 @@ describe('useStoredCardImages', () => {
     wrapper.unmount()
   })
 
+  it('downloads nothing for Simple, which has no images', async () => {
+    const wrapper = mountUser()
+    useSettingsStore().setCardDesign('simple')
+    await nextTick()
+    window.dispatchEvent(new Event('online'))
+    expect(storeCardImages).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('stores the deck as soon as it is picked', async () => {
     const wrapper = mountUser()
     useSettingsStore().setCardDesign('saulspatz')

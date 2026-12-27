@@ -14,6 +14,19 @@ This project vendors the following third-party assets.
 See [`SOURCE.md`](./src/assets/fonts/figtree/SOURCE.md) for the copyright
 notice and [`OFL.txt`](./src/assets/fonts/figtree/OFL.txt) for the license.
 
+## Zen Kaku Gothic New (font, Simple card design)
+
+- Asset: `src/assets/fonts/zen-kaku-gothic-new/zen-kaku-gothic-new-cards-700.woff2`
+- Author: The Zen Kaku Gothic Project Authors
+- Source: `ofl/zenkakugothicnew/ZenKakuGothicNew-Bold.ttf` in Google Fonts
+- URL: https://github.com/googlefonts/zen-kakugothic
+- License: SIL Open Font License, Version 1.1 (https://openfontlicense.org)
+- Modification: Reduced to 18 characters and converted to WOFF2
+
+See [`SOURCE.md`](./src/assets/fonts/zen-kaku-gothic-new/SOURCE.md) for how
+it was made and [`OFL.txt`](./src/assets/fonts/zen-kaku-gothic-new/OFL.txt)
+for the license.
+
 ## Casino Audio and Short music jingles (sound effects)
 
 - Asset: `src/assets/sounds/*.wav` (3 card sounds and a jingle)

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { getCardColor, SUIT_NAMES, type Card } from '../domain/cards'
 import type { CardBack, CardDesign } from '../persistence/settingsStorage'
+import SimpleCardFace from './SimpleCardFace.vue'
 import SuitIcon from './SuitIcon.vue'
 import SvgCardFace from './SvgCardFace.vue'
 
@@ -30,7 +31,7 @@ const props = withDefaults(
      * piece usable from any context (including tests that never set up
      * Pinia at all). */
     cardDesign?: CardDesign
-    /** The pattern of the Classic back, passed down for the same reason. */
+    /** The pattern of the drawn back, passed down for the same reason. */
     cardBack?: CardBack
   }>(),
   {
@@ -62,7 +63,7 @@ watch(
   },
 )
 const imageDeck = computed(() =>
-  props.cardDesign === 'classic' || imageUnavailable.value ? null : props.cardDesign,
+  props.cardDesign === 'saulspatz' && !imageUnavailable.value ? props.cardDesign : null,
 )
 
 const ariaLabel = computed(() => {
@@ -79,6 +80,7 @@ const ariaLabel = computed(() => {
     class="playing-card"
     :class="[
       card.faceUp ? colorClass : ['face-down', `back-${cardBack}`],
+      `design-${cardDesign}`,
       { selected, focused, interactive, ghost, 'image-backed': imageDeck !== null },
     ]"
     :data-testid="decorative ? undefined : `card-${card.id}`"
@@ -87,7 +89,8 @@ const ariaLabel = computed(() => {
     @click="interactive && $emit('select')"
   >
     <template v-if="imageDeck === null">
-      <template v-if="card.faceUp">
+      <SimpleCardFace v-if="card.faceUp && cardDesign === 'simple'" :rank-label="rankLabel" :suit="card.suit" />
+      <template v-else-if="card.faceUp">
         <!-- Rank and suit both in the top edge: that strip is all that shows
              of a card with others on top of it. -->
         <span class="index" aria-hidden="true">
@@ -124,8 +127,8 @@ const ariaLabel = computed(() => {
    backs show at once and the faces have to stand out. */
 .playing-card.face-down {
   background:
-    var(--back-pattern) center / var(--back-tile),
-    linear-gradient(150deg, #2f8f73, #17614c);
+    var(--back-pattern) center / var(--back-tile) var(--back-repeat, repeat),
+    var(--back-color, linear-gradient(150deg, #2f8f73, #17614c));
 }
 
 .back-lattice {
@@ -144,12 +147,23 @@ const ariaLabel = computed(() => {
   --back-tile: calc(var(--card-width) * 0.2) calc(var(--card-width) * 0.2);
 }
 
+/* Not a small tile like the others: three large ones that fill the inside
+   of a wider edge exactly. */
+.back-chevrons {
+  --back-edge: calc(var(--card-width) * 4 / 52);
+  --back-edge-color: #fff;
+  --back-color: linear-gradient(#1c7f8c, #1c7f8c);
+  --back-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 66' preserveAspectRatio='none'%3E%3Cpath d='M0 22 22 0 44 22M0 44 22 22 44 44M0 66 22 44 44 66' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='2'/%3E%3C/svg%3E");
+  --back-tile: calc(var(--card-width) - 2 * var(--back-edge)) calc(var(--card-height) - 2 * var(--back-edge));
+  --back-repeat: no-repeat;
+}
+
 /* The white edge of the back, drawn over the pattern. */
 .playing-card.face-down::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: max(2px, calc(var(--card-width) * 0.045)) solid #eef5f1;
+  border: var(--back-edge, max(2px, calc(var(--card-width) * 0.045))) solid var(--back-edge-color, #eef5f1);
   border-radius: inherit;
 }
 
@@ -162,6 +176,12 @@ const ariaLabel = computed(() => {
 
 .playing-card.image-backed::before {
   content: none;
+}
+
+/* A little softer, as this design was drawn with them. */
+.design-simple {
+  --color-suit-red: #c62f3b;
+  --color-suit-black: #17211d;
 }
 
 .playing-card.red {

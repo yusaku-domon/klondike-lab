@@ -1,11 +1,11 @@
 export const STORAGE_KEY = 'klondike-lab.settings'
 
-export type CardDesign = 'classic' | 'saulspatz'
+export type CardDesign = 'simple' | 'classic' | 'saulspatz'
 
-const CARD_DESIGNS: readonly CardDesign[] = ['classic', 'saulspatz']
+const CARD_DESIGNS: readonly CardDesign[] = ['simple', 'classic', 'saulspatz']
 
 /** Drawn in PlayingCard.vue's styles, one .back-* rule each. */
-export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice'] as const
+export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const
 
 export type CardBack = (typeof CARD_BACKS)[number]
 
@@ -19,7 +19,7 @@ export interface Settings {
   soundEnabled: boolean
   /** Which card face artwork to render — see PlayingCard.vue. */
   cardDesign: CardDesign
-  /** The pattern on the back of Classic cards; other designs bring their own. */
+  /** The pattern on the back of the cards; Saul Spatz brings its own back. */
   cardBack: CardBack
 }
 
