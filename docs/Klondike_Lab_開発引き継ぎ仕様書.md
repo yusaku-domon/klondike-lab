@@ -626,6 +626,13 @@ npm run preview    # 本番ビルドの確認
 - 作業は`main`から切ったブランチで行い、`main`へマージする。ブランチ名は`feature/`、`fix/`、`design/`、`docs/`などで始める
 - `main`へpushすると、GitHub Actionsが型検査、テスト、ビルドを実行し、すべて成功した場合だけGitHub Pagesへ公開する。`main`へのpushは本番公開を意味する
 
+### セキュリティ
+
+- 公開するページには、自サイトのファイルだけを読み込んで実行できる制限（Content Security Policy）を付ける。内容は`vite.config.ts`の`CONTENT_SECURITY_POLICY`。外部のファイルやインラインのスクリプトを追加すると、公開版でだけ動かない。HTMLに直接書いた`style="..."`も止められることがある（`:style`は使える）。開発サーバーには付けないため、`npm run preview`で確認する
+- GitHub Actionsの権限はジョブごとに最小にする。npmパッケージのコードを実行する`build`は読み取りだけ、公開は`deploy`だけができる
+- GitHubの設定で、`main`の削除と強制上書きを禁止し、依存パッケージの脆弱性と秘密情報の検出を有効にしている（2026-12-27）
+- 保存データは書き換えられていることを前提に、読み込むときに検証する。文字列を`v-html`などでHTMLとして表示しない
+
 ## 15. AIエージェント向け作業ルール
 
 1. まずリポジトリ、README、`package.json`、設定、既存テスト、未コミット差分を確認する
