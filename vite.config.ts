@@ -1,11 +1,42 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+/**
+ * What the published page may load and run: only its own files. If a hole
+ * ever let someone else's code into the page, the browser would refuse it.
+ * A <meta> tag, because GitHub Pages can't send headers. Not in development,
+ * where Vite itself relies on inline scripts and styles.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  // Small images and fonts are built into the CSS.
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const contentSecurityPolicy: Plugin = {
+  name: 'content-security-policy',
+  apply: 'build',
+  // First in <head>: it covers only what comes after it.
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+      injectTo: 'head-prepend',
+    },
+  ],
+}
 
 export default defineConfig({
   base: '/klondike-lab/',
   plugins: [
     vue(),
+    contentSecurityPolicy,
     VitePWA({
       registerType: 'prompt',
       strategies: 'generateSW',
