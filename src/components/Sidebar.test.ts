@@ -87,6 +87,15 @@ describe('Sidebar', () => {
     expect(wrapper.emitted('select')).toEqual([['how-to-play']])
   })
 
+  it('emits select("daily") when Daily Deal is clicked, and says whether it is still to be cleared', async () => {
+    const wrapper = mountSidebar(true)
+    await wrapper.get('[aria-label="Daily Deal"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['daily']])
+
+    await wrapper.setProps({ dailyPending: true })
+    expect(wrapper.get('[aria-label="Daily Deal, not cleared yet"]').find('.pending-mark').exists()).toBe(true)
+  })
+
   it('emits select("about") when the About menu item is clicked', async () => {
     const wrapper = mountSidebar(true)
 

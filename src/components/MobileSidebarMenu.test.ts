@@ -102,6 +102,19 @@ describe('MobileSidebarMenu', () => {
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
   })
 
+  it('emits open, then select("daily") for Daily Deal, and says whether it is still to be cleared', async () => {
+    const wrapper = mountMenu()
+    await toggleButton(wrapper).trigger('click')
+    expect(wrapper.emitted('open')).toHaveLength(1)
+    await wrapper.setProps({ dailyPending: true })
+    expect(wrapper.find('.pending-mark').exists()).toBe(true)
+
+    await wrapper.get('[aria-label="Daily Deal, not cleared yet"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['daily']])
+    expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(wrapper.emitted('open')).toHaveLength(1)
+  })
+
   it('emits select("about") and collapses when About is clicked', async () => {
     const wrapper = mountMenu()
     await toggleButton(wrapper).trigger('click')

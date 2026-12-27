@@ -1,4 +1,5 @@
 import { SUITS, type Card, type Rank, type Suit } from '../domain/cards'
+import { isDay } from '../domain/dailyDeal'
 import type { GameState, GameStatus } from '../domain/deal'
 import { hasValidPiles, isCompleteUniqueDeck } from '../domain/invariants'
 import { SCORING_VERSION } from '../domain/scoring'
@@ -74,6 +75,7 @@ export function isValidGameState(value: unknown): value is GameState {
   if (!isGameStatus(state.status)) return false
   if (typeof state.moveCount !== 'number' || state.moveCount < 0) return false
   if (state.replayed !== undefined && typeof state.replayed !== 'boolean') return false
+  if (state.daily !== undefined && !isDay(state.daily)) return false
 
   const allCards: Card[] = [
     ...(state.stock as Card[]),

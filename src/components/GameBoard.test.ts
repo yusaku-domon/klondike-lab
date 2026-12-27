@@ -1836,3 +1836,26 @@ describe('keyboard shortcuts', () => {
     expect(store.state.waste).toHaveLength(0)
   })
 })
+
+describe('the win of a daily deal', () => {
+  const won = (daily?: string) => emptyState({ status: 'won', moveCount: 90, daily })
+
+  it.each([
+    [[], 'Daily Deal cleared'],
+    [['2026-12-27'], 'Daily Deal cleared, 2 days in a row'],
+  ])('is named, with the streak (after %j)', async (before, text) => {
+    const { wrapper, store } = mountBoard()
+    store.wonDays = before
+    store.state = won('2026-12-28')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.daily-win').text()).toBe(text)
+  })
+
+  it('is not mentioned after any other win', async () => {
+    const { wrapper, store } = mountBoard()
+    store.state = won()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.win-stats').exists()).toBe(true)
+    expect(wrapper.find('.daily-win').exists()).toBe(false)
+  })
+})

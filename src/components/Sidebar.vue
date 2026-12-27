@@ -3,7 +3,11 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { MenuItem } from './menuItem'
 
-const props = defineProps<{ open: boolean }>()
+const props = defineProps<{
+  open: boolean
+  /** Today's deal is still to be won. */
+  dailyPending?: boolean
+}>()
 const emit = defineEmits<{ close: []; select: [item: MenuItem] }>()
 
 function handleKeydown(event: KeyboardEvent) {
@@ -62,6 +66,18 @@ onBeforeUnmount(() => {
     </button>
 
     <nav v-if="open" class="sidebar-nav" aria-label="Sidebar menu">
+      <button
+        type="button"
+        class="sidebar-item"
+        :aria-label="dailyPending ? 'Daily Deal, not cleared yet' : 'Daily Deal'"
+        @click="emit('select', 'daily')"
+      >
+        <span class="daily-icon">
+          <AppIcon name="daily" />
+          <span v-if="dailyPending" class="pending-mark" />
+        </span>
+        <span>Daily Deal</span>
+      </button>
       <button type="button" class="sidebar-item" aria-label="Restart" @click="emit('select', 'restart')">
         <AppIcon name="restart" />
         <span>Restart</span>
@@ -157,6 +173,29 @@ onBeforeUnmount(() => {
   .sidebar-item {
     min-height: 2.75rem;
   }
+
+  /* The first one goes beside the close button. */
+  .sidebar-nav {
+    padding-top: 0.75rem;
+  }
+
+  .sidebar-item:first-child {
+    margin-right: 3.25rem;
+  }
+}
+
+.daily-icon {
+  position: relative;
+}
+
+.pending-mark {
+  position: absolute;
+  top: -0.1875rem;
+  right: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #7df0d2;
 }
 
 .sidebar-item:hover,

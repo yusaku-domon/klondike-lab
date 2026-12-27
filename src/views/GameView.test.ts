@@ -453,3 +453,30 @@ describe('GameView background', () => {
     expect(wrapper.get('.game-view').classes()).not.toContain('background-aurora')
   })
 })
+
+describe('GameView daily deal', () => {
+  it.each([
+    ['the PC sidebar panel', headerToggle, 'aside'],
+    ['the mobile menu', mobileMenuToggle, '.mobile-sidebar-menu'],
+  ])('starts from %s and shows the board', async (_, toggle, menu) => {
+    const wrapper = mountView(document.body)
+    await toggle(wrapper).trigger('click')
+    await wrapper.get(`${menu} [aria-label^="Daily Deal"]`).trigger('click')
+    const dialog = wrapper.get('[role="dialog"][aria-label="Daily Deal"]')
+    await dialog.findAll('button').find((button) => button.text() === 'Play')!.trigger('click')
+
+    expect(useGameStore().isPlayingDaily).toBe(true)
+    expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+    expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+  })
+
+  it('takes the mark off the menu once the deal is won', async () => {
+    const wrapper = mountView()
+    await headerToggle(wrapper).trigger('click')
+    expect(wrapper.find('aside .pending-mark').exists()).toBe(true)
+    const store = useGameStore()
+    store.wonDays = [store.today]
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.pending-mark').exists()).toBe(false)
+  })
+})

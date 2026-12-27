@@ -11,7 +11,11 @@ import type { MenuItem } from './menuItem'
 // reusing Sidebar.vue's own markup, per the redesign spec — but it reuses
 // the exact same activeModal wiring one level up in GameView.vue, so
 // each item's own event handling is never duplicated.
-const emit = defineEmits<{ select: [item: MenuItem] }>()
+defineProps<{
+  /** Today's deal is still to be won. */
+  dailyPending?: boolean
+}>()
+const emit = defineEmits<{ open: []; select: [item: MenuItem] }>()
 
 const open = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
@@ -30,6 +34,7 @@ function toggle() {
     closeAndRestoreFocus()
   } else {
     open.value = true
+    emit('open')
   }
 }
 
@@ -108,6 +113,18 @@ onBeforeUnmount(() => {
     </button>
 
     <nav v-show="open" id="mobile-sidebar-menu-panel" class="menu-panel" aria-label="Sidebar menu">
+      <button
+        type="button"
+        class="menu-item"
+        :aria-label="dailyPending ? 'Daily Deal, not cleared yet' : 'Daily Deal'"
+        @click="select('daily')"
+      >
+        <span class="daily-icon">
+          <AppIcon name="daily" />
+          <span v-if="dailyPending" class="pending-mark" />
+        </span>
+        <span>Daily Deal</span>
+      </button>
       <button type="button" class="menu-item" aria-label="Restart" @click="select('restart')">
         <AppIcon name="restart" />
         <span>Restart</span>
@@ -166,14 +183,14 @@ onBeforeUnmount(() => {
 
   .mobile-sidebar-menu--open {
     width: 4.75rem;
-    /* The toggle, six items and a little room below them. */
-    height: 24.5rem;
+    /* The toggle, seven items and a little room below them. */
+    height: 28rem;
     max-height: calc(100dvh - 1.5rem - var(--safe-top) - var(--safe-bottom));
   }
 }
 
 /* Too low for all of the items: the smallest phones, held sideways. */
-@media (max-width: 600px) and (max-height: 440px) {
+@media (max-width: 600px) and (max-height: 500px) {
   .menu-panel {
     overflow-y: auto;
   }
@@ -235,6 +252,20 @@ onBeforeUnmount(() => {
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.daily-icon {
+  position: relative;
+}
+
+.pending-mark {
+  position: absolute;
+  top: -0.1875rem;
+  right: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #7df0d2;
 }
 
 .menu-item:active {

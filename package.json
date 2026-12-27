@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
-    "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run"
+    "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
+    "daily-deals": "esbuild scripts/findDailyDeals.ts --bundle --format=esm --outfile=node_modules/.cache/daily-deals.mjs && node node_modules/.cache/daily-deals.mjs > src/domain/dailyDealOffsets.ts"
   },
   "dependencies": {
     "pinia": "^4.0.3",
