@@ -351,17 +351,6 @@ const samplePicture = createCard('spades', 12, true)
   outline-offset: 6px;
 }
 
-/* Still there for the keyboard and screen readers. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Still a checkbox, only drawn as a switch. */
 .toggle {
   position: relative;

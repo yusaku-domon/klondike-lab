@@ -297,6 +297,7 @@ src/
   style.css            色、寸法、重なり順の変数と、複数の部品で共有する見た目
   animationTiming.ts   アニメーション時間の定数
   formatElapsed.ts     経過時間の表示形式
+  howToPlayText.ts     遊び方の文章（英語と日本語）
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
   soundCues.ts         盤面の変化から、鳴らす音を決める
   soundPlayer.ts       効果音の読み込みと再生（Web Audio）
@@ -400,7 +401,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' }` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`guideLanguage`は、選ぶまで`null` |
 
 ### ゲームの保存
 
@@ -460,7 +461,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 12. UI要件
 
-画面の表示文言と`aria-label`は英語とする。
+画面の表示文言と`aria-label`は英語とする。例外として、How to Playの本文は日本語でも表示できる。
 
 ### レイアウト
 
@@ -522,10 +523,12 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ### 遊び方（How to Play）
 
-メニューのHow to Playで、目標、場札、山札、操作、配点、コツを英語で説明する。
+メニューのHow to Playで、目標、場札、山札、操作、配点、コツを英語か日本語で説明する。
 
-- 配点は`domain/scoring.ts`の値を表示する。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`HowToPlayModal.vue`も見直す
-- 見出しと閉じるボタンを固定し、本文だけをスクロールする。開いたら本文へフォーカスを移し、矢印キーですぐに読み進められるようにする
+- 言語は画面の上部で「English」と「日本語」を切り替える。選ぶまでは、端末の言語が日本語なら日本語、それ以外は英語にする。選んだ言語は設定に保存し、次からは端末の言語より優先する
+- 日本語版でも、画面にあるボタンや設定の名称（Auto、Restart、Settings）は英語のまま書く
+- 配点は`domain/scoring.ts`の値を表示する。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`howToPlayText.ts`の両方の言語を見直す
+- 見出し、言語の切り替え、閉じるボタンを固定し、本文だけをスクロールする。開いたら本文へフォーカスを移し、矢印キーですぐに読み進められるようにする
 
 ### アクセシビリティ
 
@@ -543,7 +546,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で44ファイル、701件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で44ファイル、710件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

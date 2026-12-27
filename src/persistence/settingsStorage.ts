@@ -14,6 +14,11 @@ export const BACKGROUNDS = ['aurora', 'green'] as const
 
 export type Background = (typeof BACKGROUNDS)[number]
 
+/** The languages How to Play is written in — see howToPlayText.ts. */
+export const GUIDE_LANGUAGES = ['en', 'ja'] as const
+
+export type GuideLanguage = (typeof GUIDE_LANGUAGES)[number]
+
 export interface Settings {
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
@@ -28,6 +33,8 @@ export interface Settings {
   cardBack: CardBack
   /** What the whole game lies on. */
   background: Background
+  /** null until the player picks one: the device's own language decides. */
+  guideLanguage: GuideLanguage | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -37,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardDesign: 'classic',
   cardBack: 'dotted-lattice',
   background: 'aurora',
+  guideLanguage: null,
 }
 
 function isCardDesign(value: unknown): value is CardDesign {
@@ -49,6 +57,10 @@ function isCardBack(value: unknown): value is CardBack {
 
 function isBackground(value: unknown): value is Background {
   return typeof value === 'string' && (BACKGROUNDS as readonly string[]).includes(value)
+}
+
+function isGuideLanguage(value: unknown): value is GuideLanguage {
+  return typeof value === 'string' && (GUIDE_LANGUAGES as readonly string[]).includes(value)
 }
 
 export function saveSettings(settings: Settings): boolean {
@@ -82,6 +94,7 @@ export function loadSettings(): Settings {
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
       background: isBackground(saved.background) ? saved.background : DEFAULT_SETTINGS.background,
+      guideLanguage: isGuideLanguage(saved.guideLanguage) ? saved.guideLanguage : DEFAULT_SETTINGS.guideLanguage,
     }
   } catch {
     return DEFAULT_SETTINGS

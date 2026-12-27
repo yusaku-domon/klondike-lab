@@ -35,6 +35,11 @@ it.each(['aurora', 'green'] as const)('round-trips the background %s', (backgrou
   expect(loadSettings().background).toBe(background)
 })
 
+it.each(['en', 'ja', null] as const)('round-trips the guide language %s', (guideLanguage) => {
+  saveSettings({ ...DEFAULT_SETTINGS, guideLanguage })
+  expect(loadSettings().guideLanguage).toBe(guideLanguage)
+})
+
 it('round-trips soundEnabled', () => {
   saveSettings({ ...DEFAULT_SETTINGS, soundEnabled: true })
   expect(loadSettings().soundEnabled).toBe(true)
@@ -68,7 +73,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled and background existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background and guideLanguage existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -80,6 +85,7 @@ describe('loadSettings', () => {
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
       background: 'aurora',
+      guideLanguage: null,
     })
   })
 
@@ -93,6 +99,7 @@ describe('loadSettings', () => {
         cardDesign: 'saulspatz',
         cardBack: 'plaid',
         background: 'beach',
+        guideLanguage: 'xx',
       }),
     )
     expect(loadSettings()).toEqual({
@@ -102,6 +109,7 @@ describe('loadSettings', () => {
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
       background: 'aurora',
+      guideLanguage: null,
     })
   })
 
