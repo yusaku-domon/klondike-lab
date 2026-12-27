@@ -2,6 +2,7 @@ import recycleUrl from './assets/sounds/card-fan-1.wav'
 import placeUrl from './assets/sounds/card-place-2.wav'
 import drawUrl from './assets/sounds/card-shuffle-first.wav'
 import winUrl from './assets/sounds/sax-fanfare.wav'
+import { IS_APP } from './platform'
 import type { GameSound } from './soundCues'
 
 const SOUND_URLS: Record<GameSound, string> = {
@@ -45,7 +46,9 @@ function loadFile(sound: GameSound): Promise<ArrayBuffer> {
   let file = files.get(sound)
   if (!file) {
     file = fetch(SOUND_URLS[sound]).then((response) => {
-      if (!response.ok) throw new Error(`${response.status} for ${sound}`)
+      // The app hands over its sound files with status 0, which is not "ok";
+      // there, a missing file already fails the fetch itself.
+      if (!response.ok && !IS_APP) throw new Error(`${response.status} for ${sound}`)
       return response.arrayBuffer()
     })
     file.catch(() => files.delete(sound)) // to try again the next time
