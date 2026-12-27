@@ -72,7 +72,7 @@ describe('SettingsModal', () => {
       ])
       expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, false, true, false])
       expect(
-        wrapper.findAll('.playing-card').map((card) => card.classes().find((c) => c.startsWith('back-'))),
+        wrapper.findAll('.backs .playing-card').map((card) => card.classes().find((c) => c.startsWith('back-'))),
       ).toEqual(['back-lattice', 'back-diamonds', 'back-dotted-lattice', 'back-chevrons'])
     })
 
@@ -85,17 +85,27 @@ describe('SettingsModal', () => {
       expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, true, false, false])
     })
 
-    it('marks the chosen back with a check and shows its name', async () => {
+    it('names each back right below its sample', () => {
+      const { wrapper } = mountModal()
+      expect(wrapper.findAll('.backs .option-name').map((name) => name.text())).toEqual([
+        'Lattice',
+        'Diamonds',
+        'Dotted lattice',
+        'Chevrons',
+      ])
+      // Said once there, not again beside the heading.
+      expect(wrapper.find('.back-row .choice-name').exists()).toBe(false)
+    })
+
+    it('marks the chosen back with a check', async () => {
       const { wrapper } = mountModal()
       const marked = () =>
         wrapper.findAll('.backs .choice').map((back) => back.find('[data-icon="check"]').exists())
       expect(marked()).toEqual([false, false, true, false])
-      expect(wrapper.get('.back-row .choice-name').text()).toBe('Dotted lattice')
 
       await backs(wrapper)[0]!.setValue()
 
       expect(marked()).toEqual([true, false, false, false])
-      expect(wrapper.get('.back-row .choice-name').text()).toBe('Lattice')
     })
 
     it('is offered for every design that has no back of its own', async () => {
@@ -149,16 +159,94 @@ describe('SettingsModal', () => {
     })
   })
 
-  it('changes cardDesign via the select', async () => {
-    const { wrapper, settings } = mountModal()
+  describe('card design', () => {
+    const designs = (wrapper: ReturnType<typeof mountModal>['wrapper']) =>
+      wrapper.findAll<HTMLInputElement>('input[type="radio"][name="card-design"]')
+    /** What each card in there looks like: its design, and its back if that shows. */
+    const looks = (wrapper: ReturnType<typeof mountModal>['wrapper'], selector: string) =>
+      wrapper
+        .findAll(`${selector} .playing-card`)
+        .map((card) => card.classes().filter((name) => /^(design|back)-/.test(name)).sort().reverse().join(' '))
 
-    const select = wrapper.get('.setting-row select')
-    expect(select.findAll('option').map((option) => option.text())).toEqual(['Simple', 'Classic', 'Saul Spatz'])
+    it('shows a back and a face of every design, with the current one chosen', () => {
+      const { wrapper } = mountModal()
 
-    await select.setValue('saulspatz')
-    expect(settings.cardDesign).toBe('saulspatz')
+      expect(designs(wrapper).map((radio) => radio.attributes('aria-label'))).toEqual([
+        'Simple',
+        'Classic',
+        'Saul Spatz',
+      ])
+      expect(designs(wrapper).map((radio) => radio.element.checked)).toEqual([false, true, false])
+      expect(looks(wrapper, '.designs')).toEqual([
+        'design-simple back-dotted-lattice',
+        'design-simple',
+        'design-classic back-dotted-lattice',
+        'design-classic',
+        'design-saulspatz back-dotted-lattice',
+        'design-saulspatz',
+      ])
+      expect(wrapper.findAll('.designs img').map((image) => image.attributes('src')?.split('/').pop())).toEqual([
+        'back.svg',
+        'hearts-7.svg',
+      ])
+    })
 
-    await select.setValue('simple')
-    expect(settings.cardDesign).toBe('simple')
+    it('names each design right below its sample', () => {
+      const { wrapper } = mountModal()
+      expect(
+        wrapper.findAll('.designs .option').map((design) => [
+          design.get('input').attributes('aria-label'),
+          design.get('.option-name').text(),
+        ]),
+      ).toEqual([
+        ['Simple', 'Simple'],
+        ['Classic', 'Classic'],
+        ['Saul Spatz', 'Saul Spatz'],
+      ])
+      // Said once there, not again beside the heading.
+      expect(wrapper.find('.design-row .choice-name').exists()).toBe(false)
+    })
+
+    it('changes and marks the one that is picked', async () => {
+      const { wrapper, settings } = mountModal()
+      await designs(wrapper)[2]!.setValue()
+
+      expect(settings.cardDesign).toBe('saulspatz')
+      expect(
+        wrapper.findAll('.designs .choice').map((choice) => choice.find('[data-icon="check"]').exists()),
+      ).toEqual([false, false, true])
+
+      await designs(wrapper)[0]!.setValue()
+      expect(settings.cardDesign).toBe('simple')
+    })
+
+    it('previews everything that is chosen together', async () => {
+      const { wrapper, settings } = mountModal()
+      expect(looks(wrapper, '.preview')).toEqual([
+        'design-classic back-dotted-lattice',
+        'design-classic',
+        'design-classic',
+      ])
+      expect(wrapper.get('.preview').classes()).toContain('background-aurora')
+
+      settings.setCardDesign('simple')
+      settings.setCardBack('chevrons')
+      settings.setBackground('green')
+      await wrapper.vm.$nextTick()
+
+      expect(looks(wrapper, '.preview')).toEqual(['design-simple back-chevrons', 'design-simple', 'design-simple'])
+      expect(wrapper.get('.preview').classes()).toContain('background-green')
+      expect(looks(wrapper, '.designs').slice(0, 3)).toEqual([
+        'design-simple back-chevrons',
+        'design-simple',
+        'design-classic back-chevrons',
+      ])
+    })
+
+    it('hides the samples from screen readers, which have the names', () => {
+      const { wrapper } = mountModal()
+      expect(wrapper.get('.preview').attributes('aria-hidden')).toBe('true')
+      expect(wrapper.findAll('.pair').every((pair) => pair.attributes('aria-hidden') === 'true')).toBe(true)
+    })
   })
 })

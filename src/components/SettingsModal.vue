@@ -5,6 +5,7 @@ import { createCard } from '../domain/cards'
 import {
   BACKGROUNDS,
   CARD_BACKS,
+  CARD_DESIGNS,
   type Background,
   type CardBack,
   type CardDesign,
@@ -19,6 +20,11 @@ const emit = defineEmits<{ close: [] }>()
 const dialogEl = ref<HTMLElement | null>(null)
 useDialogFocus(dialogEl, () => emit('close'))
 
+const DESIGN_NAMES: Record<CardDesign, string> = {
+  simple: 'Simple',
+  classic: 'Classic',
+  saulspatz: 'Saul Spatz',
+}
 const BACK_NAMES: Record<CardBack, string> = {
   lattice: 'Lattice',
   diamonds: 'Diamonds',
@@ -28,6 +34,10 @@ const BACK_NAMES: Record<CardBack, string> = {
 const BACKGROUND_NAMES: Record<Background, string> = { aurora: 'Aurora', green: 'Green' }
 // Any card will do: only its back shows.
 const faceDownCard = createCard('spades', 1, false)
+// The Saul Spatz images of this card and the back are in the offline files
+// (see vite.config.ts), so that the sample shows before the design is chosen.
+const sampleCard = createCard('hearts', 7, true)
+const samplePicture = createCard('spades', 12, true)
 </script>
 
 <template>
@@ -73,39 +83,72 @@ const faceDownCard = createCard('spades', 1, false)
         />
       </label>
 
-      <label class="setting-row">
-        Card Design
-        <select
-          :value="settings.cardDesign"
-          @change="settings.setCardDesign(($event.target as HTMLSelectElement).value as CardDesign)"
-        >
-          <option value="simple">Simple</option>
-          <option value="classic">Classic</option>
-          <option value="saulspatz">Saul Spatz</option>
-        </select>
-      </label>
+      <!-- Everything chosen below, together and larger. -->
+      <div class="preview" :class="`background-${settings.background}`" aria-hidden="true">
+        <PlayingCard
+          v-for="card in [faceDownCard, sampleCard, samplePicture]"
+          :key="card.id"
+          :card="card"
+          :card-design="settings.cardDesign"
+          :card-back="settings.cardBack"
+          decorative
+        />
+      </div>
 
-      <!-- Shown rather than named: a pattern is quicker to see than to read. -->
-      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row back-row">
-        <legend class="visually-hidden">Card Back</legend>
-        <span class="choice-label" aria-hidden="true">
-          Card Back
-          <span class="choice-name">{{ BACK_NAMES[settings.cardBack] }}</span>
-        </span>
-        <span class="choices backs">
-          <label v-for="back in CARD_BACKS" :key="back" class="choice">
-            <input
-              type="radio"
-              name="card-back"
-              class="visually-hidden"
-              :aria-label="BACK_NAMES[back]"
-              :checked="settings.cardBack === back"
-              @change="settings.setCardBack(back)"
-            />
-            <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
-            <span v-if="settings.cardBack === back" class="choice-check">
-              <AppIcon name="check" />
+      <!-- Shown rather than named: a look is quicker to see than to read. -->
+      <fieldset class="setting-row choice-row choice-row--stacked design-row">
+        <legend class="visually-hidden">Card Design</legend>
+        <span class="choice-label" aria-hidden="true">Card Design</span>
+        <span class="choices cards designs">
+          <label v-for="design in CARD_DESIGNS" :key="design" class="option">
+            <span class="choice">
+              <input
+                type="radio"
+                name="card-design"
+                class="visually-hidden"
+                :aria-label="DESIGN_NAMES[design]"
+                :checked="settings.cardDesign === design"
+                @change="settings.setCardDesign(design)"
+              />
+              <span class="pair" aria-hidden="true">
+                <PlayingCard
+                  v-for="card in [faceDownCard, sampleCard]"
+                  :key="card.id"
+                  :card="card"
+                  :card-design="design"
+                  :card-back="settings.cardBack"
+                  decorative
+                />
+              </span>
+              <span v-if="settings.cardDesign === design" class="choice-check">
+                <AppIcon name="check" />
+              </span>
             </span>
+            <span class="option-name" aria-hidden="true">{{ DESIGN_NAMES[design] }}</span>
+          </label>
+        </span>
+      </fieldset>
+
+      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row choice-row--stacked back-row">
+        <legend class="visually-hidden">Card Back</legend>
+        <span class="choice-label" aria-hidden="true">Card Back</span>
+        <span class="choices cards backs">
+          <label v-for="back in CARD_BACKS" :key="back" class="option">
+            <span class="choice">
+              <input
+                type="radio"
+                name="card-back"
+                class="visually-hidden"
+                :aria-label="BACK_NAMES[back]"
+                :checked="settings.cardBack === back"
+                @change="settings.setCardBack(back)"
+              />
+              <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
+              <span v-if="settings.cardBack === back" class="choice-check">
+                <AppIcon name="check" />
+              </span>
+            </span>
+            <span class="option-name" aria-hidden="true">{{ BACK_NAMES[back] }}</span>
           </label>
         </span>
       </fieldset>
@@ -164,15 +207,11 @@ const faceDownCard = createCard('spades', 1, false)
 
 /* The cards go under the label: next to it, they don't fit on the narrowest
    phones. */
-.back-row {
+.choice-row--stacked {
   flex-direction: column;
   align-items: stretch;
-}
-
-.back-row .choice-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  /* Keeps the names below the samples apart from the next heading. */
+  padding-bottom: 0.625rem;
 }
 
 .background-row {
@@ -190,12 +229,74 @@ const faceDownCard = createCard('spades', 1, false)
   gap: 0.75rem;
 }
 
+/* Miniature cards, as below, on a miniature of the board. */
+.preview {
+  --card-width: 3.75rem;
+  --card-height: calc(var(--card-width) * 13 / 9);
+  --card-radius: calc(var(--card-width) * 0.12);
+  --view-max: 0.18rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding: 0.875rem;
+  border-radius: 1rem;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
 /* Miniature cards, as in HowToPlayModal.vue: the sizes derived from the
    width have to be repeated. Just wide enough to tap. */
-.backs {
+.cards {
   --card-width: 2.75rem;
   --card-height: calc(var(--card-width) * 13 / 9);
   --card-radius: calc(var(--card-width) * 0.12);
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  cursor: pointer;
+}
+
+.option-name {
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+/* Four names side by side: "Dotted lattice" takes two lines. */
+.backs {
+  gap: 0;
+}
+
+.backs .option-name {
+  width: min-content;
+  text-align: center;
+  white-space: normal;
+}
+
+.option:has(:checked) .option-name {
+  color: #7df0d2;
+  font-weight: 700;
+}
+
+.designs {
+  gap: 0.25rem;
+}
+
+.designs .choice {
+  padding: 0.375rem;
+  border-radius: 0.75rem;
+}
+
+/* A face over a back, with enough of the back to see its pattern. */
+.pair {
+  display: flex;
+}
+
+.pair .playing-card + .playing-card {
+  margin: 0.25rem 0 0 -1.5rem;
 }
 
 .background-sample {
@@ -241,8 +342,8 @@ const faceDownCard = createCard('spades', 1, false)
 }
 
 .choice-name {
-  font-size: 0.875rem;
-  color: var(--color-text-on-dark-soft);
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
 .choice:has(:focus-visible) {
@@ -298,19 +399,7 @@ const faceDownCard = createCard('spades', 1, false)
   transform: translateX(1.25rem);
 }
 
-.setting-row select {
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: none;
-  border-radius: 0.875rem;
-  background: #fff;
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-}
-
-.toggle:focus-visible,
-.setting-row select:focus-visible {
+.toggle:focus-visible {
   outline: 2px solid var(--color-text-on-dark);
   outline-offset: 2px;
 }
