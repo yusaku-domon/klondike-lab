@@ -159,7 +159,8 @@
  * touch-action: manipulation disables double-tap-to-zoom app-wide (a
  * repeated tap is a move or a mistake, never a zoom request) while still
  * allowing panning and pinch-zoom. PlayingCard.vue's stricter
- * touch-action: none wins on the cards themselves.
+ * touch-action: none wins on the cards themselves. Safari needs
+ * doubleTapZoom.ts as well.
  */
 html,
 body {
