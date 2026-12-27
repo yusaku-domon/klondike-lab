@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY } from '../persistence/gameStorage'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import GameView from './GameView.vue'
 
 function mountView(attachTo?: HTMLElement) {
@@ -435,5 +436,18 @@ describe('GameView broken-save notice', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.notice-bar').exists()).toBe(false)
+  })
+})
+
+describe('GameView background', () => {
+  it('is the chosen one, and changes at once', async () => {
+    const wrapper = mountView()
+    expect(wrapper.get('.game-view').classes()).toContain('background-aurora')
+
+    useSettingsStore().setBackground('green')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('.game-view').classes()).toContain('background-green')
+    expect(wrapper.get('.game-view').classes()).not.toContain('background-aurora')
   })
 })

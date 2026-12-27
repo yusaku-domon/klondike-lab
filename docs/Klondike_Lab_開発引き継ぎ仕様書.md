@@ -34,7 +34,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 自動保存と復元 | 10 |
 | オフライン動作、インストール | 11 |
 | カードデザインの切替（Simple / Classic / Saul Spatz） | 12 |
-| 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back） | 12 |
+| 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back）、背景の選択（Background） | 12 |
 | 効果音（Sound） | 12 |
 | 遊び方の説明（How to Play） | 12 |
 
@@ -396,7 +396,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore }`。最後の2つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons' }` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' }` |
 
 ### ゲームの保存
 
@@ -485,6 +485,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - 緑の背景に、半透明の「ガラス」の部品を浮かせる。文字はFigtree、アイコンは線のSVG（`AppIcon`）に統一し、記号や絵文字をアイコンに使わない（クリア時の🎉を除く）
 - ガラスは`src/style.css`の`.glass`と`.glass--deep`を使う。背景をぼかすのは、カードの上に重なることがある`.glass--deep`（ドック、メニュー、ダイアログ）だけとする。ヘッダーの後ろには無地の背景しかなく、ぼかしても見た目が変わらないため
 - `.glass--deep`の色は、白いカードの上に重なっても白い文字を読める（コントラスト比4.5以上）濃さにしている。薄くするときは確かめること
+- ヘッダーの`.glass`は、背景を白で少し明るくする。背景がGreenのときは、上側が明るく白い文字が読みにくくなるため、暗い色に変える。背景を増やすときは、ヘッダーの文字のコントラスト比（4.5以上）を確かめること
 - `prefers-reduced-transparency`が有効なときと、ぼかしに対応しないブラウザでは、不透明な色にする
 - 山札、捨て札、組札のカードは同じ位置に重なるため、影を一番下と一番上のカードだけに付ける。すべてに付けると影が重なって黒くなる
 
@@ -511,6 +512,8 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
   - Simpleの数字とマークは、Zen Kaku Gothic Newから必要な18文字だけを抜き出したフォントで描く。約2KBなので、ビルド時にCSSへ埋め込まれる
 - Card Back: ClassicとSimpleに共通の裏面の柄。緑の斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）と、青緑の山形（Chevrons）の4種類で、既定はDotted lattice。項目名の下に小さなカードを並べて見せ、選択中のものには枠とチェックマークを付けて、項目名の右に柄の名前を表示する。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
   - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
+- Background: 背景。深い緑に緑と青緑の光を重ねたAuroraと、明るい緑から深い緑へ変わるGreenの2種類で、既定はAurora。Card Backと同じように見本を並べて見せ、選ぶとすぐに反映する
+  - 背景を増やすときは、`settingsStorage.ts`の`BACKGROUNDS`、`style.css`の`.background-*`、`SettingsModal.vue`の名前をそろえて追加する
 
 ### 遊び方（How to Play）
 
@@ -535,7 +538,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で43ファイル、669件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で43ファイル、676件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

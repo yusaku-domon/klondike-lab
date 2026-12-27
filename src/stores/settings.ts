@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import {
   loadSettings,
   saveSettings,
+  type Background,
   type CardBack,
   type CardDesign,
 } from '../persistence/settingsStorage'
@@ -14,6 +15,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const soundEnabled = ref(initial.soundEnabled)
   const cardDesign = ref<CardDesign>(initial.cardDesign)
   const cardBack = ref<CardBack>(initial.cardBack)
+  const background = ref<Background>(initial.background)
 
   function save() {
     saveSettings({
@@ -22,6 +24,7 @@ export const useSettingsStore = defineStore('settings', () => {
       soundEnabled: soundEnabled.value,
       cardDesign: cardDesign.value,
       cardBack: cardBack.value,
+      background: background.value,
     })
   }
 
@@ -50,6 +53,11 @@ export const useSettingsStore = defineStore('settings', () => {
     save()
   }
 
+  function setBackground(value: Background) {
+    background.value = value
+    save()
+  }
+
   return {
     moveNavigationEnabled,
     setMoveNavigationEnabled,
@@ -61,5 +69,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setCardDesign,
     cardBack,
     setCardBack,
+    background,
+    setBackground,
   }
 })
