@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import packageJson from '../../package.json?raw'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
+import { PRIVACY_POLICY_URL } from '../aboutText'
 import { LICENSES } from '../licenses'
 import { useSettingsStore } from '../stores/settings'
 import AboutModal from './AboutModal.vue'
@@ -34,6 +35,16 @@ describe('AboutModal', () => {
       expect(link.attributes('target')).toBe('_blank')
       expect(link.attributes('rel')).toBe('noopener noreferrer')
     }
+  })
+
+  it('links to the privacy policy in its language, as the App Store wants it within reach', async () => {
+    const wrapper = mountModal()
+    const hrefs = () => wrapper.findAll('a').map((link) => link.attributes('href'))
+    expect(hrefs()).toContain(`${PRIVACY_POLICY_URL}#en`)
+
+    useSettingsStore().setGuideLanguage('ja')
+    await wrapper.vm.$nextTick()
+    expect(hrefs()).toContain(`${PRIVACY_POLICY_URL}#ja`)
   })
 
   it('shows each license in full, folded up at first', () => {
@@ -103,7 +114,7 @@ describe('AboutModal in Japanese', () => {
     const wrapper = mountModal()
     const shape = () => [
       wrapper.findAll('section').map((section) => [section.findAll('li').length, section.findAll('p').length]),
-      wrapper.findAll('a').map((link) => link.attributes('href')),
+      wrapper.findAll('a').map((link) => link.attributes('href')!.replace(/#(en|ja)$/, '')),
       wrapper.findAll('.license-name').map((name) => name.text()),
       wrapper.findAll('.license-text').map((text) => [text.attributes('lang'), text.text()]),
     ]

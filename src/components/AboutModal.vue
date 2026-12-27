@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ABOUT_TEXT } from '../aboutText'
+import { ABOUT_TEXT, PRIVACY_POLICY_URL } from '../aboutText'
 import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { LICENSES } from '../licenses'
 import { IS_APP } from '../platform'
@@ -21,6 +21,7 @@ const links = computed(() => [
           href: 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement',
         },
       ]),
+  { ...text.value.privacy.policy, href: `${PRIVACY_POLICY_URL}#${language.value}` },
   { ...text.value.privacy.contact, href: 'https://github.com/yusaku-domon/klondike-lab/issues' },
 ])
 

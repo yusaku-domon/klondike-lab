@@ -1,5 +1,8 @@
 import type { GuideLanguage } from './persistence/settingsStorage'
 
+/** privacy.html, by its full address: the app doesn't contain the page. */
+export const PRIVACY_POLICY_URL = 'https://yusaku-domon.github.io/klondike-lab/privacy.html'
+
 /** A sentence around a link. */
 interface Linked {
   before: string
@@ -10,8 +13,8 @@ interface Linked {
 /**
  * What About says, apart from the licenses themselves (licenses.ts). A
  * change to one language belongs in the other as well. The privacy part is
- * a promise to the players: update it before the game stores or sends
- * anything else.
+ * a promise to the players: update it, and privacy.html, before the game
+ * stores or sends anything else.
  */
 interface AboutText {
   title: string
@@ -23,6 +26,7 @@ interface AboutText {
     keepsInApp: string
     /** Only for the website. */
     hosting: Linked
+    policy: Linked
     contact: Linked
   }
   licenses: { heading: string; intro: string }
@@ -44,6 +48,7 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
         link: 'GitHub Privacy Statement',
         after: '.',
       },
+      policy: { before: 'All of this in more detail: ', link: 'Privacy Policy', after: '.' },
       contact: {
         before: 'Questions are welcome ',
         link: 'on GitHub',
@@ -67,6 +72,7 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
         link: 'GitHubのプライバシーに関する声明（英語）',
         after: 'をご覧ください。',
       },
+      policy: { before: '詳しい説明は', link: 'プライバシーポリシー', after: 'をご覧ください。' },
       contact: {
         before: 'ご質問は',
         link: 'GitHub',

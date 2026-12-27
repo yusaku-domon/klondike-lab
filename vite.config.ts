@@ -36,7 +36,11 @@ export default defineConfig(({ mode }) => {
   const isApp = mode === 'app' // see src/platform.ts
   return {
     base: isApp ? '/' : '/klondike-lab/',
-    build: { outDir: isApp ? 'dist-app' : 'dist' },
+    build: {
+      outDir: isApp ? 'dist-app' : 'dist',
+      // The app links to the privacy policy on the website instead.
+      rollupOptions: { input: isApp ? ['index.html'] : ['index.html', 'privacy.html'] },
+    },
     plugins: [
       vue(),
       contentSecurityPolicy,
