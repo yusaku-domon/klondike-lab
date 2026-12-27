@@ -15,7 +15,7 @@ useDialogFocus(dialogEl, () => emit('close'))
 const NONE = '–'
 
 const rows = computed(() => {
-  const { wins, losses, currentStreak, bestStreak, bestSeconds, highScore } = store.statistics
+  const { wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves } = store.statistics
   const winRate = winRatePercent(store.statistics)
   return [
     { label: 'Played', value: wins + losses },
@@ -26,6 +26,7 @@ const rows = computed(() => {
     { label: 'Best streak', value: bestStreak },
     { label: 'Best time', value: bestSeconds === null ? NONE : formatElapsed(bestSeconds) },
     { label: 'High score', value: highScore ?? NONE },
+    { label: 'Fewest moves', value: fewestMoves ?? NONE },
   ]
 })
 </script>
@@ -52,7 +53,7 @@ const rows = computed(() => {
         </div>
       </dl>
 
-      <p class="note">Best time and high score count only the first try at a deal.</p>
+      <p class="note">Best time, high score and fewest moves count only the first try at a deal.</p>
     </div>
   </div>
 </template>
@@ -75,6 +76,11 @@ const rows = computed(() => {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* Nine boxes: the first one takes the odd place. */
+.statistic:first-child {
+  grid-column: 1 / -1;
+}
+
 .statistic dt {
   font-size: 0.8125rem;
   font-weight: 500;
@@ -95,14 +101,18 @@ const rows = computed(() => {
   text-wrap: balance;
 }
 
-/* A phone on its side: wide, but too low for four rows. */
+/* A phone on its side: wide, but too low for five rows. */
 @media (min-width: 601px) and (max-height: 600px) {
   .modal-card {
     width: 36rem;
   }
 
   .statistics {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .statistic:first-child {
+    grid-column: auto;
   }
 }
 </style>

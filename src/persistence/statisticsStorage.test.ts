@@ -10,6 +10,7 @@ const some: Statistics = {
   bestStreak: 2,
   bestSeconds: 245,
   highScore: 610,
+  fewestMoves: 118,
 }
 
 beforeEach(() => {
@@ -38,6 +39,8 @@ describe('loadStatistics', () => {
     ['currentStreak', 1.5, 0],
     ['bestSeconds', 'fast', null],
     ['highScore', undefined, null],
+    // Not there yet in what earlier versions saved.
+    ['fewestMoves', undefined, null],
   ])('replaces only %s when it is %s', (key, value, expected) => {
     localStorage.setItem(STATISTICS_STORAGE_KEY, JSON.stringify({ ...some, [key]: value }))
     expect(loadStatistics()).toEqual({ ...some, [key]: expected })

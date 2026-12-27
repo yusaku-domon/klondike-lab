@@ -325,6 +325,7 @@ describe('useGameStore', () => {
           bestStreak: 1,
           bestSeconds: 240,
           highScore: 610,
+          fewestMoves: store.state.moveCount,
         }
         expect(store.statistics).toEqual(expected)
 
@@ -341,6 +342,40 @@ describe('useGameStore', () => {
         await done
 
         expect(store.statistics).toMatchObject({ wins: 1, bestSeconds: 240 })
+      })
+
+      describe('new records', () => {
+        const beatable = { ...EMPTY_STATISTICS, wins: 1, bestSeconds: 300, highScore: 900, fewestMoves: 0 }
+
+        it('names what a win has beaten, until the next deal', () => {
+          saveStatistics(beatable)
+          const store = useGameStore()
+          expect(store.newRecords).toEqual([])
+          winNow(store, { elapsedSeconds: 240, score: 600 })
+          expect(store.newRecords).toEqual(['time'])
+
+          store.newGame(222)
+          expect(store.newRecords).toEqual([])
+        })
+
+        it('does so for a win by auto-complete as well', async () => {
+          saveStatistics(beatable)
+          const store = useGameStore()
+          store.state = { ...oneMoveFromWinning(), elapsedSeconds: 240 }
+
+          const done = store.autoComplete()
+          await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+          await done
+
+          expect(store.newRecords).toEqual(['time'])
+        })
+
+        it('compares with a record set in another tab', () => {
+          const store = useGameStore()
+          saveStatistics({ ...beatable, bestSeconds: 200 })
+          winNow(store, { elapsedSeconds: 240, score: 600 })
+          expect(store.newRecords).toEqual([])
+        })
       })
 
       it('counts an abandoned game as a loss, but not a restart or an untouched deal', () => {
