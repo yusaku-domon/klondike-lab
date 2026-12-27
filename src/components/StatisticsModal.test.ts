@@ -32,6 +32,7 @@ describe('StatisticsModal', () => {
       bestStreak: 3,
       bestSeconds: 4500,
       highScore: 640,
+      fewestMoves: 121,
     })
 
     expect(shown(wrapper)).toEqual({
@@ -43,6 +44,7 @@ describe('StatisticsModal', () => {
       'Best streak': '3',
       'Best time': '1:15:00',
       'High score': '640',
+      'Fewest moves': '121',
     })
   })
 
@@ -54,11 +56,12 @@ describe('StatisticsModal', () => {
       'Win rate': '–',
       'Best time': '–',
       'High score': '–',
+      'Fewest moves': '–',
     })
   })
 
   it('says which games count toward the records', () => {
-    expect(mountModal().text()).toContain('Best time and high score count only the first try at a deal.')
+    expect(mountModal().text()).toContain('Best time, high score and fewest moves count only the first try at a deal.')
   })
 
   it('emits close when the × button is clicked', async () => {

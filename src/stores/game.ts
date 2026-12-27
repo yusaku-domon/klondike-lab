@@ -6,7 +6,7 @@ import { SUITS } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
-import { addLoss, addWin, type Statistics } from '../domain/statistics'
+import { addLoss, addWin, newRecords as recordsBeatenBy, type RecordName, type Statistics } from '../domain/statistics'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
 import {
   loadSeedHistory,
@@ -55,6 +55,8 @@ export const useGameStore = defineStore('game', () => {
   const redoHistory = shallowRef<GameState[]>([])
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
   const statistics = shallowRef<Statistics>(loadStatistics())
+  /** The records that the win on the board has beaten. */
+  const newRecords = shallowRef<readonly RecordName[]>([])
 
   // Bumped by newGame() and restart(), and when another tab's progress
   // replaces the board (see adoptNewerSave), never by a move/undo. UI
@@ -178,6 +180,7 @@ export const useGameStore = defineStore('game', () => {
       state.value = saved.state
       history.value = []
       redoHistory.value = []
+      newRecords.value = []
       clearAnimationLock()
       gameEpoch.value += 1
     }
@@ -248,6 +251,7 @@ export const useGameStore = defineStore('game', () => {
     // From storage, not from this tab's copy: another tab may have added
     // results that this one, frozen in the background, never heard about.
     const before = loadStatistics()
+    newRecords.value = result === 'win' ? recordsBeatenBy(before, state.value) : []
     statistics.value = result === 'win' ? addWin(before, state.value) : addLoss(before)
     saveStatistics(statistics.value)
   }
@@ -282,6 +286,7 @@ export const useGameStore = defineStore('game', () => {
     state.value = replayed ? { ...dealt, replayed } : dealt
     history.value = []
     redoHistory.value = []
+    newRecords.value = []
     restoreFailed.value = false
     persist()
     syncTimer()
@@ -537,6 +542,7 @@ export const useGameStore = defineStore('game', () => {
     state,
     seedHistory,
     statistics,
+    newRecords,
     saveFailed,
     restoreFailed,
     hasUnfinishedProgress,

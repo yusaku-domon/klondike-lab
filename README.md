@@ -13,7 +13,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Optional move-navigation hints highlighting legal destinations for the current selection
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)
 - Restart — play the same deal again from the beginning, without counting it as a loss
-- Statistics — win rate, streaks, best time, and high score, kept on your device
+- Statistics — win rate, streaks, best time, high score, and fewest moves, kept on your device; a new record is marked when you win
 - How to Play — the rules, controls, and scoring, explained inside the app
 - Deck on the left or the right, whichever hand you play with
 - Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic

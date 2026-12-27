@@ -37,5 +37,6 @@ export function loadStatistics(): Statistics {
     bestStreak: count(saved.bestStreak),
     bestSeconds: record(saved.bestSeconds),
     highScore: record(saved.highScore),
+    fewestMoves: record(saved.fewestMoves),
   }
 }

@@ -11,7 +11,9 @@ import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
+import { EMPTY_STATISTICS } from '../domain/statistics'
 import { saveGame } from '../persistence/gameStorage'
+import { saveStatistics } from '../persistence/statisticsStorage'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import GameBoard from './GameBoard.vue'
@@ -84,6 +86,32 @@ describe('GameBoard', () => {
       stat.get('dd').text(),
     ])
     expect(stats).toEqual([['Score', '815'], ['Time', '12:34'], ['Moves', '132'], ['Seed', '7']])
+  })
+
+  it('marks the results of a win that are new records', async () => {
+    saveStatistics({ ...EMPTY_STATISTICS, wins: 1, bestSeconds: 300, highScore: 900, fewestMoves: 200 })
+    const { wrapper, store } = mountBoard()
+    const complete = (suit: Suit, upTo: number) =>
+      RANKS.filter((rank) => rank <= upTo).map((rank) => createCard(suit, rank, true))
+    store.state = emptyState({
+      waste: [createCard('spades', 13, true)],
+      foundations: {
+        clubs: complete('clubs', 13),
+        diamonds: complete('diamonds', 13),
+        hearts: complete('hearts', 13),
+        spades: complete('spades', 12),
+      },
+      elapsedSeconds: 240,
+      moveCount: 130,
+    })
+    store.move({ from: { type: 'waste' }, to: { type: 'foundation', suit: 'spades' } })
+    await wrapper.vm.$nextTick()
+
+    const marked = wrapper
+      .get('.win-banner')
+      .findAll('dl > div')
+      .filter((stat) => stat.text().includes('New record'))
+    expect(marked.map((stat) => stat.get('dt').text())).toEqual(['Time', 'Moves'])
   })
 
   it('shows a win banner and locks out further input once the game is won', async () => {

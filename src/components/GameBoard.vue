@@ -732,14 +732,17 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
           <div>
             <dt>Score</dt>
             <dd>{{ store.state.score }}</dd>
+            <dd v-if="store.newRecords.includes('score')" class="new-record">New record</dd>
           </div>
           <div>
             <dt>Time</dt>
             <dd>{{ formatElapsed(store.state.elapsedSeconds) }}</dd>
+            <dd v-if="store.newRecords.includes('time')" class="new-record">New record</dd>
           </div>
           <div>
             <dt>Moves</dt>
             <dd>{{ store.state.moveCount }}</dd>
+            <dd v-if="store.newRecords.includes('moves')" class="new-record">New record</dd>
           </div>
           <div>
             <dt>Seed</dt>
@@ -871,6 +874,16 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+}
+
+.win-stats .new-record {
+  margin-top: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--color-selected);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .confetti-piece {
