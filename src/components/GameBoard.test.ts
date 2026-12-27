@@ -1837,6 +1837,127 @@ describe('keyboard shortcuts', () => {
   })
 })
 
+describe('the win screen', () => {
+  /** Plays the last card, the king of spades, the way the player would. */
+  async function mountWon({ landed = true } = {}) {
+    const { wrapper, store } = mountBoard({ attachTo: document.body })
+    const complete = (suit: Suit) => RANKS.map((rank) => createCard(suit, rank, true))
+    store.state = emptyState({
+      foundations: {
+        clubs: complete('clubs'),
+        diamonds: complete('diamonds'),
+        hearts: complete('hearts'),
+        spades: complete('spades').slice(0, 12),
+      },
+      tableau: [[createCard('spades', 13, true)], [], [], [], [], [], []],
+      moveCount: 100,
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-testid="card-spades-13"]').trigger('click')
+    await wrapper.get('[data-testid="card-spades-12"]').trigger('click')
+    if (landed) await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+    const button = (name: string) =>
+      wrapper.findAll('.win-banner button').find((candidate) => candidate.text() === name)!
+    const isShown = () => wrapper.find('.win-banner').exists()
+    const press = async (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      document.activeElement!.dispatchEvent(event)
+      await wrapper.vm.$nextTick()
+    }
+    return { wrapper, store, button, isShown, press }
+  }
+
+  it('starts the next game at once, and counts the win only once', async () => {
+    const { store, button, isShown } = await mountWon()
+    await button('New Game').trigger('click')
+
+    expect(isShown()).toBe(false)
+    expect(store.state).toMatchObject({ status: 'playing', moveCount: 0 })
+    expect(store.statistics).toMatchObject({ wins: 1, losses: 0 })
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('stock-pile')
+  })
+
+  it('closes to show the finished board, and is back for the next win', async () => {
+    const { wrapper, store, button, isShown } = await mountWon()
+    const finished = store.state
+    await button('Close').trigger('click')
+
+    expect(isShown()).toBe(false)
+    expect(store.state).toBe(finished)
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('stock-pile')
+
+    store.newGame()
+    await wrapper.vm.$nextTick()
+    store.state = { ...finished }
+    await wrapper.vm.$nextTick()
+    expect(isShown()).toBe(true)
+  })
+
+  it('shows again when the page is opened again', async () => {
+    const { wrapper, button } = await mountWon()
+    await button('Close').trigger('click')
+    wrapper.unmount()
+
+    expect(mountBoard().wrapper.find('.win-banner').exists()).toBe(true)
+  })
+
+  it('waits for the last card to land, so that a tap meant for the board does nothing', async () => {
+    const { store, button, isShown, press } = await mountWon({ landed: false })
+    await button('New Game').trigger('click')
+    await button('Close').trigger('click')
+    await press('Escape')
+
+    expect(isShown()).toBe(true)
+    expect(store.isWon).toBe(true)
+  })
+
+  it('closes with Escape, even with the shortcuts turned off', async () => {
+    const { isShown, press } = await mountWon()
+    useSettingsStore().setKeyboardShortcutsEnabled(false)
+    await press('Escape')
+    expect(isShown()).toBe(false)
+  })
+
+  it('leaves an Escape alone that has closed a menu or belongs to a dialog', async () => {
+    const { wrapper, isShown, press } = await mountWon()
+    const closeMenu = (event: Event) => event.preventDefault()
+    document.addEventListener('keydown', closeMenu)
+    await press('Escape')
+    document.removeEventListener('keydown', closeMenu)
+    expect(isShown()).toBe(true)
+
+    const dialog = mount(
+      defineComponent({
+        setup() {
+          const el = ref<HTMLElement | null>(null)
+          useDialogFocus(el, () => {})
+          return { el }
+        },
+        template: '<div ref="el" tabindex="-1" />',
+      }),
+      { attachTo: document.body },
+    )
+    await wrapper.vm.$nextTick()
+    await press('Escape')
+    expect(isShown()).toBe(true)
+    dialog.unmount()
+  })
+
+  it('takes the focus, but not from a menu or a dialog', async () => {
+    const { wrapper, store, button } = await mountWon()
+    expect(document.activeElement).toBe(wrapper.get('.win-banner').element)
+
+    const finished = store.state
+    await button('New Game').trigger('click')
+    const elsewhere = document.body.appendChild(document.createElement('button'))
+    elsewhere.focus()
+    store.state = { ...finished }
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+})
+
 describe('the win of a daily deal', () => {
   const won = (daily?: string) => emptyState({ status: 'won', moveCount: 90, daily })
 
