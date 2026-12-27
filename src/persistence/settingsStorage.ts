@@ -89,11 +89,21 @@ export function saveSettings(settings: Settings): boolean {
   }
 }
 
+/** The settings exactly as stored — enough to tell whether another tab has
+ * changed them since. null if there are none, or storage can't be read. */
+export function readRawSettings(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
 /** Checks each setting on its own: one that is broken, or that didn't exist
  * yet when the settings were saved, must not reset the others. */
 export function loadSettings(): Settings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = readRawSettings()
     if (!raw) return DEFAULT_SETTINGS
 
     const parsed: unknown = JSON.parse(raw)
