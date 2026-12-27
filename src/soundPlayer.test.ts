@@ -78,6 +78,39 @@ describe('soundPlayer', () => {
     expect(contexts).toHaveLength(0)
   })
 
+  it('has every sound ready after the first touch, so that no move waits for one', async () => {
+    const { playSound, wakeSound } = await player()
+    wakeSound()
+    wakeSound()
+    await flush()
+    expect(contexts[0]!.decodeAudioData).toHaveBeenCalledTimes(5)
+    await playSound('move', 280, 100)
+    expect(contexts[0]!.decodeAudioData).toHaveBeenCalledTimes(5)
+    expect(contexts[0]!.starts).toEqual([10])
+  })
+
+  it('shares the work with a move made while the sounds are being made ready', async () => {
+    const { playSound, wakeSound } = await player()
+    wakeSound()
+    await playSound('move', 280, 100)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(contexts[0]!.decodeAudioData).toHaveBeenCalledTimes(5)
+    expect(contexts[0]!.starts).toEqual([10])
+  })
+
+  it('has everything ready before the first touch in the app, which may start the audio by itself', async () => {
+    startState = 'suspended'
+    vi.doMock('./platform', () => ({ IS_APP: true }))
+    const { preloadSounds } = await player()
+    preloadSounds()
+    await flush()
+    vi.doUnmock('./platform')
+    expect(contexts).toHaveLength(1)
+    expect(contexts[0]!.state).toBe('running')
+    expect(contexts[0]!.decodeAudioData).toHaveBeenCalledTimes(5)
+    expect(contexts[0]!.starts).toEqual([])
+  })
+
   it('lets the last card land before the win', async () => {
     const { playSound } = await player()
     await playSound('win', 280, 100)
