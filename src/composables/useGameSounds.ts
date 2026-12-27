@@ -18,7 +18,9 @@ export function useGameSounds() {
       // progress), not something that happened on this one.
       if (!settings.soundEnabled || epoch !== previousEpoch || document.hidden) return
       const landsAfterMs = stepAnimationMs(previousState, state, store.isAutoCompleting)
-      for (const sound of soundCues(previousState, state)) void playSound(sound, landsAfterMs)
+      for (const sound of soundCues(previousState, state)) {
+        void playSound(sound, landsAfterMs, settings.soundVolume)
+      }
     },
   )
 

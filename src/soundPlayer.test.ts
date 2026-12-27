@@ -62,8 +62,8 @@ beforeEach(() => {
 describe('soundPlayer', () => {
   it('plays at once, and downloads each sound only once', async () => {
     const { playSound } = await player()
-    await playSound('move', 280)
-    await playSound('move', 280)
+    await playSound('move', 280, 100)
+    await playSound('move', 280, 100)
 
     expect(contexts).toHaveLength(1)
     expect(contexts[0]!.starts).toEqual([10, 10])
@@ -80,14 +80,14 @@ describe('soundPlayer', () => {
 
   it('lets the last card land before the win', async () => {
     const { playSound } = await player()
-    await playSound('win', 280)
+    await playSound('win', 280, 100)
     expect(contexts[0]!.starts[0]).toBeCloseTo(10.28)
   })
 
   it('ends putting the waste back when the last card lands, by leaving out the beginning', async () => {
     const { playSound } = await player()
-    await playSound('recycle', 280)
-    await playSound('recycle', 480)
+    await playSound('recycle', 280, 100)
+    await playSound('recycle', 480, 100)
     const [few, many] = contexts[0]!.offsets as [number, number]
     // The same moment of the recording falls on the landing both times.
     expect(few + 0.28).toBeCloseTo(many + 0.48)
@@ -99,15 +99,29 @@ describe('soundPlayer', () => {
 
   it('starts it later rather than ending early when the cards take longer than the recording', async () => {
     const { playSound } = await player()
-    await playSound('recycle', 1000)
+    await playSound('recycle', 1000, 100)
     expect(contexts[0]!.offsets).toEqual([0])
     expect(contexts[0]!.starts[0]).toBeGreaterThan(10.4)
+  })
+
+  it('leaves the recordings as they are at full volume', async () => {
+    const { playSound } = await player()
+    await playSound('move', 280, 100)
+    expect(contexts[0]!.gains).toEqual([[1, 10]])
+  })
+
+  it('turns every sound down evenly to the ear, the faded-in one as well', async () => {
+    const { playSound } = await player()
+    await playSound('move', 280, 50)
+    await playSound('recycle', 280, 50)
+    // A quarter of the amplitude is heard as about half as loud.
+    expect(contexts[0]!.gains).toEqual([[0.25, 10], [0, 10], [0.25, expect.closeTo(10.015)]])
   })
 
   it('wakes audio that the browser has suspended', async () => {
     startState = 'suspended'
     const { playSound } = await player()
-    await playSound('move', 280)
+    await playSound('move', 280, 100)
     expect(contexts[0]!.starts).toHaveLength(1)
   })
 
@@ -116,7 +130,7 @@ describe('soundPlayer', () => {
     canResume = false
     const now = vi.spyOn(performance, 'now').mockReturnValue(0)
     const { playSound } = await player()
-    const playing = playSound('move', 280)
+    const playing = playSound('move', 280, 100)
     now.mockReturnValue(5000)
     contexts[0]!.finishResume()
     await playing
@@ -127,9 +141,9 @@ describe('soundPlayer', () => {
   it('tries a failed download again the next time', async () => {
     fetchMock.mockRejectedValueOnce(new Error('offline'))
     const { playSound } = await player()
-    await playSound('move', 280)
+    await playSound('move', 280, 100)
     expect(contexts[0]!.starts).toEqual([])
-    await playSound('move', 280)
+    await playSound('move', 280, 100)
     expect(contexts[0]!.starts).toHaveLength(1)
   })
 
@@ -137,6 +151,6 @@ describe('soundPlayer', () => {
     vi.stubGlobal('AudioContext', undefined)
     const { playSound, wakeSound } = await player()
     expect(() => wakeSound()).not.toThrow()
-    await expect(playSound('move', 280)).resolves.toBeUndefined()
+    await expect(playSound('move', 280, 100)).resolves.toBeUndefined()
   })
 })

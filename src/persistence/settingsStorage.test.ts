@@ -51,6 +51,17 @@ it('round-trips soundEnabled', () => {
   expect(loadSettings().soundEnabled).toBe(true)
 })
 
+it('round-trips soundVolume, which is full by default', () => {
+  expect(loadSettings().soundVolume).toBe(100)
+  saveSettings({ ...DEFAULT_SETTINGS, soundVolume: 30 })
+  expect(loadSettings().soundVolume).toBe(30)
+})
+
+it.each([0, 5, 55, 110, -10, '50', null])('falls back to full volume for %j, which the slider cannot show', (soundVolume) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ soundEnabled: true, soundVolume }))
+  expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, soundEnabled: true, soundVolume: 100 })
+})
+
 describe('loadSettings', () => {
   it('returns the default (moveNavigationEnabled: true, cardDesign: classic) when nothing has been saved', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
@@ -79,7 +90,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage and keyboardShortcutsEnabled existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled and soundVolume existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -88,6 +99,7 @@ describe('loadSettings', () => {
       moveNavigationEnabled: false,
       deckOnRight: false,
       soundEnabled: false,
+      soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
       background: 'aurora',
@@ -114,6 +126,7 @@ describe('loadSettings', () => {
       moveNavigationEnabled: false,
       deckOnRight: false,
       soundEnabled: false,
+      soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
       background: 'aurora',

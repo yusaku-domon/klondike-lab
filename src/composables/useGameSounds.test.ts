@@ -65,9 +65,17 @@ describe('useGameSounds', () => {
     await nextTick()
 
     expect(vi.mocked(playSound).mock.calls).toEqual([
-      ['recycle', CARD_MOVE_ANIMATION_MS + RECYCLE_STAGGER_MS],
-      ['draw', CARD_MOVE_ANIMATION_MS],
+      ['recycle', CARD_MOVE_ANIMATION_MS + RECYCLE_STAGGER_MS, 100],
+      ['draw', CARD_MOVE_ANIMATION_MS, 100],
     ])
+  })
+
+  it('plays at the volume chosen in Settings', async () => {
+    mountUser()
+    useSettingsStore().setSoundVolume(30)
+    useGameStore().clickStock()
+    await nextTick()
+    expect(playSound).toHaveBeenCalledExactlyOnceWith('draw', CARD_MOVE_ANIMATION_MS, 30)
   })
 
   it('stays silent for a new game and a restart', async () => {

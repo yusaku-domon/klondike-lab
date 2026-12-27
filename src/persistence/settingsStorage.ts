@@ -19,6 +19,9 @@ export const GUIDE_LANGUAGES = ['en', 'ja'] as const
 
 export type GuideLanguage = (typeof GUIDE_LANGUAGES)[number]
 
+/** In percent. There is no 0: that is what turning Sound off is for. */
+export const SOUND_VOLUME = { min: 10, max: 100, step: 10 } as const
+
 export interface Settings {
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
@@ -27,6 +30,8 @@ export interface Settings {
   /** Plays a sound for each move. Off until asked for: a page that makes
    * noise by itself is a nuisance. */
   soundEnabled: boolean
+  /** One of the steps of SOUND_VOLUME; kept while sound is off. */
+  soundVolume: number
   /** Single keys for Undo, Pause and so on — see keyboardShortcuts.ts. Can be
    * turned off, because speech input and stray key presses set them off too. */
   keyboardShortcutsEnabled: boolean
@@ -44,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   moveNavigationEnabled: true,
   deckOnRight: false,
   soundEnabled: false,
+  soundVolume: SOUND_VOLUME.max,
   keyboardShortcutsEnabled: true,
   cardDesign: 'classic',
   cardBack: 'dotted-lattice',
@@ -65,6 +71,11 @@ function isBackground(value: unknown): value is Background {
 
 function isGuideLanguage(value: unknown): value is GuideLanguage {
   return typeof value === 'string' && (GUIDE_LANGUAGES as readonly string[]).includes(value)
+}
+
+function isSoundVolume(value: unknown): value is number {
+  const { min, max, step } = SOUND_VOLUME
+  return typeof value === 'number' && value >= min && value <= max && value % step === 0
 }
 
 export function saveSettings(settings: Settings): boolean {
@@ -95,6 +106,7 @@ export function loadSettings(): Settings {
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       deckOnRight: flag('deckOnRight'),
       soundEnabled: flag('soundEnabled'),
+      soundVolume: isSoundVolume(saved.soundVolume) ? saved.soundVolume : DEFAULT_SETTINGS.soundVolume,
       keyboardShortcutsEnabled: flag('keyboardShortcutsEnabled'),
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,

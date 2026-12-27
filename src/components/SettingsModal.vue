@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { createCard } from '../domain/cards'
 import {
   BACKGROUNDS,
   CARD_BACKS,
   CARD_DESIGNS,
+  SOUND_VOLUME,
   type Background,
   type CardBack,
   type CardDesign,
 } from '../persistence/settingsStorage'
+import { playSound } from '../soundPlayer'
 import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 import PlayingCard from './PlayingCard.vue'
@@ -19,6 +21,11 @@ const emit = defineEmits<{ close: [] }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
 useDialogFocus(dialogEl, () => emit('close'))
+
+/** How much of the slider is filled, from 0 to 1. */
+const volumeFill = computed(
+  () => (settings.soundVolume - SOUND_VOLUME.min) / (SOUND_VOLUME.max - SOUND_VOLUME.min),
+)
 
 const DESIGN_NAMES: Record<CardDesign, string> = {
   simple: 'Simple',
@@ -73,15 +80,32 @@ const samplePicture = createCard('spades', 12, true)
         />
       </label>
 
-      <label class="setting-row">
-        Sound
+      <!-- Not one big label like the others, or a tap beside the slider
+           would turn the sound off. -->
+      <div class="setting-row sound-row">
+        <label class="sound-name" for="sound-toggle">Sound</label>
+        <!-- A volume can't be chosen in silence, so letting go plays a card.
+             The switch itself stays silent. -->
         <input
+          v-if="settings.soundEnabled"
+          type="range"
+          class="volume"
+          aria-label="Sound volume"
+          v-bind="SOUND_VOLUME"
+          :value="settings.soundVolume"
+          :aria-valuetext="`${settings.soundVolume}%`"
+          :style="{ '--fill': volumeFill }"
+          @input="settings.setSoundVolume(($event.target as HTMLInputElement).valueAsNumber)"
+          @change="playSound('move', 0, settings.soundVolume)"
+        />
+        <input
+          id="sound-toggle"
           type="checkbox"
           class="toggle"
           :checked="settings.soundEnabled"
           @change="settings.setSoundEnabled(($event.target as HTMLInputElement).checked)"
         />
-      </label>
+      </div>
 
       <label class="setting-row">
         Keyboard Shortcuts
@@ -361,6 +385,58 @@ const samplePicture = createCard('spades', 12, true)
   outline-offset: 6px;
 }
 
+.sound-row {
+  gap: 0;
+  cursor: default;
+}
+
+/* Reaches to the switch while there is no slider, as in the other rows. */
+.sound-name {
+  flex: 1 0 auto;
+  align-content: center;
+  min-height: 3.25rem;
+  cursor: pointer;
+}
+
+/* The bar is thin, but the whole height takes the finger. It gets shorter on
+   the narrowest phones. */
+.volume {
+  --thumb: 1.5rem;
+  flex: 0 1 9rem;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0 1rem;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(
+      to right,
+      #7df0d2 calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill)),
+      rgba(255, 255, 255, 0.35) 0
+    )
+    center / 100% 0.375rem no-repeat;
+  cursor: pointer;
+}
+
+.volume::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  appearance: none;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.volume::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.volume:focus-visible {
+  outline: 2px solid var(--color-text-on-dark);
+}
+
 /* Still a checkbox, only drawn as a switch. */
 .toggle {
   position: relative;
@@ -410,7 +486,9 @@ const samplePicture = createCard('spades', 12, true)
     outline-offset: 2px;
   }
 
-  .toggle {
+  .toggle,
+  .volume,
+  .volume::-webkit-slider-thumb {
     appearance: auto;
   }
 

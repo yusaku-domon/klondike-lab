@@ -404,7 +404,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`guideLanguage`は、選ぶまで`null` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
 
 ### ゲームの保存
 
@@ -511,6 +511,9 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
 - Sound: 効果音のオン・オフ。既定はオフ。スイッチの切り替え自体では音を鳴らさない
+  - オンの間だけ、スイッチの左に音量のバーを表示する。10〜100%の10%刻みで、既定は100%（音源そのままの大きさ）。0%はオフと重複するため設けない。オフにしても、選んだ音量は保存しておく
+  - 音量は聞かないと選べないため、バーから指を離したときと矢印キーで動かしたときに、カードを動かす音を1回鳴らす
+  - バーの位置と聞こえる大きさが合うように、振幅は音量の2乗にする（50%なら4分の1）
   - 鳴らすのは、カードを動かす、山札をめくる、組札に置く、捨て札を山札に戻す、クリア、の5場面。カードを動かす音と組札に置く音は同じものを使う。クリアの曲は、最後のカードが置かれてから鳴らす
   - 捨て札を山札に戻す音は、終わりの「パチッ」という音が最後のカードの到着に重なるように、枚数が少ないほど前半を省いて短くする。音源を差し替えるときは、`soundPlayer.ts`の`LANDING_SECONDS`も合わせる
   - Undoは内容にかかわらずカードを動かす音、Redoと自動完了の各手は、元の操作と同じ音にする。配り直し（New Game、Restart、Seed）、一時停止、ルール上できない操作では鳴らさない
@@ -569,7 +572,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で45ファイル、750件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で45ファイル、764件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
