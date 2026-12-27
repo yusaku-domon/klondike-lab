@@ -1,4 +1,5 @@
 import type { Statistics } from '../domain/statistics'
+import { writeItem } from './storage'
 
 export const STATISTICS_STORAGE_KEY = 'klondike-lab.statistics'
 
@@ -8,7 +9,7 @@ function isCount(value: unknown): value is number {
 
 export function saveStatistics(statistics: Statistics): boolean {
   try {
-    localStorage.setItem(STATISTICS_STORAGE_KEY, JSON.stringify(statistics))
+    writeItem(STATISTICS_STORAGE_KEY, JSON.stringify(statistics))
     return true
   } catch {
     return false

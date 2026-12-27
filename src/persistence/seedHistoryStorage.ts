@@ -1,3 +1,5 @@
+import { writeItem } from './storage'
+
 export const SEED_HISTORY_STORAGE_KEY = 'klondike-lab.seedHistory'
 
 /** Newest-first; older entries beyond this are dropped on write. */
@@ -26,7 +28,7 @@ function isSeedHistory(value: unknown): value is SeedHistoryEntry[] {
 
 export function saveSeedHistory(entries: SeedHistoryEntry[]): boolean {
   try {
-    localStorage.setItem(SEED_HISTORY_STORAGE_KEY, JSON.stringify(entries))
+    writeItem(SEED_HISTORY_STORAGE_KEY, JSON.stringify(entries))
     return true
   } catch {
     return false

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ABOUT_TEXT } from '../aboutText'
 import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { LICENSES } from '../licenses'
+import { IS_APP } from '../platform'
 import AppIcon from './AppIcon.vue'
 import GuideDialog from './GuideDialog.vue'
 
@@ -12,10 +13,14 @@ const language = useGuideLanguage()
 const text = computed(() => ABOUT_TEXT[language.value])
 
 const links = computed(() => [
-  {
-    ...text.value.privacy.hosting,
-    href: 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement',
-  },
+  ...(IS_APP
+    ? []
+    : [
+        {
+          ...text.value.privacy.hosting,
+          href: 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement',
+        },
+      ]),
   { ...text.value.privacy.contact, href: 'https://github.com/yusaku-domon/klondike-lab/issues' },
 ])
 
@@ -41,7 +46,7 @@ const licenses = computed(() =>
       <h3>{{ text.privacy.heading }}</h3>
       <ul>
         <li>{{ text.privacy.collects }}</li>
-        <li>{{ text.privacy.keeps }}</li>
+        <li>{{ IS_APP ? text.privacy.keepsInApp : text.privacy.keeps }}</li>
         <li v-for="{ before, link, after, href } in links" :key="href">
           {{ before }}<a :href="href" target="_blank" rel="noopener noreferrer">{{ link }}</a>{{ after }}
         </li>

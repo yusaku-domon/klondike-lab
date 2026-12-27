@@ -1,10 +1,11 @@
 import { addWonDay, isDay, type Day } from '../domain/dailyDeal'
+import { writeItem } from './storage'
 
 export const DAILY_DEAL_STORAGE_KEY = 'klondike-lab.dailyDeal'
 
 export function saveWonDays(wonDays: readonly Day[]): boolean {
   try {
-    localStorage.setItem(DAILY_DEAL_STORAGE_KEY, JSON.stringify({ wonDays }))
+    writeItem(DAILY_DEAL_STORAGE_KEY, JSON.stringify({ wonDays }))
     return true
   } catch {
     return false

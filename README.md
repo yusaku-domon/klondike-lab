@@ -27,6 +27,8 @@ Install it from the browser and it keeps working with no connection at all.
 ## Tech stack
 
 Vue 3 (`<script setup>`) + TypeScript (strict) + Vite + Pinia + vite-plugin-pwa, tested with Vitest.
+The same code also builds an iPhone and iPad app with Capacitor; it is a
+prototype and not in the App Store.
 
 ## Development
 
@@ -37,6 +39,8 @@ npm run typecheck  # vue-tsc --noEmit
 npm test           # run the test suite
 npm run build      # production build
 npm run preview    # serve the production build locally
+npm run build:app  # build the web part of the iPhone and iPad app
+npm run ios        # build it and open the app in Xcode (needs a Mac with Xcode)
 npm run daily-deals  # find the daily deals again, after a change of the shuffle or the rules
 ```
 

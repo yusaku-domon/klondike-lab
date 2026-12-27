@@ -7,6 +7,7 @@ import {
   type PlayedGame,
 } from '../domain/gameHistory'
 import type { Statistics } from '../domain/statistics'
+import { writeItem } from './storage'
 
 export const GAME_HISTORY_STORAGE_KEY = 'klondike-lab.gameHistory'
 
@@ -68,7 +69,7 @@ export function loadGameHistory(statistics: Statistics): GameHistory {
 
 export function saveGameHistory(history: GameHistory): boolean {
   try {
-    localStorage.setItem(GAME_HISTORY_STORAGE_KEY, JSON.stringify(history))
+    writeItem(GAME_HISTORY_STORAGE_KEY, JSON.stringify(history))
     return true
   } catch {
     return false

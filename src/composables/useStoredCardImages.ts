@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { storeCardImages } from '../cardImages'
+import { IS_APP } from '../platform'
 import { useSettingsStore } from '../stores/settings'
 
 /**
@@ -9,6 +10,8 @@ import { useSettingsStore } from '../stores/settings'
  * again on the next visit or as soon as the connection returns.
  */
 export function useStoredCardImages() {
+  if (IS_APP) return // which contains them all
+
   const settings = useSettingsStore()
 
   function store() {
