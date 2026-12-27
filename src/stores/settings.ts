@@ -1,8 +1,10 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import {
   loadSettings,
+  readRawSettings,
   saveSettings,
+  STORAGE_KEY,
   type Background,
   type CardBack,
   type CardDesign,
@@ -10,6 +12,7 @@ import {
 } from '../persistence/settingsStorage'
 
 export const useSettingsStore = defineStore('settings', () => {
+  let lastSeen = readRawSettings()
   const initial = loadSettings()
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const deckOnRight = ref(initial.deckOnRight)
@@ -33,51 +36,78 @@ export const useSettingsStore = defineStore('settings', () => {
       background: background.value,
       guideLanguage: guideLanguage.value,
     })
+    lastSeen = readRawSettings()
+  }
+
+  /** Takes over what another tab has saved, if anything. */
+  function adoptNewerSettings() {
+    const raw = readRawSettings()
+    if (raw === null || raw === lastSeen) return
+    lastSeen = raw
+    const saved = loadSettings()
+    moveNavigationEnabled.value = saved.moveNavigationEnabled
+    deckOnRight.value = saved.deckOnRight
+    soundEnabled.value = saved.soundEnabled
+    soundVolume.value = saved.soundVolume
+    keyboardShortcutsEnabled.value = saved.keyboardShortcutsEnabled
+    cardDesign.value = saved.cardDesign
+    cardBack.value = saved.cardBack
+    background.value = saved.background
+    guideLanguage.value = saved.guideLanguage
+  }
+
+  /** All settings are saved together, so one changed here must not take the
+   * others back to what they were before another tab changed them: this one
+   * may have been frozen and not know about it yet. */
+  function change(apply: () => void) {
+    adoptNewerSettings()
+    apply()
+    save()
+  }
+
+  // Fired only by changes made in other tabs.
+  function handleStorage(event: StorageEvent) {
+    if (event.key === STORAGE_KEY) adoptNewerSettings()
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', handleStorage)
+    onScopeDispose(() => window.removeEventListener('storage', handleStorage))
   }
 
   function setMoveNavigationEnabled(value: boolean) {
-    moveNavigationEnabled.value = value
-    save()
+    change(() => (moveNavigationEnabled.value = value))
   }
 
   function setDeckOnRight(value: boolean) {
-    deckOnRight.value = value
-    save()
+    change(() => (deckOnRight.value = value))
   }
 
   function setSoundEnabled(value: boolean) {
-    soundEnabled.value = value
-    save()
+    change(() => (soundEnabled.value = value))
   }
 
   function setSoundVolume(value: number) {
-    soundVolume.value = value
-    save()
+    change(() => (soundVolume.value = value))
   }
 
   function setKeyboardShortcutsEnabled(value: boolean) {
-    keyboardShortcutsEnabled.value = value
-    save()
+    change(() => (keyboardShortcutsEnabled.value = value))
   }
 
   function setCardDesign(value: CardDesign) {
-    cardDesign.value = value
-    save()
+    change(() => (cardDesign.value = value))
   }
 
   function setCardBack(value: CardBack) {
-    cardBack.value = value
-    save()
+    change(() => (cardBack.value = value))
   }
 
   function setBackground(value: Background) {
-    background.value = value
-    save()
+    change(() => (background.value = value))
   }
 
   function setGuideLanguage(value: GuideLanguage) {
-    guideLanguage.value = value
-    save()
+    change(() => (guideLanguage.value = value))
   }
 
   return {

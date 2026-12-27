@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { loadSettings, STORAGE_KEY } from '../persistence/settingsStorage'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadSettings, saveSettings, STORAGE_KEY } from '../persistence/settingsStorage'
 import { useSettingsStore } from './settings'
 
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('useSettingsStore', () => {
@@ -146,5 +150,56 @@ describe('useSettingsStore', () => {
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
     })
+  })
+
+  describe('with another tab open', () => {
+    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true })
+
+    it('shows what was changed there', () => {
+      const store = useSettingsStore()
+
+      changeInOtherTab()
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+
+      expect(store.soundEnabled).toBe(true)
+      expect(store.deckOnRight).toBe(true)
+    })
+
+    it('keeps what was changed there, even if this tab was frozen and never told', () => {
+      const store = useSettingsStore()
+
+      changeInOtherTab()
+      store.setBackground('green')
+
+      expect(loadSettings()).toMatchObject({ soundEnabled: true, deckOnRight: true, background: 'green' })
+      expect(store.soundEnabled).toBe(true)
+    })
+
+    it('stops listening once it is gone', () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const store = useSettingsStore()
+      store.$dispose()
+
+      changeInOtherTab()
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+
+      expect(store.soundEnabled).toBe(false)
+    })
+  })
+
+  it('keeps every change for this visit where nothing can be saved', () => {
+    saveSettings({ ...loadSettings(), soundVolume: 50 })
+    const store = useSettingsStore()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+
+    store.setSoundEnabled(true)
+    store.setBackground('green')
+
+    expect(store.soundEnabled).toBe(true)
+    expect(store.background).toBe('green')
+    expect(store.soundVolume).toBe(50)
   })
 })
