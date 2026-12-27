@@ -1,8 +1,8 @@
 export const STORAGE_KEY = 'klondike-lab.settings'
 
-export type CardDesign = 'simple' | 'classic' | 'saulspatz'
+export const CARD_DESIGNS = ['simple', 'classic', 'saulspatz'] as const
 
-const CARD_DESIGNS: readonly CardDesign[] = ['simple', 'classic', 'saulspatz']
+export type CardDesign = (typeof CARD_DESIGNS)[number]
 
 /** Drawn in PlayingCard.vue's styles, one .back-* rule each. */
 export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const

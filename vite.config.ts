@@ -31,8 +31,10 @@ export default defineConfig({
         // eagerly precaching it would make every first-time visitor download
         // 5MB+ of cards they may never switch to. Excluded here and instead
         // stored by the page once someone actually picks this design (see
-        // src/cardImages.ts); the rule below serves them from there.
-        globIgnores: ['**/cards/saulspatz/**'],
+        // src/cardImages.ts); the rule below serves them from there. All but
+        // the back and one small face, about 10KB as downloaded: the sample
+        // in SettingsModal.vue shows them before the design is picked.
+        globIgnores: ['**/cards/saulspatz/!(back|hearts-7).svg'],
         runtimeCaching: [
           {
             urlPattern: /\/cards\/saulspatz\/.*\.svg$/,
