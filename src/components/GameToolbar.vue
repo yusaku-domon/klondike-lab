@@ -291,7 +291,7 @@ dd {
 .header-dock {
   position: fixed;
   z-index: var(--z-controls);
-  bottom: calc(var(--dock-offset) + env(safe-area-inset-bottom));
+  bottom: calc(var(--dock-offset) + var(--safe-bottom));
   left: 50%;
   display: flex;
   width: 340px;
@@ -333,9 +333,9 @@ dd {
   }
 
   .header-dock {
-    /* The middle of what the header (60px) leaves. */
-    top: calc(50% + 30px);
-    right: 0.5rem;
+    /* The middle of what the header (60px) and the edges leave. */
+    top: calc(50% + 30px + (var(--safe-top) - var(--safe-bottom)) / 2);
+    right: calc(0.5rem + var(--safe-right));
     bottom: auto;
     left: auto;
     flex-direction: column;

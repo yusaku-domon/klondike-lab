@@ -88,7 +88,11 @@ function closeModal() {
 .game-view {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
+  /* Not at the bottom: the board scrolls behind the home bar and the dock,
+     and leaves room for both itself (--board-bottom-space). */
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   overflow: hidden;
   color: var(--color-text-on-dark);
 }
