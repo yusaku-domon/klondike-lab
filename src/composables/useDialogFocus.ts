@@ -15,6 +15,10 @@ function isTabStop(control: HTMLElement): boolean {
 // Escape closes one layer.
 const openDialogs: symbol[] = []
 
+export function isDialogOpen(): boolean {
+  return openDialogs.length > 0
+}
+
 /**
  * Keyboard behavior shared by every modal and confirmation: while the
  * element in `dialogEl` is rendered, focus moves into it, Tab cycles inside

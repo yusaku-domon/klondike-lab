@@ -92,6 +92,16 @@ describe('useSettingsStore', () => {
     expect(loadSettings().guideLanguage).toBe('ja')
   })
 
+  it('setKeyboardShortcutsEnabled updates state and persists', () => {
+    const store = useSettingsStore()
+    expect(store.keyboardShortcutsEnabled).toBe(true)
+
+    store.setKeyboardShortcutsEnabled(false)
+
+    expect(store.keyboardShortcutsEnabled).toBe(false)
+    expect(loadSettings().keyboardShortcutsEnabled).toBe(false)
+  })
+
   it('keeps sound off until it is turned on, and persists that', () => {
     const store = useSettingsStore()
     expect(store.soundEnabled).toBe(false)
@@ -121,6 +131,7 @@ describe('useSettingsStore', () => {
       cardBack: 'diamonds',
       background: 'green',
       guideLanguage: null,
+      keyboardShortcutsEnabled: true,
     })
   })
 })

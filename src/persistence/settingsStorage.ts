@@ -27,6 +27,9 @@ export interface Settings {
   /** Plays a sound for each move. Off until asked for: a page that makes
    * noise by itself is a nuisance. */
   soundEnabled: boolean
+  /** Single keys for Undo, Pause and so on — see keyboardShortcuts.ts. Can be
+   * turned off, because speech input and stray key presses set them off too. */
+  keyboardShortcutsEnabled: boolean
   /** Which card face artwork to render — see PlayingCard.vue. */
   cardDesign: CardDesign
   /** The pattern on the back of the cards; Saul Spatz brings its own back. */
@@ -41,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   moveNavigationEnabled: true,
   deckOnRight: false,
   soundEnabled: false,
+  keyboardShortcutsEnabled: true,
   cardDesign: 'classic',
   cardBack: 'dotted-lattice',
   background: 'aurora',
@@ -83,7 +87,7 @@ export function loadSettings(): Settings {
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_SETTINGS
 
     const saved = parsed as Record<string, unknown>
-    const flag = (key: 'moveNavigationEnabled' | 'deckOnRight' | 'soundEnabled') => {
+    const flag = (key: 'moveNavigationEnabled' | 'deckOnRight' | 'soundEnabled' | 'keyboardShortcutsEnabled') => {
       const value = saved[key]
       return typeof value === 'boolean' ? value : DEFAULT_SETTINGS[key]
     }
@@ -91,6 +95,7 @@ export function loadSettings(): Settings {
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       deckOnRight: flag('deckOnRight'),
       soundEnabled: flag('soundEnabled'),
+      keyboardShortcutsEnabled: flag('keyboardShortcutsEnabled'),
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
       background: isBackground(saved.background) ? saved.background : DEFAULT_SETTINGS.background,

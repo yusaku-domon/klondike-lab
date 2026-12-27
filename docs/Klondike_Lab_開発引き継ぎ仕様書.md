@@ -36,6 +36,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | カードデザインの切替（Simple / Classic / Saul Spatz） | 12 |
 | 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back）、背景の選択（Background） | 12 |
 | 効果音（Sound） | 12 |
+| キーボードショートカット（Keyboard Shortcuts） | 12 |
 | 遊び方の説明（How to Play） | 12 |
 
 ### 対象外
@@ -274,6 +275,7 @@ src/
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
     useGameSounds.ts       盤面の変化に合わせた効果音の再生
+    useKeyboardShortcuts.ts  ショートカットを受け付ける条件の判定
     useStoredCardImages.ts 選択中のデザインの画像を保存するきっかけの管理
   components/
     GameBoard.vue          盤面、クリックとドラッグ、各種オーバーレイ
@@ -298,6 +300,7 @@ src/
   animationTiming.ts   アニメーション時間の定数
   formatElapsed.ts     経過時間の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
+  keyboardShortcuts.ts  押されたキーと操作の対応
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
   soundCues.ts         盤面の変化から、鳴らす音を決める
   soundPlayer.ts       効果音の読み込みと再生（Web Audio）
@@ -401,7 +404,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`guideLanguage`は、選ぶまで`null` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`guideLanguage`は、選ぶまで`null` |
 
 ### ゲームの保存
 
@@ -513,6 +516,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
   - Undoは内容にかかわらずカードを動かす音、Redoと自動完了の各手は、元の操作と同じ音にする。配り直し（New Game、Restart、Seed）、一時停止、ルール上できない操作では鳴らさない
   - 画面が見えていない間は鳴らさない。操作から0.3秒を超えて遅れる音も鳴らさない
   - ブラウザは操作の前に音を出せないため、音の準備は最初のタップかキー操作で行う。音を再生できない環境でも、ゲームはそのまま遊べる
+- Keyboard Shortcuts: 下記のショートカットのオン・オフ。既定はオン。1文字だけのキーは、音声入力や押し間違いで意図せず動くことがあるため、オフにできるようにする（WCAG 2.1の達成基準2.1.4）
 - Card Design: Simple（中央に大きなマークを1つ置く）、Classic（文字とSVGのマークで描画）、Saul Spatz（SVG画像）の3種類で、この順に並べる。既定はClassic。裏面と表面を重ねた見本を並べて見せ、選択中のものには枠とチェックマークを付ける。名前はそれぞれの見本の下に表示し、選択中のものを太字と緑色にする
   - 見本の上に、選択中の表面、裏面、背景を組み合わせた大きめの見本を表示する。どちらの見本も読み上げの対象にせず、選択肢の名前を読み上げる
   - Simpleの数字とマークは、Zen Kaku Gothic Newから必要な18文字だけを抜き出したフォントで描く。約2KBなので、ビルド時にCSSへ埋め込まれる
@@ -521,9 +525,28 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - Background: 背景。深い緑に緑と青緑の光を重ねたAuroraと、明るい緑から深い緑へ変わるGreenの2種類で、既定はAurora。ほかの見本と同じように並べて見せ、選ぶとすぐに反映する
   - 背景を増やすときは、`settingsStorage.ts`の`BACKGROUNDS`、`style.css`の`.background-*`、`SettingsModal.vue`の名前をそろえて追加する
 
+### キーボードショートカット
+
+| 操作 | キー |
+| --- | --- |
+| Undo | `Z`、`Ctrl+Z`、`⌘Z` |
+| Redo | `Y`、`Ctrl+Y`、`Ctrl+Shift+Z`、`⇧⌘Z` |
+| 山札をめくる、捨て札を山札に戻す | `D` |
+| 一時停止、再開 | `P` |
+| 自動完了 | `A` |
+| 選択の解除 | `Esc` |
+
+- 条件は対応するボタンと同じ。アニメーション中は一時停止以外を、一時停止中は再開以外を無視する
+- 文字の入力中、ダイアログの表示中、ドラッグ中は無視する。キーを押し続けても1回だけ実行する
+- New GameとRestartには割り当てない。押し間違いの影響が大きいため。`Space`も使わない。フォーカスのあるカードを押すキーのため
+- 文字は、キーの位置ではなく入力される文字で判定する。かなやキリル文字など、ラテン文字以外を入力する配列では位置で判定する
+- サイドバーやスマートフォンのメニューを開いているときの`Esc`は、それを閉じるだけにし、選択は残す
+- フォーカスのあるカードがショートカットで別の山へ移ったら、フォーカスも一緒に移す。操作できないカードになったら山札へ移す。一時停止で隠れたときは、`P`で再開すると元へ戻す
+- キーを変えるときは、`keyboardShortcuts.ts`と、How to Playの一覧（`HowToPlayModal.vue`と`howToPlayText.ts`）をそろえて変更する
+
 ### 遊び方（How to Play）
 
-メニューのHow to Playで、目標、場札、山札、操作、配点、コツを英語か日本語で説明する。
+メニューのHow to Playで、目標、場札、山札、操作、キーボード、配点、コツを英語か日本語で説明する。
 
 - 言語は画面の上部で「English」と「日本語」を切り替える。選ぶまでは、端末の言語が日本語なら日本語、それ以外は英語にする。選んだ言語は設定に保存し、次からは端末の言語より優先する
 - 日本語版でも、画面にあるボタンや設定の名称（Auto、Restart、Settings）は英語のまま書く
@@ -546,14 +569,14 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で44ファイル、710件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で45ファイル、750件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
 | domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、選択、成績の集計 |
 | stores | Undo / Redo、履歴の上限と破棄、タイマー、pause / resume、画面を離れたときの自動pause、自動完了の中断と再開、保存と復元、シード履歴、成績 |
 | persistence | 保存と読込の往復、破損データ、未知のversion |
-| components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、各ダイアログ、PCとスマートフォンの操作部品 |
+| components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、ショートカット、各ダイアログ、PCとスマートフォンの操作部品 |
 
 - 既定のテスト環境はnode。DOMを使うテストは、ファイル先頭の`@vitest-environment jsdom`で切り替える
 - jsdomでは実際のレイアウトやCSSのメディアクエリ、`:focus-visible`の判定を確認できない。見た目の変更は、PC幅と600px以下の両方をブラウザで確認する

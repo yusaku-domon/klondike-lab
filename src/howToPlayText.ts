@@ -8,6 +8,16 @@ interface GuideText {
   columns: { heading: string; items: string[] }
   deck: { heading: string; items: string[] }
   controls: { heading: string; items: string[] }
+  keyboard: {
+    heading: string
+    undo: string
+    redo: string
+    draw: string
+    pause: string
+    auto: string
+    deselect: string
+    note: string
+  }
   score: {
     heading: string
     toSuitPile: string
@@ -50,6 +60,16 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'The places a selected card can go light up. You can turn this off in Settings.',
         'Once every card in the columns is face up, Auto can finish the game for you.',
       ],
+    },
+    keyboard: {
+      heading: 'Keyboard',
+      undo: 'Undo',
+      redo: 'Redo',
+      draw: 'Turn over a card, or turn the deck back over',
+      pause: 'Pause or resume',
+      auto: 'Auto',
+      deselect: 'Clear the selection',
+      note: 'The usual Ctrl or ⌘ keys for Undo and Redo work too. You can turn all of these off in Settings.',
     },
     score: {
       heading: 'Score',
@@ -99,6 +119,16 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'カードを選ぶと、置ける場所が光ります。この表示はSettingsでオフにできます。',
         '場札がすべて表向きになると、Autoで最後まで自動で進められます。',
       ],
+    },
+    keyboard: {
+      heading: 'キーボード',
+      undo: 'Undo（1手戻す）',
+      redo: 'Redo（やり直す）',
+      draw: '山札をめくる、山札に戻す',
+      pause: '一時停止、再開',
+      auto: 'Auto（自動で進める）',
+      deselect: '選択をやめる',
+      note: 'UndoとRedoは、CtrlキーやCommandキーを使ういつもの操作でもできます。すべてSettingsでオフにできます。',
     },
     score: {
       heading: '得点',

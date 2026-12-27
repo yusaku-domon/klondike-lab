@@ -108,10 +108,12 @@ describe('MobileSidebarMenu', () => {
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
 
     await toggleButton(wrapper).trigger('click')
-    await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    await document.dispatchEvent(escape)
     await wrapper.vm.$nextTick()
 
     expect(toggleButton(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(escape.defaultPrevented).toBe(true)
   })
 
   it('closes when clicking outside the menu', async () => {

@@ -83,6 +83,16 @@ const samplePicture = createCard('spades', 12, true)
         />
       </label>
 
+      <label class="setting-row">
+        Keyboard Shortcuts
+        <input
+          type="checkbox"
+          class="toggle"
+          :checked="settings.keyboardShortcutsEnabled"
+          @change="settings.setKeyboardShortcutsEnabled(($event.target as HTMLInputElement).checked)"
+        />
+      </label>
+
       <!-- Everything chosen below, together and larger. -->
       <div class="preview" :class="`background-${settings.background}`" aria-hidden="true">
         <PlayingCard

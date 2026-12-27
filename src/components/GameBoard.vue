@@ -11,7 +11,9 @@ import { isFullyRevealed } from '../domain/autoComplete'
 import { getLegalDestinations, getMovingCards, recycledCardCount, type PileRef } from '../domain/moves'
 import { resolveClick, type ClickTarget } from '../domain/selection'
 import { useDialogFocus } from '../composables/useDialogFocus'
+import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 import { formatElapsed } from '../formatElapsed'
+import type { Shortcut } from '../keyboardShortcuts'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import {
@@ -555,6 +557,62 @@ function handleBoardClick(event: MouseEvent) {
   if (!store.isPlayable || store.isAnimating) return
   if ((event.target as Element).closest('button, .playing-card')) return
   selection.value = null
+}
+
+// Each does what its button does, under the same conditions.
+function runShortcut(shortcut: Shortcut): boolean {
+  if (shortcut === 'deselect') {
+    if (!store.isPlayable || !selection.value) return false
+    selection.value = null
+    return true
+  }
+
+  // A drag remembers its cards by their place, which must not change
+  // underneath it.
+  if (dragState.value) return true
+
+  keepFocusOnBoard(() => {
+    if (shortcut === 'pause') {
+      if (store.state.status === 'paused') store.resume()
+      else store.pause()
+      return
+    }
+    if (store.isAnimating) return
+    if (shortcut === 'undo' && store.canUndo) store.undo()
+    if (shortcut === 'redo' && store.canRedo) store.redo()
+    if (shortcut === 'draw' && store.isPlayable) store.clickStock()
+    if (shortcut === 'auto') void store.autoComplete()
+  })
+  return true
+}
+
+useKeyboardShortcuts(runShortcut)
+
+// A button keeps the focus when it is used; a shortcut leaves it on a card,
+// which may move to another pile or, while paused, be hidden.
+let focusedBeforePause: HTMLElement | null = null
+
+async function keepFocusOnBoard(act: () => void) {
+  const active = document.activeElement
+  const focused = active instanceof HTMLElement && boardEl.value?.contains(active) ? active : null
+  const cardId = focused?.dataset.testid?.match(/^card-(.+)$/)?.[1]
+  const wasPaused = store.state.status === 'paused'
+
+  act()
+
+  const isPaused = store.state.status === 'paused'
+  if (isPaused && !wasPaused) focusedBeforePause = focused
+  await nextTick()
+  if (wasPaused && !isPaused) {
+    if (document.activeElement === document.body) focusedBeforePause?.focus()
+    focusedBeforePause = null
+  } else if (focused && !focused.isConnected) {
+    // Back in the deck, or face down again: the deck is the nearest thing.
+    if (cardId) await focusCardById(cardId)
+    if (!autoCompletePromptEl.value && document.activeElement === document.body) {
+      stockSlotEl.value?.querySelector('button')?.focus()
+    }
+  }
 }
 
 // The clock is stopped while paused, so the cards must not be there to

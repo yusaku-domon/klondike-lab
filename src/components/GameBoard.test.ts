@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { defineComponent, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS,
   CARD_MOVE_ANIMATION_MS,
   RECYCLE_STAGGER_MS,
 } from '../animationTiming'
+import { useDialogFocus } from '../composables/useDialogFocus'
 import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Card, type Rank, type Suit } from '../domain/cards'
 import type { GameState } from '../domain/deal'
@@ -18,11 +20,15 @@ import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import GameBoard from './GameBoard.vue'
 
-function mountBoard() {
+// A board left behind would go on listening to the keyboard, and its prompt
+// would count as an open dialog.
+enableAutoUnmount(afterEach)
+
+function mountBoard(options: { attachTo?: HTMLElement } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const store = useGameStore()
-  const wrapper = mount(GameBoard, { global: { plugins: [pinia] } })
+  const wrapper = mount(GameBoard, { global: { plugins: [pinia] }, ...options })
   return { wrapper, store }
 }
 
@@ -1635,5 +1641,198 @@ describe('GameBoard', () => {
 
       expect(unrelatedCard.attributes('aria-pressed')).toBe('true')
     })
+  })
+})
+
+describe('keyboard shortcuts', () => {
+  /** A small game in progress: one card to select and a face-down one, so
+   * that the auto-complete prompt stays away. */
+  async function mountPlaying() {
+    const { wrapper, store } = mountBoard({ attachTo: document.body })
+    store.state = emptyState({
+      stock: [createCard('clubs', 2, false), createCard('clubs', 3, false)],
+      tableau: [[createCard('clubs', 9, false), createCard('hearts', 7, true)], [], [], [], [], [], []],
+    })
+    await wrapper.vm.$nextTick()
+    const press = async (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      target.dispatchEvent(event)
+      await wrapper.vm.$nextTick()
+      return event
+    }
+    const land = () => vi.advanceTimersByTime(1000)
+    return { wrapper, store, press, land }
+  }
+
+  it('draws, undoes and redoes', async () => {
+    const { store, press, land } = await mountPlaying()
+
+    const event = await press('d')
+    expect(store.state.waste).toHaveLength(1)
+    expect(event.defaultPrevented).toBe(true)
+    land()
+
+    await press('z')
+    expect(store.state.waste).toHaveLength(0)
+    land()
+
+    await press('y')
+    expect(store.state.waste).toHaveLength(1)
+    land()
+
+    await press('z', { ctrlKey: true })
+    expect(store.state.waste).toHaveLength(0)
+  })
+
+  it('waits for the cards to land, as the buttons do, and ignores a held key', async () => {
+    const { store, press, land } = await mountPlaying()
+    await press('d')
+    await press('d')
+    expect(store.state.waste).toHaveLength(1)
+    land()
+    await press('d', { repeat: true })
+    expect(store.state.waste).toHaveLength(1)
+    await press('d')
+    expect(store.state.waste).toHaveLength(2)
+  })
+
+  it('pauses and resumes, and does nothing else while paused', async () => {
+    const { store, press, land } = await mountPlaying()
+    await press('d')
+    land()
+    await press('p')
+    expect(store.state.status).toBe('paused')
+    await press('d')
+    await press('z')
+    expect(store.state.waste).toHaveLength(1)
+    await press('p')
+    expect(store.state.status).toBe('playing')
+  })
+
+  it('clears the selection with Escape', async () => {
+    const { wrapper, press } = await mountPlaying()
+    const card = () => wrapper.get('[data-testid="card-hearts-7"]')
+    await card().trigger('click')
+    expect(card().attributes('aria-pressed')).toBe('true')
+    await press('Escape')
+    expect(card().attributes('aria-pressed')).toBe('false')
+  })
+
+  it('leaves Escape to whatever has already used it', async () => {
+    const { wrapper, press } = await mountPlaying()
+    const closeSomething = (event: Event) => event.preventDefault()
+    document.addEventListener('keydown', closeSomething)
+    const card = () => wrapper.get('[data-testid="card-hearts-7"]')
+    await card().trigger('click')
+    await press('Escape')
+    document.removeEventListener('keydown', closeSomething)
+    expect(card().attributes('aria-pressed')).toBe('true')
+  })
+
+  it('finishes the game with A once Auto is available', async () => {
+    const { store, press } = await mountPlaying()
+    await press('a')
+    expect(store.isAutoCompleting).toBe(false)
+
+    const complete = (suit: Suit, upTo: number) =>
+      RANKS.filter((rank) => rank <= upTo).map((rank) => createCard(suit, rank, true))
+    store.state = emptyState({
+      tableau: [[createCard('hearts', 13, true)], [], [], [], [], [], []],
+      foundations: {
+        clubs: complete('clubs', 13),
+        diamonds: complete('diamonds', 13),
+        hearts: complete('hearts', 12),
+        spades: complete('spades', 13),
+      },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    await press('n') // no such shortcut
+    await press('Escape') // declines the prompt
+    await press('a')
+    expect(store.isAutoCompleting).toBe(true)
+  })
+
+  it('stays out of the way of a dialog', async () => {
+    const { store, wrapper, press } = await mountPlaying()
+    const dialog = mount(
+      defineComponent({
+        setup() {
+          const el = ref<HTMLElement | null>(null)
+          useDialogFocus(el, () => {})
+          return { el }
+        },
+        template: '<div ref="el" tabindex="-1" />',
+      }),
+      { attachTo: document.body },
+    )
+    await wrapper.vm.$nextTick()
+    await press('d')
+    expect(store.state.waste).toHaveLength(0)
+    dialog.unmount()
+    await press('d')
+    expect(store.state.waste).toHaveLength(1)
+  })
+
+  it('stays out of text fields', async () => {
+    const { store, press } = await mountPlaying()
+    const input = document.body.appendChild(document.createElement('input'))
+    const event = await press('d', {}, input)
+    input.remove()
+    expect(store.state.waste).toHaveLength(0)
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('leaves the board alone during a drag', async () => {
+    const { store, wrapper, press } = await mountPlaying()
+    await wrapper.get('[data-testid="card-hearts-7"]').trigger('pointerdown', { button: 0, pointerId: 1 })
+    await press('d')
+    expect(store.state.waste).toHaveLength(0)
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
+    await press('d')
+    expect(store.state.waste).toHaveLength(1)
+  })
+
+  it('keeps the focus on a card that Undo moves back', async () => {
+    const { wrapper, store, press, land } = await mountPlaying()
+    store.state = emptyState({
+      stock: [createCard('clubs', 2, false)],
+      tableau: [
+        [createCard('clubs', 9, false), createCard('hearts', 7, true)],
+        [createCard('spades', 8, true)],
+        [createCard('clubs', 4, false), createCard('clubs', 5, true)],
+        [],
+        [],
+        [],
+        [],
+      ],
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-testid="card-hearts-7"]').trigger('click')
+    await wrapper.get('[data-testid="card-spades-8"]').trigger('click')
+    expect(store.state.tableau[1]).toHaveLength(2)
+    land()
+    const focused = () => (document.activeElement as HTMLElement).dataset.testid
+    await wrapper.vm.$nextTick()
+    expect(focused()).toBe('card-hearts-7')
+
+    await press('z')
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(store.state.tableau[0]).toHaveLength(2)
+    expect(focused()).toBe('card-hearts-7')
+  })
+
+  it('can be turned off', async () => {
+    const { store, press } = await mountPlaying()
+    useSettingsStore().setKeyboardShortcutsEnabled(false)
+    await press('d')
+    expect(store.state.waste).toHaveLength(0)
+  })
+
+  it('stops with the board', async () => {
+    const { store, wrapper, press } = await mountPlaying()
+    wrapper.unmount()
+    await press('d')
+    expect(store.state.waste).toHaveLength(0)
   })
 })
