@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AboutModal from '../components/AboutModal.vue'
 import AutoFinishButton from '../components/AutoFinishButton.vue'
 import GameBoard from '../components/GameBoard.vue'
 import GameToolbar from '../components/GameToolbar.vue'
@@ -81,6 +82,7 @@ function closeModal() {
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />
     <SeedModal v-if="activeModal === 'seed'" @close="closeModal" />
     <HowToPlayModal v-if="activeModal === 'how-to-play'" @close="closeModal" />
+    <AboutModal v-if="activeModal === 'about'" @close="closeModal" />
   </div>
 </template>
 

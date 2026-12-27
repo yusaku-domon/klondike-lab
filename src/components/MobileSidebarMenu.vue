@@ -128,6 +128,10 @@ onBeforeUnmount(() => {
         <AppIcon name="help" />
         <span>How to Play</span>
       </button>
+      <button type="button" class="menu-item" aria-label="About" @click="select('about')">
+        <AppIcon name="about" />
+        <span>About</span>
+      </button>
     </nav>
   </div>
 </template>
@@ -162,14 +166,14 @@ onBeforeUnmount(() => {
 
   .mobile-sidebar-menu--open {
     width: 4.75rem;
-    /* The toggle, five items and a little room below them. */
-    height: 21rem;
+    /* The toggle, six items and a little room below them. */
+    height: 24.5rem;
     max-height: calc(100dvh - 1.5rem - var(--safe-top) - var(--safe-bottom));
   }
 }
 
 /* Too low for all of the items: the smallest phones, held sideways. */
-@media (max-width: 600px) and (max-height: 360px) {
+@media (max-width: 600px) and (max-height: 440px) {
   .menu-panel {
     overflow-y: auto;
   }

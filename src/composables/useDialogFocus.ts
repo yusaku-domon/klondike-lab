@@ -2,7 +2,7 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 
 const FOCUSABLE = ['button', 'input', 'select', 'textarea']
   .map((tag) => `${tag}:not(:disabled)`)
-  .concat('a[href]', '[tabindex="0"]')
+  .concat('a[href]', 'summary', '[tabindex="0"]')
   .join(', ')
 
 /** Tab enters a group of radio buttons only at the chosen one; the arrow keys

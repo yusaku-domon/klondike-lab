@@ -82,6 +82,10 @@ onBeforeUnmount(() => {
         <AppIcon name="help" />
         <span>How to Play</span>
       </button>
+      <button type="button" class="sidebar-item" aria-label="About" @click="emit('select', 'about')">
+        <AppIcon name="about" />
+        <span>About</span>
+      </button>
     </nav>
   </aside>
 </template>
@@ -146,6 +150,13 @@ onBeforeUnmount(() => {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+/* So that all of the items fit on most phones held sideways. */
+@media (max-height: 420px) {
+  .sidebar-item {
+    min-height: 2.75rem;
+  }
 }
 
 .sidebar-item:hover,

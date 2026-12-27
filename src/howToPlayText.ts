@@ -149,7 +149,3 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
     },
   },
 }
-
-export function deviceGuideLanguage(): GuideLanguage {
-  return /^ja\b/i.test(navigator.language) ? 'ja' : 'en'
-}
