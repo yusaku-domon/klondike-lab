@@ -89,10 +89,10 @@ function togglePause() {
     position: fixed;
     /* Above the cards, below everything that opens over the board. */
     z-index: var(--z-card-layer);
-    bottom: calc(var(--dock-offset) + env(safe-area-inset-bottom));
+    bottom: calc(var(--dock-offset) + var(--safe-bottom));
     left: 50%;
     display: flex;
-    width: calc(100vw - 48px);
+    width: calc(var(--safe-width) - 48px);
     max-width: 320px;
     transform: translateX(-50%);
   }

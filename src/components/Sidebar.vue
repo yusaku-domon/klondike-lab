@@ -89,9 +89,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .sidebar {
   position: fixed;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  left: 0.75rem;
+  top: calc(0.75rem + var(--safe-top));
+  bottom: calc(0.75rem + var(--safe-bottom));
+  left: calc(0.75rem + var(--safe-left));
   z-index: var(--z-dropdown);
   box-sizing: border-box;
   width: 16.5rem;
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   /* Nothing of the closed panel may show, not even its shadow. */
   visibility: hidden;
-  transform: translateX(calc(-100% - 1rem));
+  transform: translateX(calc(-100% - 1rem - var(--safe-left)));
   transition:
     transform 0.25s ease,
     visibility 0s 0.25s;

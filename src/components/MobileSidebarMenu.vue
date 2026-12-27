@@ -143,8 +143,8 @@ onBeforeUnmount(() => {
   .mobile-sidebar-menu {
     position: fixed;
     /* In line with GameToolbar.vue's own padding and buttons. */
-    top: 0.75rem;
-    left: 0.75rem;
+    top: calc(0.75rem + var(--safe-top));
+    left: calc(0.75rem + var(--safe-left));
     z-index: var(--z-dropdown);
     box-sizing: border-box;
     display: flex;
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
     width: 4.75rem;
     /* The toggle, five items and a little room below them. */
     height: 21rem;
-    max-height: calc(100dvh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem - var(--safe-top) - var(--safe-bottom));
   }
 }
 
