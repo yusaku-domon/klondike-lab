@@ -21,6 +21,8 @@ const LANDING_SECONDS: Partial<Record<GameSound, number>> = { recycle: 0.558, wi
 /** Softens a start in the middle of a recording, which would click. */
 const FADE_IN_SECONDS = 0.015
 
+const SOUNDS = Object.keys(SOUND_URLS) as GameSound[]
+
 /** Past this, a sound no longer seems to belong to what the player did. */
 const MAX_LATE_MS = 300
 
@@ -28,10 +30,10 @@ const MAX_LATE_MS = 300
 // phones, and lets quick moves overlap.
 let context: AudioContext | null = null
 const files = new Map<GameSound, Promise<ArrayBuffer>>()
-const buffers = new Map<GameSound, AudioBuffer>()
+const buffers = new Map<GameSound, Promise<AudioBuffer>>()
 
-/** Only ever called for something the player did: browsers block, and warn
- * about, audio that is started before that. */
+/** On the website, only ever called for something the player did: browsers
+ * block, and warn about, audio that is started before that. */
 function getContext(): AudioContext | null {
   if (context === null && typeof AudioContext !== 'undefined') {
     context = new AudioContext()
@@ -57,26 +59,35 @@ function loadFile(sound: GameSound): Promise<ArrayBuffer> {
   return file
 }
 
-async function loadBuffer(audio: AudioContext, sound: GameSound): Promise<AudioBuffer> {
+function loadBuffer(audio: AudioContext, sound: GameSound): Promise<AudioBuffer> {
   let buffer = buffers.get(sound)
   if (!buffer) {
     // A copy, since decoding empties what it is given.
-    buffer = await audio.decodeAudioData((await loadFile(sound)).slice(0))
+    buffer = loadFile(sound).then((file) => audio.decodeAudioData(file.slice(0)))
+    buffer.catch(() => buffers.delete(sound)) // to try again the next time
     buffers.set(sound, buffer)
   }
   return buffer
 }
 
+/** Gets as far as it may before the player touches anything. In the app that
+ * is all the way: starting the audio takes a phone so long that the first
+ * sound would come too late. */
 export function preloadSounds() {
-  for (const sound of Object.keys(SOUND_URLS) as GameSound[]) loadFile(sound).catch(() => {})
+  for (const sound of SOUNDS) loadFile(sound).catch(() => {})
+  if (IS_APP) wakeSound()
 }
 
 /** Browsers keep audio suspended until the player touches the page, and
- * phones suspend it again after a call or a stay in another app. */
+ * phones suspend it again after a call or a stay in another app. The first
+ * time, this also makes every sound ready to play. */
 export function wakeSound() {
   try {
+    const isFirst = context === null
     const audio = getContext()
-    if (audio && audio.state !== 'running') audio.resume().catch(() => {})
+    if (!audio) return
+    if (audio.state !== 'running') audio.resume().catch(() => {})
+    if (isFirst) for (const sound of SOUNDS) loadBuffer(audio, sound).catch(() => {})
   } catch {
     // No sound, then.
   }
