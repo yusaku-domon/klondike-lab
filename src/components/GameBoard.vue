@@ -10,7 +10,7 @@ import type { Suit } from '../domain/cards'
 import { isFullyRevealed } from '../domain/autoComplete'
 import { getLegalDestinations, getMovingCards, recycledCardCount, type PileRef } from '../domain/moves'
 import { resolveClick, type ClickTarget } from '../domain/selection'
-import { useDialogFocus } from '../composables/useDialogFocus'
+import { isDialogOpen, useDialogFocus } from '../composables/useDialogFocus'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 import { formatElapsed } from '../formatElapsed'
 import type { Shortcut } from '../keyboardShortcuts'
@@ -492,11 +492,67 @@ function dismissAutoCompletePrompt() {
 // keyboard-only game playable move after move.
 async function focusCardById(cardId: string) {
   await nextTick()
+  if (winScreenEl.value) return // which has the focus now
   if (autoCompletePromptEl.value) {
     cardToRefocus = cardId
     return
   }
   boardEl.value?.querySelector<HTMLElement>(`[data-testid="card-${cardId}"]`)?.focus()
+}
+
+// Not a modal dialog: the header stays in reach, and its menu can be opened
+// over this. So unlike useDialogFocus, it neither keeps Tab inside nor comes
+// first for Escape.
+const winScreenEl = ref<HTMLElement | null>(null)
+const isWinScreenClosed = ref(false)
+watch(
+  () => [store.isWon, store.gameEpoch],
+  () => {
+    isWinScreenClosed.value = false
+  },
+)
+
+watch(
+  winScreenEl,
+  (el) => {
+    const active = document.activeElement
+    // Auto-complete can end behind a menu or a dialog the player has opened.
+    // The button that started it is disabled by now, but may keep the focus.
+    const isFree =
+      !active || active === document.body || active.matches(':disabled') || active.closest('.game-board')
+    if (el && isFree) el.focus()
+  },
+  { flush: 'post' },
+)
+
+/** Not before the last card has landed: until then a tap was meant for the
+ * board, where the buttons weren't yet a moment ago. */
+async function leaveWinScreen(act: () => void) {
+  if (store.isAnimating) return
+  act()
+  await nextTick()
+  focusStock()
+}
+
+const closeWinScreen = () =>
+  leaveWinScreen(() => {
+    isWinScreenClosed.value = true
+  })
+
+const startNextGame = () => leaveWinScreen(() => store.newGame())
+
+// On `window`, behind the menus: one of them may have used up the press.
+// Not one of the keyboard shortcuts, since those can be turned off.
+function handleEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented || isDialogOpen() || !winScreenEl.value) return
+  event.preventDefault()
+  void closeWinScreen()
+}
+onMounted(() => window.addEventListener('keydown', handleEscape))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
+
+function focusStock() {
+  stockSlotEl.value?.querySelector('button')?.focus()
 }
 
 // Keyboard focus lands on the invisible interactive card, so its ring has
@@ -610,7 +666,7 @@ async function keepFocusOnBoard(act: () => void) {
     // Back in the deck, or face down again: the deck is the nearest thing.
     if (cardId) await focusCardById(cardId)
     if (!autoCompletePromptEl.value && document.activeElement === document.body) {
-      stockSlotEl.value?.querySelector('button')?.focus()
+      focusStock()
     }
   }
 }
@@ -772,7 +828,15 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
       </div>
     </div>
 
-    <div v-if="store.isWon" class="win-banner modal-overlay" role="status">
+    <div
+      v-if="store.isWon && !isWinScreenClosed"
+      ref="winScreenEl"
+      class="win-banner modal-overlay"
+      role="dialog"
+      tabindex="-1"
+      aria-labelledby="win-title"
+      aria-describedby="win-stats"
+    >
       <div class="win-card modal-card modal-card--message glass glass--deep">
         <span
           v-for="piece in CONFETTI_PIECES"
@@ -783,13 +847,13 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
         />
         <div class="win-title-row">
           <span class="cracker" aria-hidden="true">🎉</span>
-          <p class="win-title">You Win!</p>
+          <p id="win-title" class="win-title">You Win!</p>
           <span class="cracker" aria-hidden="true">🎉</span>
         </div>
         <p v-if="store.wonDailyStreak > 0" class="daily-win">
           Daily Deal cleared<template v-if="store.wonDailyStreak > 1">, {{ store.wonDailyStreak }} days in a row</template>
         </p>
-        <dl class="win-stats">
+        <dl id="win-stats" class="win-stats">
           <div>
             <dt>Score</dt>
             <dd>{{ store.state.score }}</dd>
@@ -810,6 +874,10 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
             <dd>{{ store.state.seed }}</dd>
           </div>
         </dl>
+        <div class="prompt-actions">
+          <button type="button" class="btn" @click="startNextGame">New Game</button>
+          <button type="button" class="btn btn--quiet" @click="closeWinScreen">Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -976,6 +1044,24 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   100% {
     transform: translate(var(--dx), var(--dy)) rotate(var(--rotate));
     opacity: 0;
+  }
+}
+
+/* A phone on its side: below the header, which stays in front, and with all
+   four results in one row. */
+@media (max-height: 480px) {
+  .win-banner {
+    padding-top: calc(60px + var(--safe-top));
+  }
+
+  .win-card {
+    max-width: 32rem;
+    gap: 0.75rem;
+    padding-block: 1rem;
+  }
+
+  .win-stats {
+    column-gap: 1.25rem;
   }
 }
 
