@@ -6,8 +6,10 @@ import { SUITS } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
+import { addGame, hasPlayed, type GameHistory } from '../domain/gameHistory'
 import { addLoss, addWin, newRecords as recordsBeatenBy, type RecordName, type Statistics } from '../domain/statistics'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
+import { GAME_HISTORY_STORAGE_KEY, loadGameHistory, saveGameHistory } from '../persistence/gameHistoryStorage'
 import {
   loadSeedHistory,
   recordSeedResult,
@@ -55,6 +57,7 @@ export const useGameStore = defineStore('game', () => {
   const redoHistory = shallowRef<GameState[]>([])
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
   const statistics = shallowRef<Statistics>(loadStatistics())
+  const gameHistory = shallowRef<GameHistory>(loadGameHistory(statistics.value))
   /** The records that the win on the board has beaten. */
   const newRecords = shallowRef<readonly RecordName[]>([])
 
@@ -254,6 +257,14 @@ export const useGameStore = defineStore('game', () => {
     newRecords.value = result === 'win' ? recordsBeatenBy(before, state.value) : []
     statistics.value = result === 'win' ? addWin(before, state.value) : addLoss(before)
     saveStatistics(statistics.value)
+
+    const { seed, score, elapsedSeconds, moveCount, replayed } = state.value
+    gameHistory.value = addGame(
+      loadGameHistory(before),
+      { result, endedAt: Date.now(), seed, score, seconds: elapsedSeconds, moves: moveCount },
+      replayed === true,
+    )
+    saveGameHistory(gameHistory.value)
   }
 
   function applyIfChanged(next: GameState): boolean {
@@ -302,8 +313,9 @@ export const useGameStore = defineStore('game', () => {
     // actually touched: a reroll before making a single move is just
     // picking a different deal.
     if (hasUnfinishedProgress.value) recordResult('lose')
-    // Copied from the history, most likely: a deal the player has seen.
-    const replayed = seedHistory.value.some((entry) => entry.seed === seed)
+    // Copied from one of the lists, most likely: a deal the player has seen.
+    const replayed =
+      seedHistory.value.some((entry) => entry.seed === seed) || hasPlayed(gameHistory.value, seed)
     deal(seed, replayed)
   }
 
@@ -497,6 +509,7 @@ export const useGameStore = defineStore('game', () => {
     if (event.key === STORAGE_KEY) adoptNewerSave()
     if (event.key === SEED_HISTORY_STORAGE_KEY) seedHistory.value = loadSeedHistory()
     if (event.key === STATISTICS_STORAGE_KEY) statistics.value = loadStatistics()
+    if (event.key === GAME_HISTORY_STORAGE_KEY) gameHistory.value = loadGameHistory(loadStatistics())
   }
 
   if (typeof document !== 'undefined') {
@@ -542,6 +555,7 @@ export const useGameStore = defineStore('game', () => {
     state,
     seedHistory,
     statistics,
+    gameHistory,
     newRecords,
     saveFailed,
     restoreFailed,
