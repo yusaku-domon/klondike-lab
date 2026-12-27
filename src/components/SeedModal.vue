@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { useGameStore } from '../stores/game'
 import AppIcon from './AppIcon.vue'
+import CopySeedButton from './CopySeedButton.vue'
 
 const store = useGameStore()
 const seedInput = ref('')
@@ -60,16 +61,6 @@ function confirmDiscard() {
 function cancelDiscard() {
   pendingConfirm.value = false
 }
-
-async function copySeed(seed: number) {
-  try {
-    await navigator.clipboard.writeText(String(seed))
-  } catch {
-    // Clipboard access can fail (permissions, insecure context, unsupported
-    // browser) — non-fatal, the seed is still visible on screen to copy
-    // manually.
-  }
-}
 </script>
 
 <template>
@@ -98,14 +89,7 @@ async function copySeed(seed: number) {
         <p class="current-seed">
           <span>This game</span>
           <strong>{{ store.state.seed }}</strong>
-          <button
-            type="button"
-            class="icon-btn"
-            :aria-label="`Copy seed ${store.state.seed} of this game`"
-            @click="copySeed(store.state.seed)"
-          >
-            <AppIcon name="copy" />
-          </button>
+          <CopySeedButton :seed="store.state.seed" :label="`Copy seed ${store.state.seed} of this game`" />
         </p>
 
         <form class="seed-form" @submit.prevent="startWithSeed">
@@ -120,14 +104,7 @@ async function copySeed(seed: number) {
         <ul v-if="store.seedHistory.length > 0" class="history-list">
           <li v-for="(entry, index) in store.seedHistory" :key="index" class="history-row">
             <span class="history-seed">{{ entry.seed }}</span>
-            <button
-              type="button"
-              class="icon-btn"
-              :aria-label="`Copy seed ${entry.seed}`"
-              @click="copySeed(entry.seed)"
-            >
-              <AppIcon name="copy" />
-            </button>
+            <CopySeedButton :seed="entry.seed" :label="`Copy seed ${entry.seed}`" />
             <span class="history-result" :class="entry.result">
               {{ entry.result === 'win' ? 'Win' : 'Lose' }}
             </span>
