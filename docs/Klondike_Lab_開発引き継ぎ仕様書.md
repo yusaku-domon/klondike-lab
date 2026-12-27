@@ -317,6 +317,7 @@ src/
   formatElapsed.ts     経過時間の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
   aboutText.ts         Aboutの文章（英語と日本語）
+  privacy.css          プライバシーポリシーの見た目
   licenses.ts          使っている素材とライブラリのライセンス
   platform.ts          アプリ版かWeb版かの区別
   deviceStorage.ts     アプリ版だけの、端末への保存と復元
@@ -327,6 +328,7 @@ src/
 scripts/               開発時だけ使い、公開版には入らない
   solver.ts            配札を解き、ゲームのルールで再生して確かめる
   findDailyDeals.ts    今日の配札の一覧の作成
+privacy.html           プライバシーポリシー（英語と日本語）
 capacitor.config.ts    アプリ版の名前、ID、画面の設定
 ios/                   アプリ版のXcodeプロジェクト
 ```
@@ -636,6 +638,9 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 - プライバシーの説明は、実際の動作と一致させる。保存するデータの種類、通信先、Cookie、広告、解析、公開場所のどれかを変えるときは、`aboutText.ts`の両方の言語も同時に直す
 - アプリ版では、データの保存先の説明を変え、公開場所（GitHub Pages）の項目を出さない。ライセンスは、Workboxの代わりにCapacitorを載せる
+- 同じ内容を詳しく書いたプライバシーポリシー（`privacy.html`）を、英語と日本語で公開する。URLは https://yusaku-domon.github.io/klondike-lab/privacy.html で、Web版とアプリ版の両方のAboutからリンクする。App Storeの申請には、このURLとアプリ内のリンクの両方が必要になる
+  - スクリプトを使わない単独のページで、見た目は`src/privacy.css`にまとめる。アプリ版には同梱しない
+  - Aboutのプライバシーの説明を変えるときは、このページの両方の言語と更新日も同時に直す。収集の有無、GitHub Pagesの説明、問い合わせ先の文がAboutと違うときや、2つの言語で項目の数やリンクが違うときは、テストが失敗して分かる
 - 問い合わせ先はGitHubのIssuesとする。個人のメールアドレスは載せない
 - ライセンスは`licenses.ts`にまとめ、名前を押すと全文を開く。全文は、フォントに同梱した`OFL.txt`と、ライブラリのパッケージに入っている`LICENSE`からビルド時に取り込むため、オフラインでも読める。全文は日本語版でも英語の原文のまま表示する
 - 素材を追加したら`THIRD_PARTY_NOTICES.md`と`licenses.ts`の両方に、公開版に入るライブラリを追加したら`licenses.ts`に書く。`THIRD_PARTY_NOTICES.md`の見出しか`package.json`の`dependencies`にあって`licenses.ts`にないものは、テストが失敗して分かる
@@ -657,7 +662,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で54ファイル、888件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で55ファイル、894件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
