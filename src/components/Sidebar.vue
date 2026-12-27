@@ -7,7 +7,9 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; select: [item: MenuItem] }>()
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') emit('close')
+  if (event.key !== 'Escape') return
+  event.preventDefault() // used up: see useKeyboardShortcuts.ts
+  emit('close')
 }
 
 // Only listens while open, so Escape presses elsewhere in the app (e.g. a

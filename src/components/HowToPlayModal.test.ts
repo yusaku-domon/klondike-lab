@@ -2,6 +2,7 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shortcutFor } from '../keyboardShortcuts'
 import { useSettingsStore } from '../stores/settings'
 import HowToPlayModal from './HowToPlayModal.vue'
 
@@ -25,7 +26,7 @@ const headingsOf = (wrapper: ReturnType<typeof mountModal>) => wrapper.findAll('
 describe('HowToPlayModal', () => {
   it('covers the goal, the moves, the controls, the score and some tips', () => {
     const headings = mountModal().findAll('h3').map((heading) => heading.text())
-    expect(headings).toEqual(['Goal', 'Columns', 'Deck', 'Controls', 'Score', 'Tips'])
+    expect(headings).toEqual(['Goal', 'Columns', 'Deck', 'Controls', 'Keyboard', 'Score', 'Tips'])
   })
 
   it('lists the points the game really gives', () => {
@@ -33,6 +34,24 @@ describe('HowToPlayModal', () => {
       .findAll('.score-row')
       .map((row) => row.get('dd').text())
     expect(points).toEqual(['+10', '+5', '+5', '−15', '−100'])
+  })
+
+  it('lists the keys that really work', () => {
+    const keys = mountModal()
+      .findAll('.key-row')
+      .map((row) => row.get('kbd').text())
+    expect(keys).toEqual(['Z', 'Y', 'D', 'P', 'A', 'Esc'])
+    const shortcuts = keys.map((key) =>
+      shortcutFor({
+        key: key === 'Esc' ? 'Escape' : key.toLowerCase(),
+        code: '',
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+      }),
+    )
+    expect(shortcuts).toEqual(['undo', 'redo', 'draw', 'pause', 'auto', 'deselect'])
   })
 
   it('keeps the example cards from being read out as if they were on the board', () => {
@@ -70,7 +89,7 @@ describe('HowToPlayModal', () => {
       expect(languages(wrapper).map((radio) => radio.element.checked)).toEqual([false, true])
       expect(wrapper.get('.guide').attributes('lang')).toBe('ja')
       expect(wrapper.get('h2').text()).toBe('遊び方')
-      expect(headingsOf(wrapper)).toEqual(['目標', '場札', '山札', '操作', '得点', 'コツ'])
+      expect(headingsOf(wrapper)).toEqual(['目標', '場札', '山札', '操作', 'キーボード', '得点', 'コツ'])
     })
 
     it('switches at once, and the choice outweighs the device from then on', async () => {
@@ -93,7 +112,7 @@ describe('HowToPlayModal', () => {
       const wrapper = mountModal()
       const shape = () => [
         wrapper.findAll('section').map((section) => [section.findAll('li').length, section.findAll('p').length]),
-        wrapper.findAll('.score-row dd').map((points) => points.text()),
+        wrapper.findAll('.score-row dd, .key-row dd').map((detail) => detail.text()),
       ]
       const english = shape()
       await languages(wrapper)[1]!.setValue()

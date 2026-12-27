@@ -42,6 +42,15 @@ const scores = computed(() => [
   { label: text.value.score.deckTurnedOver, points: RECYCLE_WASTE_PENALTY },
 ])
 
+const keys = computed(() => [
+  { key: 'Z', label: text.value.keyboard.undo },
+  { key: 'Y', label: text.value.keyboard.redo },
+  { key: 'D', label: text.value.keyboard.draw },
+  { key: 'P', label: text.value.keyboard.pause },
+  { key: 'A', label: text.value.keyboard.auto },
+  { key: 'Esc', label: text.value.keyboard.deselect },
+])
+
 function signed(points: number): string {
   return points < 0 ? `−${-points}` : `+${points}`
 }
@@ -112,9 +121,20 @@ function signed(points: number): string {
         </section>
 
         <section>
+          <h3>{{ text.keyboard.heading }}</h3>
+          <dl class="table">
+            <div v-for="{ key, label } in keys" :key="key" class="row key-row">
+              <dt>{{ label }}</dt>
+              <dd><kbd>{{ key }}</kbd></dd>
+            </div>
+          </dl>
+          <p>{{ text.keyboard.note }}</p>
+        </section>
+
+        <section>
           <h3>{{ text.score.heading }}</h3>
-          <dl class="scores">
-            <div v-for="score in scores" :key="score.label" class="score-row">
+          <dl class="table">
+            <div v-for="score in scores" :key="score.label" class="row score-row">
               <dt>{{ score.label }}</dt>
               <dd>{{ signed(score.points) }}</dd>
             </div>
@@ -276,11 +296,11 @@ li + li {
   margin-top: calc(var(--card-height) * -0.66);
 }
 
-.scores {
+.table {
   margin: 0 0 0.5rem;
 }
 
-.score-row {
+.row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -288,14 +308,25 @@ li + li {
   padding: 0.25rem 0;
 }
 
-.score-row + .score-row {
+.row + .row {
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.score-row dd {
+.row dd {
   flex: none;
   margin: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0 0.375rem;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 0.375rem;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: center;
 }
 </style>

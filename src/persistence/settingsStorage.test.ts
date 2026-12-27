@@ -40,6 +40,12 @@ it.each(['en', 'ja', null] as const)('round-trips the guide language %s', (guide
   expect(loadSettings().guideLanguage).toBe(guideLanguage)
 })
 
+it('round-trips keyboardShortcutsEnabled, which is on by default', () => {
+  expect(loadSettings().keyboardShortcutsEnabled).toBe(true)
+  saveSettings({ ...DEFAULT_SETTINGS, keyboardShortcutsEnabled: false })
+  expect(loadSettings().keyboardShortcutsEnabled).toBe(false)
+})
+
 it('round-trips soundEnabled', () => {
   saveSettings({ ...DEFAULT_SETTINGS, soundEnabled: true })
   expect(loadSettings().soundEnabled).toBe(true)
@@ -73,7 +79,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background and guideLanguage existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage and keyboardShortcutsEnabled existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -86,6 +92,7 @@ describe('loadSettings', () => {
       cardBack: 'dotted-lattice',
       background: 'aurora',
       guideLanguage: null,
+      keyboardShortcutsEnabled: true,
     })
   })
 
@@ -100,6 +107,7 @@ describe('loadSettings', () => {
         cardBack: 'plaid',
         background: 'beach',
         guideLanguage: 'xx',
+        keyboardShortcutsEnabled: 1,
       }),
     )
     expect(loadSettings()).toEqual({
@@ -110,6 +118,7 @@ describe('loadSettings', () => {
       cardBack: 'dotted-lattice',
       background: 'aurora',
       guideLanguage: null,
+      keyboardShortcutsEnabled: true,
     })
   })
 

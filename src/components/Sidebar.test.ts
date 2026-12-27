@@ -40,8 +40,11 @@ describe('Sidebar', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
 
     await wrapper.setProps({ open: true })
-    await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    await document.dispatchEvent(escape)
     expect(wrapper.emitted('close')).toHaveLength(1)
+    // So that the same press doesn't clear the selection on the board too.
+    expect(escape.defaultPrevented).toBe(true)
   })
 
   it('emits select("restart") when the Restart menu item is clicked', async () => {

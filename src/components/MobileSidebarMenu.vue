@@ -42,7 +42,9 @@ function select(item: MenuItem) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeAndRestoreFocus()
+  if (event.key !== 'Escape') return
+  event.preventDefault() // used up: see useKeyboardShortcuts.ts
+  closeAndRestoreFocus()
 }
 
 function handlePointerDown(event: PointerEvent) {

@@ -57,6 +57,16 @@ describe('SettingsModal', () => {
     expect(settings.deckOnRight).toBe(false)
   })
 
+  it('toggles keyboardShortcutsEnabled via its own checkbox', async () => {
+    const { wrapper, settings } = mountModal()
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Keyboard Shortcuts')!
+    await row.get('input[type="checkbox"]').setValue(false)
+
+    expect(settings.keyboardShortcutsEnabled).toBe(false)
+    expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
   describe('card back', () => {
     const backs = (wrapper: ReturnType<typeof mountModal>['wrapper']) =>
       wrapper.findAll<HTMLInputElement>('input[type="radio"][name="card-back"]')
