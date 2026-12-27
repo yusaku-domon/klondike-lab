@@ -11,6 +11,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Classic Klondike rules, playable by click/tap or drag-and-drop
 - Undo, pause/resume (it also pauses by itself when you leave the game), and auto-complete once the board is fully revealed
 - Optional move-navigation hints highlighting legal destinations for the current selection
+- Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; works offline
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)
 - Restart — play the same deal again from the beginning, without counting it as a loss
 - Statistics — win rate, streaks, best time, high score, and fewest moves, kept on your device; a new record is marked when you win, and each result opens its last 10 games or your 10 best
@@ -36,6 +37,7 @@ npm run typecheck  # vue-tsc --noEmit
 npm test           # run the test suite
 npm run build      # production build
 npm run preview    # serve the production build locally
+npm run daily-deals  # find the daily deals again, after a change of the shuffle or the rules
 ```
 
 ## Credits

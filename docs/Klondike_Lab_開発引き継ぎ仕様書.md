@@ -37,6 +37,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back）、背景の選択（Background） | 12 |
 | 効果音（Sound） | 12 |
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
+| 今日の配札（Daily Deal） | 8 |
 | 遊び方の説明（How to Play） | 12 |
 | プライバシーとライセンスの表示（About） | 12 |
 
@@ -45,7 +46,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 - 3枚めくり
 - オンライン対戦、ランキング、アカウント、サーバー同期
 - 課金、広告
-- 最善手の提案、解答の探索、必ず解ける盤面の生成（場札がすべて表になった後の自動完了を除く）
+- 最善手の提案、解答の探索、必ず解ける盤面の生成（場札がすべて表になった後の自動完了と、開発時に確かめておく今日の配札を除く）
 - 時間によるスコアの増減
 - Undo / Redo履歴の永続化
 - ダブルクリックによる組札への自動移動
@@ -228,6 +229,7 @@ interface GameState {
   status: GameStatus
   moveCount: number
   replayed?: boolean      // 一度遊んだ配札かどうか（8章）
+  daily?: string          // 今日の配札なら、その日付（例: "2026-12-28"。8章）
 }
 ```
 
@@ -256,6 +258,8 @@ src/
     deck.ts            52枚の生成
     shuffle.ts         シード固定シャッフル
     deal.ts            GameStateと初期配置
+    dailyDeal.ts       今日の配札のseed、日付、連続日数
+    dailyDealOffsets.ts  クリアできると確かめた配札の一覧（自動生成）
     rules.ts           合法手の判定
     moves.ts           状態遷移、合法な移動先の列挙
     selection.ts       クリック操作の解釈
@@ -274,6 +278,7 @@ src/
     seedHistoryStorage.ts  シード履歴
     statisticsStorage.ts   通算の成績
     gameHistoryStorage.ts  過去のゲームの一覧
+    dailyDealStorage.ts    今日の配札をクリアした日付
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
@@ -296,6 +301,7 @@ src/
     AppIcon.vue / SuitIcon.vue  操作アイコンとカードのマーク（SVG）
     menuItem.ts            2つのメニューで共有する項目の型
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue / AboutModal.vue
+    DailyDealModal.vue     今日の配札の開始と連続日数
     GuideDialog.vue        How to PlayとAboutの枠と、言語の切り替え
     GameList.vue           Statisticsから開くゲームの一覧
     CopySeedButton.vue     seedのコピーボタンと、結果の通知
@@ -312,6 +318,9 @@ src/
   cardImages.ts        画像を使うカードデザインのURLと、オフライン用の保存
   soundCues.ts         盤面の変化から、鳴らす音を決める
   soundPlayer.ts       効果音の読み込みと再生（Web Audio）
+scripts/               開発時だけ使い、公開版には入らない
+  solver.ts            配札を解き、ゲームのルールで再生して確かめる
+  findDailyDeals.ts    今日の配札の一覧の作成
 ```
 
 ### 設計上の約束
@@ -367,6 +376,24 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 ### 同じ配札のやり直し（Restart）
 
 メニューのRestartで、同じseedの配札を最初からやり直す。スコア、経過時間、手数も0に戻る。pause中とクリア後にも使える。
+
+### 今日の配札（Daily Deal）
+
+メニューの一番上のDaily Dealで、日付ごとに決まった配札を遊ぶ。サーバーも通信も使わず、日付だけで決まるため、同じ日付ならだれでも同じ配札になる。
+
+- すべて、クリアできることを確かめた配札とする。普段のNew Gameの配札は、これまでどおりランダムで、クリアできないものもある
+  - 3650日分（10年分）のseedの番号を`dailyDealOffsets.ts`に持ち、使い切ったら最初に戻る。手で書き換えないこと
+  - 一覧は`scripts/findDailyDeals.ts`で作る。解く手順を探し、見つけた手順をゲームと同じルール（`applyMove`と`clickStock`）で最後まで再生して、クリアになったものだけを選ぶ。`npm run daily-deals`で作り直せる（約1〜2分）
+  - シャッフルかルールを変えたときは作り直す。`dailyDeal.test.ts`が50日分を抜き出して解き、解けなければ失敗する
+  - 作り直すと、以後の日の配札が変わる。必要がなければ作り直さない
+- 日付は端末の時刻の午前0時で変わる。端末の日付を変えれば先の日の配札も遊べるが、順位を競わないため対策しない
+- クリアは、始めた日のものとして数える。0時を過ぎてからクリアしても、Restartでやり直してからクリアしてもよい。New GameやSeedからの開始で別のゲームに移ると、その回は終わる
+- Seedモーダルから同じseedを入力したゲームは、今日の配札とはみなさない
+- ダイアログには、日付、今日クリアしたかどうか、現在の連続日数、最長の連続日数を表示する。ボタンは、未着手ならPlay、途中ならContinue（一時停止中なら再開する）、クリア済みならPlay Againとする。ほかのゲームの途中なら、New Gameと同じ確認を出す
+- 現在の連続日数は、今日の分が未クリアでも昨日までの分を表示する。1日も空けずに続けた日数で、1日空くと0に戻る。同じ日を何度クリアしても1日と数える
+- 今日の分が未クリアの間は、メニューのDaily Dealに印を付け、読み上げでは「not cleared yet」と伝える
+- クリア画面に「Daily Deal cleared」と表示し、2日以上続いていれば日数も表示する
+- 勝敗履歴と通算の成績には、普段のゲームと同じ条件で記録する。通算の成績の連勝と、今日の配札の連続日数は別のもの
 
 ### 勝敗履歴
 
@@ -429,6 +456,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
+| `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
 | `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
 
 ### ゲームの保存
@@ -437,7 +465,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 自動完了では、途中の各手ではなく完了時にまとめて保存する。ただし、途中でpauseした場合やページを閉じた場合は、その時点の状態を保存する
 - 自動完了の開始時にも保存する。理由は「複数のタブ」を参照
 - 保存に失敗してもプレイは続けられる。ヘッダーと盤面の間に通知を表示し、次の保存に成功すると自動で消す。閉じた通知は、保存が一度回復してから再び失敗するまで表示しない
-- 通知の対象はゲームの保存だけで、設定、シード履歴、成績、ゲームの一覧の保存失敗は通知しない
+- 通知の対象はゲームの保存だけで、設定、シード履歴、成績、ゲームの一覧、今日の配札の記録の保存失敗は通知しない
 
 ### ゲームの復元
 
@@ -452,14 +480,14 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 壊れた保存データは残さない。次の保存で新しいゲームに上書きする
 - 検証を厳しくするときは、実際のプレイで起こる状態を弾かないこと。弾くと進行中のゲームが失われる。`gameStorage.test.ts`で、ランダムなプレイの全状態が検証を通ることを確認している
 - 保存形式を変える場合は`CURRENT_SCHEMA_VERSION`を上げ、`migrations.ts`に移行処理を追加する。現在はversion 1だけで、移行処理はない。検証側の`isValidGameState()`と`GameState`の型もあわせて更新する
-- `replayed`のように、なくても動く項目を追加するときは、省略可能にしてversionを据え置く。versionを上げると、更新前の版を開いたままのタブが保存データを読めなくなる
+- `replayed`や`daily`のように、なくても動く項目を追加するときは、省略可能にしてversionを据え置く。versionを上げると、更新前の版を開いたままのタブが保存データを読めなくなる
 
 ### 複数のタブ
 
 保存データは1つだけなので、複数のタブで開いた場合は、すべてのタブで同じゲームを表示する。
 
 - 最後に操作した、または最後に表示したタブを主とする。経過時間の加算、画面を離れたときの自動pause、操作を伴わない保存（10秒ごと、非表示になったとき、ページを閉じるとき）は、主のタブだけが行う
-- ほかのタブは、主のタブの保存を`storage`イベントで受け取り、その状態に合わせる。新規ゲーム、pause、勝敗履歴、成績、ゲームの一覧も反映する。そのため、プレイ中に別のタブへ移ると、移った先でもpauseの状態で表示する
+- ほかのタブは、主のタブの保存を`storage`イベントで受け取り、その状態に合わせる。新規ゲーム、pause、勝敗履歴、成績、ゲームの一覧、今日の配札の記録も反映する。そのため、プレイ中に別のタブへ移ると、移った先でもpauseの状態で表示する
 - 操作を伴わない保存の前には、ほかのタブが新しい状態を保存していないかを必ず確かめる。保存していれば上書きせずに取り込む。スマートフォンなどで停止していたタブには、イベントが届いていないことがあるため
 - 別のタブの手を取り込んだタブでは、Undo / Redo履歴を破棄する。経過時間やpauseだけの違いなら破棄しない
 - 自動完了の開始時に保存するのは、そのタブを主にして、途中でほかのタブの保存に巻き戻されないようにするため
@@ -467,7 +495,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ### 成績の復元
 
-項目ごとに検証し、壊れている項目や欠けている項目だけを初期値にする。1つの値のために通算の成績をすべて失わないようにするため。ゲームの一覧も1件ごとに検証し、壊れている件だけを取り除く。
+項目ごとに検証し、壊れている項目や欠けている項目だけを初期値にする。1つの値のために通算の成績をすべて失わないようにするため。ゲームの一覧と、今日の配札をクリアした日付も1件ごとに検証し、壊れている件だけを取り除く。
 
 ### 設定の復元
 
@@ -500,7 +528,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | New | ヘッダー左のNew game | ヘッダー右上の「＋」 |
 | Undo / Pause / Redo | 画面下部のドック | 画面下部のドック |
 | 自動完了 | ドックのAuto。使用不可のときはdisabled | ドックの上のAuto Finish。使用可能なときだけ表示 |
-| Restart / Statistics / Settings / Seed / How to Play / About | 左から開くサイドバー | 左上のハンバーガーメニュー |
+| Daily Deal / Restart / Statistics / Settings / Seed / How to Play / About | 左から開くサイドバー | 左上のハンバーガーメニュー |
 
 - スコア、経過時間、手数は、どちらの幅でもヘッダーに表示する。seedは、PCではヘッダー、スマートフォンでは幅が足りないためSeedモーダルに表示する（SeedモーダルにはPCでも表示する）
 - PCの幅で高さが600px以下の画面（主に横向きのスマートフォン）では、ドックを盤面の下ではなく右側に縦に置く
@@ -610,7 +638,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で48ファイル、817件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で52ファイル、875件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -634,10 +662,11 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 ```bash
 npm install
 npm run dev        # 開発サーバー
-npm run typecheck  # 型検査（vite.config.tsも対象）
+npm run typecheck  # 型検査（vite.config.tsとscriptsも対象）
 npm test           # テスト
 npm run build      # 本番ビルド
 npm run preview    # 本番ビルドの確認
+npm run daily-deals  # 今日の配札の一覧の作り直し（8章。通常は不要）
 ```
 
 - CIはNode.js 26を使う

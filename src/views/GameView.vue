@@ -7,6 +7,7 @@ import GameToolbar from '../components/GameToolbar.vue'
 import MobilePlayBar from '../components/MobilePlayBar.vue'
 import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
 import HowToPlayModal from '../components/HowToPlayModal.vue'
+import DailyDealModal from '../components/DailyDealModal.vue'
 import type { MenuItem } from '../components/menuItem'
 import RestartConfirm from '../components/RestartConfirm.vue'
 import RestoreErrorNotice from '../components/RestoreErrorNotice.vue'
@@ -35,6 +36,7 @@ const sidebarOpen = ref(false)
 const activeModal = ref<MenuItem | null>(null)
 
 function openSidebar() {
+  store.refreshToday()
   sidebarOpen.value = true
 }
 
@@ -60,6 +62,11 @@ function restart() {
   closeSidebar()
 }
 
+function playDailyDeal() {
+  store.playDailyDeal()
+  closeSidebar()
+}
+
 function closeModal() {
   activeModal.value = null
 }
@@ -67,7 +74,12 @@ function closeModal() {
 
 <template>
   <div class="game-view" :class="`background-${settings.background}`">
-    <Sidebar :open="sidebarOpen" @close="closeSidebar" @select="handleSelect" />
+    <Sidebar
+      :open="sidebarOpen"
+      :daily-pending="!store.isDailyWon"
+      @close="closeSidebar"
+      @select="handleSelect"
+    />
     <GameToolbar :sidebar-open="sidebarOpen" @open-sidebar="openSidebar" />
     <RestoreErrorNotice />
     <SaveErrorNotice />
@@ -75,8 +87,13 @@ function closeModal() {
     <GameBoard />
     <AutoFinishButton :sidebar-open="sidebarOpen" />
     <MobilePlayBar :sidebar-open="sidebarOpen" />
-    <MobileSidebarMenu @select="handleSelect" />
+    <MobileSidebarMenu
+      :daily-pending="!store.isDailyWon"
+      @open="store.refreshToday"
+      @select="handleSelect"
+    />
 
+    <DailyDealModal v-if="activeModal === 'daily'" @play="playDailyDeal" @close="closeModal" />
     <RestartConfirm v-if="activeModal === 'restart'" @confirm="restart" @cancel="closeModal" />
     <StatisticsModal v-if="activeModal === 'statistics'" @close="closeModal" />
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />

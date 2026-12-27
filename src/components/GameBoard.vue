@@ -786,6 +786,9 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
           <p class="win-title">You Win!</p>
           <span class="cracker" aria-hidden="true">🎉</span>
         </div>
+        <p v-if="store.wonDailyStreak > 0" class="daily-win">
+          Daily Deal cleared<template v-if="store.wonDailyStreak > 1">, {{ store.wonDailyStreak }} days in a row</template>
+        </p>
         <dl class="win-stats">
           <div>
             <dt>Score</dt>
@@ -908,6 +911,12 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
 .cracker {
   font-size: 1.75rem;
+}
+
+.daily-win {
+  font-weight: 600;
+  text-wrap: balance;
+  line-height: 1.4;
 }
 
 .win-stats {

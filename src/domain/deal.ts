@@ -1,4 +1,5 @@
 import type { Card, Suit } from './cards'
+import type { Day } from './dailyDeal'
 import { createStandardDeck } from './deck'
 import { SCORING_VERSION } from './scoring'
 import { SHUFFLE_VERSION, shuffleDeck, type ShuffleSeed } from './shuffle'
@@ -22,6 +23,8 @@ export interface GameState {
   /** Set when the player had already played this deal. Optional, so that
    * games saved before it existed stay valid. */
   replayed?: boolean
+  /** The day whose daily deal this is; missing for every other game. */
+  daily?: Day
 }
 
 const TABLEAU_COLUMN_COUNT = 7
