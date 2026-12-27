@@ -88,7 +88,7 @@ function cancelDiscard() {
         <h2 class="modal-title">Seed</h2>
         <p class="current-seed">
           <span>This game</span>
-          <strong>{{ store.state.seed }}</strong>
+          <strong class="selectable">{{ store.state.seed }}</strong>
           <CopySeedButton :seed="store.state.seed" :label="`Copy seed ${store.state.seed} of this game`" />
         </p>
 
@@ -103,7 +103,7 @@ function cancelDiscard() {
         <h3 class="history-title">History</h3>
         <ul v-if="store.seedHistory.length > 0" class="history-list">
           <li v-for="(entry, index) in store.seedHistory" :key="index" class="history-row">
-            <span class="history-seed">{{ entry.seed }}</span>
+            <span class="history-seed selectable">{{ entry.seed }}</span>
             <CopySeedButton :seed="entry.seed" :label="`Copy seed ${entry.seed}`" />
             <span class="history-result" :class="entry.result">
               {{ entry.result === 'win' ? 'Win' : 'Lose' }}

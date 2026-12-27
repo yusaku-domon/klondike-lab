@@ -174,8 +174,20 @@ body {
   scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
 }
 
+/*
+ * A long press would otherwise select whatever is near it: the marks on the
+ * cards, the score, the names of the buttons.
+ */
 #app {
   height: 100%;
+  user-select: none;
+}
+
+/* What someone may want to copy: the seeds and the guides. An input needs it
+   as well, since Safari would otherwise not let anyone type there. */
+.selectable,
+input {
+  user-select: text;
 }
 
 /* Dialogs take the initial focus themselves (see useDialogFocus.ts). They

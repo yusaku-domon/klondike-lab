@@ -40,7 +40,7 @@ function details({ score, seconds, moves }: PlayedGame) {
           <p class="details">
             <span v-for="{ name, text } in details(game)" :key="name">{{ text }}</span>
           </p>
-          <p class="seed">Seed {{ game.seed }}</p>
+          <p class="seed selectable">Seed {{ game.seed }}</p>
         </template>
       </div>
       <CopySeedButton v-if="game" :seed="game.seed" :label="`Copy seed ${game.seed}`" />
