@@ -72,6 +72,16 @@ describe('useSettingsStore', () => {
     expect(loadSettings().cardBack).toBe('lattice')
   })
 
+  it('setBackground updates state and persists', () => {
+    const store = useSettingsStore()
+    expect(store.background).toBe('aurora')
+
+    store.setBackground('green')
+
+    expect(store.background).toBe('green')
+    expect(loadSettings().background).toBe('green')
+  })
+
   it('keeps sound off until it is turned on, and persists that', () => {
     const store = useSettingsStore()
     expect(store.soundEnabled).toBe(false)
@@ -88,6 +98,7 @@ describe('useSettingsStore', () => {
 
     store.setDeckOnRight(true)
     store.setCardBack('diamonds')
+    store.setBackground('green')
     store.setCardDesign('saulspatz')
     store.setMoveNavigationEnabled(false)
 
@@ -98,6 +109,7 @@ describe('useSettingsStore', () => {
       soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'diamonds',
+      background: 'green',
     })
   })
 })

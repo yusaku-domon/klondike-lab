@@ -2,7 +2,13 @@
 import { ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { createCard } from '../domain/cards'
-import { CARD_BACKS, type CardBack, type CardDesign } from '../persistence/settingsStorage'
+import {
+  BACKGROUNDS,
+  CARD_BACKS,
+  type Background,
+  type CardBack,
+  type CardDesign,
+} from '../persistence/settingsStorage'
 import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 import PlayingCard from './PlayingCard.vue'
@@ -19,6 +25,7 @@ const BACK_NAMES: Record<CardBack, string> = {
   'dotted-lattice': 'Dotted lattice',
   chevrons: 'Chevrons',
 }
+const BACKGROUND_NAMES: Record<Background, string> = { aurora: 'Aurora', green: 'Green' }
 // Any card will do: only its back shows.
 const faceDownCard = createCard('spades', 1, false)
 </script>
@@ -79,14 +86,14 @@ const faceDownCard = createCard('spades', 1, false)
       </label>
 
       <!-- Shown rather than named: a pattern is quicker to see than to read. -->
-      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row back-row">
+      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row back-row">
         <legend class="visually-hidden">Card Back</legend>
-        <span class="back-label" aria-hidden="true">
+        <span class="choice-label" aria-hidden="true">
           Card Back
-          <span class="back-name">{{ BACK_NAMES[settings.cardBack] }}</span>
+          <span class="choice-name">{{ BACK_NAMES[settings.cardBack] }}</span>
         </span>
-        <span class="backs">
-          <label v-for="back in CARD_BACKS" :key="back" class="back">
+        <span class="choices backs">
+          <label v-for="back in CARD_BACKS" :key="back" class="choice">
             <input
               type="radio"
               name="card-back"
@@ -96,7 +103,31 @@ const faceDownCard = createCard('spades', 1, false)
               @change="settings.setCardBack(back)"
             />
             <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
-            <span v-if="settings.cardBack === back" class="back-check">
+            <span v-if="settings.cardBack === back" class="choice-check">
+              <AppIcon name="check" />
+            </span>
+          </label>
+        </span>
+      </fieldset>
+
+      <fieldset class="setting-row choice-row background-row">
+        <legend class="visually-hidden">Background</legend>
+        <span class="choice-label" aria-hidden="true">
+          Background
+          <span class="choice-name">{{ BACKGROUND_NAMES[settings.background] }}</span>
+        </span>
+        <span class="choices">
+          <label v-for="background in BACKGROUNDS" :key="background" class="choice">
+            <input
+              type="radio"
+              name="background"
+              class="visually-hidden"
+              :aria-label="BACKGROUND_NAMES[background]"
+              :checked="settings.background === background"
+              @change="settings.setBackground(background)"
+            />
+            <span class="background-sample" :class="`background-${background}`" />
+            <span v-if="settings.background === background" class="choice-check">
               <AppIcon name="check" />
             </span>
           </label>
@@ -122,11 +153,7 @@ const faceDownCard = createCard('spades', 1, false)
   cursor: pointer;
 }
 
-.back-row {
-  /* The cards go under the label: next to it, they don't fit on the
-     narrowest phones. */
-  flex-direction: column;
-  align-items: stretch;
+.choice-row {
   gap: 0.75rem;
   min-width: 0;
   margin: 0;
@@ -135,11 +162,32 @@ const faceDownCard = createCard('spades', 1, false)
   cursor: default;
 }
 
-.back-label,
-.backs {
+/* The cards go under the label: next to it, they don't fit on the narrowest
+   phones. */
+.back-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.back-row .choice-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.background-row {
+  --card-radius: 0.5rem;
+  padding-top: 1.125rem;
+}
+
+.background-row .choice-name {
+  display: block;
+}
+
+.choices {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 /* Miniature cards, as in HowToPlayModal.vue: the sizes derived from the
@@ -150,19 +198,30 @@ const faceDownCard = createCard('spades', 1, false)
   --card-radius: calc(var(--card-width) * 0.12);
 }
 
-.back {
+.background-sample {
+  --view-max: 0.04rem;
+  display: block;
+  box-sizing: border-box;
+  width: 4rem;
+  height: 2.75rem;
+  border: 2px solid #eef5f1;
+  border-radius: inherit;
+  background-origin: border-box;
+}
+
+.choice {
   position: relative;
   border-radius: var(--card-radius);
   cursor: pointer;
 }
 
-.back:has(:checked) {
+.choice:has(:checked) {
   box-shadow:
     0 0 0 2px var(--glass-deep),
     0 0 0 5px #7df0d2;
 }
 
-.back-check {
+.choice-check {
   position: absolute;
   right: -0.5rem;
   bottom: -0.5rem;
@@ -175,18 +234,18 @@ const faceDownCard = createCard('spades', 1, false)
   color: var(--color-ink);
 }
 
-.back-check .app-icon {
+.choice-check .app-icon {
   width: 1rem;
   height: 1rem;
   stroke-width: 3;
 }
 
-.back-name {
+.choice-name {
   font-size: 0.875rem;
   color: var(--color-text-on-dark-soft);
 }
 
-.back:has(:focus-visible) {
+.choice:has(:focus-visible) {
   outline: 2px solid var(--color-text-on-dark);
   outline-offset: 6px;
 }
@@ -258,7 +317,7 @@ const faceDownCard = createCard('spades', 1, false)
 
 /* The switch is drawn with backgrounds, which forced colors remove. */
 @media (forced-colors: active) {
-  .back:has(:checked) {
+  .choice:has(:checked) {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }

@@ -88,14 +88,14 @@ describe('SettingsModal', () => {
     it('marks the chosen back with a check and shows its name', async () => {
       const { wrapper } = mountModal()
       const marked = () =>
-        wrapper.findAll('.back').map((back) => back.find('[data-icon="check"]').exists())
+        wrapper.findAll('.backs .choice').map((back) => back.find('[data-icon="check"]').exists())
       expect(marked()).toEqual([false, false, true, false])
-      expect(wrapper.get('.back-name').text()).toBe('Dotted lattice')
+      expect(wrapper.get('.back-row .choice-name').text()).toBe('Dotted lattice')
 
       await backs(wrapper)[0]!.setValue()
 
       expect(marked()).toEqual([true, false, false, false])
-      expect(wrapper.get('.back-name').text()).toBe('Lattice')
+      expect(wrapper.get('.back-row .choice-name').text()).toBe('Lattice')
     })
 
     it('is offered for every design that has no back of its own', async () => {
@@ -110,6 +110,42 @@ describe('SettingsModal', () => {
         await wrapper.vm.$nextTick()
         expect(backs(wrapper)).toHaveLength(4)
       }
+    })
+  })
+
+  describe('background', () => {
+    const backgrounds = (wrapper: ReturnType<typeof mountModal>['wrapper']) =>
+      wrapper.findAll<HTMLInputElement>('input[type="radio"][name="background"]')
+
+    it('shows each background, with the current one chosen', () => {
+      const { wrapper } = mountModal()
+
+      expect(backgrounds(wrapper).map((radio) => radio.attributes('aria-label'))).toEqual(['Aurora', 'Green'])
+      expect(backgrounds(wrapper).map((radio) => radio.element.checked)).toEqual([true, false])
+      expect(wrapper.find('.background-aurora').exists()).toBe(true)
+      expect(wrapper.find('.background-green').exists()).toBe(true)
+    })
+
+    it('changes, names and marks the one that is picked, and leaves the card back alone', async () => {
+      const { wrapper, settings } = mountModal()
+
+      await backgrounds(wrapper)[1]!.setValue()
+
+      expect(settings.background).toBe('green')
+      expect(settings.cardBack).toBe('dotted-lattice')
+      const row = wrapper.get('.background-row')
+      expect(row.get('.choice-name').text()).toBe('Green')
+      expect(row.findAll('.choice').map((choice) => choice.find('[data-icon="check"]').exists())).toEqual([
+        false,
+        true,
+      ])
+    })
+
+    it('is offered with every card design', async () => {
+      const { wrapper, settings } = mountModal()
+      settings.setCardDesign('saulspatz')
+      await wrapper.vm.$nextTick()
+      expect(backgrounds(wrapper)).toHaveLength(2)
     })
   })
 

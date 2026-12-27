@@ -30,6 +30,11 @@ it.each(['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const)('round-t
   expect(loadSettings().cardBack).toBe(cardBack)
 })
 
+it.each(['aurora', 'green'] as const)('round-trips the background %s', (background) => {
+  saveSettings({ ...DEFAULT_SETTINGS, background })
+  expect(loadSettings().background).toBe(background)
+})
+
 it('round-trips soundEnabled', () => {
   saveSettings({ ...DEFAULT_SETTINGS, soundEnabled: true })
   expect(loadSettings().soundEnabled).toBe(true)
@@ -63,7 +68,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack and soundEnabled existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled and background existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -74,6 +79,7 @@ describe('loadSettings', () => {
       soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
+      background: 'aurora',
     })
   })
 
@@ -86,6 +92,7 @@ describe('loadSettings', () => {
         soundEnabled: 'loud',
         cardDesign: 'saulspatz',
         cardBack: 'plaid',
+        background: 'beach',
       }),
     )
     expect(loadSettings()).toEqual({
@@ -94,6 +101,7 @@ describe('loadSettings', () => {
       soundEnabled: false,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
+      background: 'aurora',
     })
   })
 

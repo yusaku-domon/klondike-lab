@@ -17,6 +17,7 @@ Install it from the browser and it keeps working with no connection at all.
 - How to Play — the rules, controls, and scoring, explained inside the app
 - Deck on the left or the right, whichever hand you play with
 - Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic
+- Two backgrounds to choose from
 - Optional sound effects, off until you turn them on
 - Installable, fully offline via a PWA service worker; progress is saved locally between sessions
 

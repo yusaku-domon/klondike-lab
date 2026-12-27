@@ -18,11 +18,13 @@ import UpdateNotice from '../components/UpdateNotice.vue'
 import { useGameSounds } from '../composables/useGameSounds'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 
 useStoredCardImages()
 useGameSounds()
 
 const store = useGameStore()
+const settings = useSettingsStore()
 
 const sidebarOpen = ref(false)
 // Owned here, not by Sidebar.vue, so both the PC sidebar and
@@ -63,7 +65,7 @@ function closeModal() {
 </script>
 
 <template>
-  <div class="game-view">
+  <div class="game-view" :class="`background-${settings.background}`">
     <Sidebar :open="sidebarOpen" @close="closeSidebar" @select="handleSelect" />
     <GameToolbar :sidebar-open="sidebarOpen" @open-sidebar="openSidebar" />
     <RestoreErrorNotice />
@@ -88,14 +90,6 @@ function closeModal() {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  /* The one surface behind everything: the header, the board and whatever
-     floats over them are see-through. Plain gradients rather than blurred
-     shapes, so that the browser paints it once and is done. */
-  background:
-    radial-gradient(ellipse 75vmax 60vmax at 8% 5%, rgba(23, 112, 84, 0.6), transparent 70%),
-    radial-gradient(ellipse 70vmax 60vmax at 100% 95%, #0c5d68, transparent 72%),
-    radial-gradient(ellipse 55vmax 32vmax at 42% 108%, #2f6d3f, transparent 72%),
-    var(--color-background);
   color: var(--color-text-on-dark);
 }
 </style>
