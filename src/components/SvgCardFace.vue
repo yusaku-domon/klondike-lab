@@ -4,8 +4,8 @@ import { cardImageUrl, type ImageDeck } from '../cardImages'
 import type { Card } from '../domain/cards'
 
 const props = defineProps<{
-  /** Which vendored SVG deck to render from — 'classic' never reaches this
-   * component (PlayingCard.vue renders its own text-based face for that). */
+  /** Which vendored SVG deck to render from — the designs without images
+   * never reach this component (see PlayingCard.vue). */
   deck: ImageDeck
   card: Card
 }>()

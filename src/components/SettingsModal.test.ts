@@ -68,11 +68,12 @@ describe('SettingsModal', () => {
         'Lattice',
         'Diamonds',
         'Dotted lattice',
+        'Chevrons',
       ])
-      expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, false, true])
+      expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, false, true, false])
       expect(
         wrapper.findAll('.playing-card').map((card) => card.classes().find((c) => c.startsWith('back-'))),
-      ).toEqual(['back-lattice', 'back-diamonds', 'back-dotted-lattice'])
+      ).toEqual(['back-lattice', 'back-diamonds', 'back-dotted-lattice', 'back-chevrons'])
     })
 
     it('changes cardBack when another one is picked', async () => {
@@ -81,40 +82,47 @@ describe('SettingsModal', () => {
       await backs(wrapper)[1]!.setValue()
 
       expect(settings.cardBack).toBe('diamonds')
-      expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, true, false])
+      expect(backs(wrapper).map((radio) => radio.element.checked)).toEqual([false, true, false, false])
     })
 
     it('marks the chosen back with a check and shows its name', async () => {
       const { wrapper } = mountModal()
       const marked = () =>
         wrapper.findAll('.back').map((back) => back.find('[data-icon="check"]').exists())
-      expect(marked()).toEqual([false, false, true])
+      expect(marked()).toEqual([false, false, true, false])
       expect(wrapper.get('.back-name').text()).toBe('Dotted lattice')
 
       await backs(wrapper)[0]!.setValue()
 
-      expect(marked()).toEqual([true, false, false])
+      expect(marked()).toEqual([true, false, false, false])
       expect(wrapper.get('.back-name').text()).toBe('Lattice')
     })
 
-    it('is offered only for Classic, whose back it is', async () => {
+    it('is offered for every design that has no back of its own', async () => {
       const { wrapper, settings } = mountModal()
 
       settings.setCardDesign('saulspatz')
       await wrapper.vm.$nextTick()
       expect(backs(wrapper)).toHaveLength(0)
 
-      settings.setCardDesign('classic')
-      await wrapper.vm.$nextTick()
-      expect(backs(wrapper)).toHaveLength(3)
+      for (const design of ['classic', 'simple'] as const) {
+        settings.setCardDesign(design)
+        await wrapper.vm.$nextTick()
+        expect(backs(wrapper)).toHaveLength(4)
+      }
     })
   })
 
   it('changes cardDesign via the select', async () => {
     const { wrapper, settings } = mountModal()
 
-    await wrapper.get('.setting-row select').setValue('saulspatz')
+    const select = wrapper.get('.setting-row select')
+    expect(select.findAll('option').map((option) => option.text())).toEqual(['Simple', 'Classic', 'Saul Spatz'])
 
+    await select.setValue('saulspatz')
     expect(settings.cardDesign).toBe('saulspatz')
+
+    await select.setValue('simple')
+    expect(settings.cardDesign).toBe('simple')
   })
 })

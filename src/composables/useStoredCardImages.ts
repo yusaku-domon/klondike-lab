@@ -12,7 +12,7 @@ export function useStoredCardImages() {
   const settings = useSettingsStore()
 
   function store() {
-    if (settings.cardDesign !== 'classic') void storeCardImages(settings.cardDesign)
+    if (settings.cardDesign === 'saulspatz') void storeCardImages(settings.cardDesign)
   }
 
   watch(() => settings.cardDesign, store, { flush: 'post' })

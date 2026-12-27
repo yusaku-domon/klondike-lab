@@ -1,8 +1,8 @@
 import { RANKS, SUITS, type Card } from './domain/cards'
 import type { CardDesign } from './persistence/settingsStorage'
 
-/** The designs drawn from image files; Classic is plain text and CSS. */
-export type ImageDeck = Exclude<CardDesign, 'classic'>
+/** The designs drawn from image files; the others are plain text and CSS. */
+export type ImageDeck = Extract<CardDesign, 'saulspatz'>
 
 /**
  * Must match the runtimeCaching cacheName in vite.config.ts: images stored

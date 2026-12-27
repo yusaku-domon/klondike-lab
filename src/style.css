@@ -129,6 +129,17 @@
   font-display: swap;
 }
 
+/* The ranks and suit marks of the Simple cards (SimpleCardFace.vue): only
+   those 18 characters of Zen Kaku Gothic New, vendored for the same reason
+   (see src/assets/fonts/zen-kaku-gothic-new/SOURCE.md). */
+@font-face {
+  font-family: 'Card Marks';
+  src: url('./assets/fonts/zen-kaku-gothic-new/zen-kaku-gothic-new-cards-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
 /*
  * No margin: the browser's default one would push the app's height: 100%
  * chain past the viewport and force a scrollbar.

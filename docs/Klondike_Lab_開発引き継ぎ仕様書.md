@@ -33,7 +33,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | Undo / Redo | 9 |
 | 自動保存と復元 | 10 |
 | オフライン動作、インストール | 11 |
-| カードデザインの切替（Classic / Saul Spatz） | 12 |
+| カードデザインの切替（Simple / Classic / Saul Spatz） | 12 |
 | 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back） | 12 |
 | 効果音（Sound） | 12 |
 | 遊び方の説明（How to Play） | 12 |
@@ -63,7 +63,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 
 Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本とする。ゲームの正否判定をVueコンポーネントに直接書かない。
 
-フォント（Figtree）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。Classicのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。アプリ本体の権利は留保し、商用利用、複製、改変、再配布を許可しない（`LICENSE`）。
+フォント（FigtreeとZen Kaku Gothic New）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。ClassicとSimpleのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。アプリ本体の権利は留保し、商用利用、複製、改変、再配布を許可しない（`LICENSE`）。
 
 ## 3. ゲームルール
 
@@ -396,7 +396,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 | `klondike-lab.game` | `{ state: GameState, savedAt: number }` |
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore }`。最後の2つは、記録がなければ`null` |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' }` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons' }` |
 
 ### ゲームの保存
 
@@ -507,8 +507,9 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
   - Undoは内容にかかわらずカードを動かす音、Redoと自動完了の各手は、元の操作と同じ音にする。配り直し（New Game、Restart、Seed）、一時停止、ルール上できない操作では鳴らさない
   - 画面が見えていない間は鳴らさない。操作から0.3秒を超えて遅れる音も鳴らさない
   - ブラウザは操作の前に音を出せないため、音の準備は最初のタップかキー操作で行う。音を再生できない環境でも、ゲームはそのまま遊べる
-- Card Design: Classic（文字とSVGのマークで描画し、裏面は緑に淡い柄）またはSaul Spatz（SVG画像）。既定はClassic
-- Card Back: Classicの裏面の柄。斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）の3種類で、既定はDotted lattice。小さなカードを並べて見せ、選択中のものには枠とチェックマークを付けて、項目名の下に柄の名前を表示する。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
+- Card Design: Simple（中央に大きなマークを1つ置く）、Classic（文字とSVGのマークで描画）、Saul Spatz（SVG画像）の3種類で、この順に並べる。既定はClassic
+  - Simpleの数字とマークは、Zen Kaku Gothic Newから必要な18文字だけを抜き出したフォントで描く。約2KBなので、ビルド時にCSSへ埋め込まれる
+- Card Back: ClassicとSimpleに共通の裏面の柄。緑の斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）と、青緑の山形（Chevrons）の4種類で、既定はDotted lattice。項目名の下に小さなカードを並べて見せ、選択中のものには枠とチェックマークを付けて、項目名の右に柄の名前を表示する。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
   - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
 
 ### 遊び方（How to Play）
@@ -534,7 +535,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-26時点で43ファイル、659件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で43ファイル、669件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

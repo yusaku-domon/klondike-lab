@@ -17,6 +17,7 @@ const BACK_NAMES: Record<CardBack, string> = {
   lattice: 'Lattice',
   diamonds: 'Diamonds',
   'dotted-lattice': 'Dotted lattice',
+  chevrons: 'Chevrons',
 }
 // Any card will do: only its back shows.
 const faceDownCard = createCard('spades', 1, false)
@@ -71,15 +72,16 @@ const faceDownCard = createCard('spades', 1, false)
           :value="settings.cardDesign"
           @change="settings.setCardDesign(($event.target as HTMLSelectElement).value as CardDesign)"
         >
+          <option value="simple">Simple</option>
           <option value="classic">Classic</option>
           <option value="saulspatz">Saul Spatz</option>
         </select>
       </label>
 
       <!-- Shown rather than named: a pattern is quicker to see than to read. -->
-      <fieldset v-if="settings.cardDesign === 'classic'" class="setting-row back-row">
+      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row back-row">
         <legend class="visually-hidden">Card Back</legend>
-        <span aria-hidden="true">
+        <span class="back-label" aria-hidden="true">
           Card Back
           <span class="back-name">{{ BACK_NAMES[settings.cardBack] }}</span>
         </span>
@@ -121,13 +123,23 @@ const faceDownCard = createCard('spades', 1, false)
 }
 
 .back-row {
-  /* Less than the other rows, for the narrowest phones. */
-  gap: 0.5rem;
+  /* The cards go under the label: next to it, they don't fit on the
+     narrowest phones. */
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
   min-width: 0;
   margin: 0;
   padding: 0.625rem 0 0;
   border: none;
   cursor: default;
+}
+
+.back-label,
+.backs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 /* Miniature cards, as in HowToPlayModal.vue: the sizes derived from the
@@ -136,8 +148,6 @@ const faceDownCard = createCard('spades', 1, false)
   --card-width: 2.75rem;
   --card-height: calc(var(--card-width) * 13 / 9);
   --card-radius: calc(var(--card-width) * 0.12);
-  display: flex;
-  gap: 0.75rem;
 }
 
 .back {
@@ -172,12 +182,8 @@ const faceDownCard = createCard('spades', 1, false)
 }
 
 .back-name {
-  display: block;
   font-size: 0.875rem;
-  line-height: 1.25;
   color: var(--color-text-on-dark-soft);
-  /* Two words fit under each other on the narrowest phones. */
-  white-space: normal;
 }
 
 .back:has(:focus-visible) {

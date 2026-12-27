@@ -18,14 +18,14 @@ describe('saveSettings / loadSettings round trip', () => {
   })
 
   it('round-trips each card design', () => {
-    for (const cardDesign of ['classic', 'saulspatz'] as const) {
+    for (const cardDesign of ['classic', 'simple', 'saulspatz'] as const) {
       saveSettings({ ...DEFAULT_SETTINGS, cardDesign })
       expect(loadSettings().cardDesign).toBe(cardDesign)
     }
   })
 })
 
-it.each(['lattice', 'diamonds', 'dotted-lattice'] as const)('round-trips the card back %s', (cardBack) => {
+it.each(['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const)('round-trips the card back %s', (cardBack) => {
   saveSettings({ ...DEFAULT_SETTINGS, cardBack })
   expect(loadSettings().cardBack).toBe(cardBack)
 })

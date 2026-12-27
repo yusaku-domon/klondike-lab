@@ -28,8 +28,38 @@ describe('PlayingCard', () => {
     })
   })
 
+  describe('cardDesign: simple', () => {
+    const mountCard = (faceUp = true) =>
+      mount(PlayingCard, { props: { card: createCard('spades', 10, faceUp), cardDesign: 'simple' } })
+
+    it('shows the rank and suit together in the top edge, and the suit once more', () => {
+      const wrapper = mountCard()
+
+      expect(wrapper.findAll('.simple-face text').map((text) => text.text())).toEqual(['10', '♠', '♠'])
+      expect(wrapper.find('.index').exists()).toBe(false)
+      expect(wrapper.find('img').exists()).toBe(false)
+    })
+
+    it.each([
+      ['hearts', '♥'],
+      ['diamonds', '♦'],
+      ['spades', '♠'],
+      ['clubs', '♣'],
+    ] as const)('has its own mark for %s', (suit, mark) => {
+      const wrapper = mount(PlayingCard, { props: { card: createCard(suit, 1, true), cardDesign: 'simple' } })
+      expect(wrapper.findAll('.simple-face text').map((text) => text.text())).toEqual(['A', mark, mark])
+    })
+
+    it('has the chosen back', () => {
+      const wrapper = mountCard(false)
+
+      expect(wrapper.find('.simple-face').exists()).toBe(false)
+      expect(wrapper.classes()).toEqual(expect.arrayContaining(['face-down', 'back-dotted-lattice']))
+    })
+  })
+
   describe('cardBack', () => {
-    it.each(['lattice', 'diamonds', 'dotted-lattice'] as const)('draws the %s back on a face-down card', (cardBack) => {
+    it.each(['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const)('draws the %s back on a face-down card', (cardBack) => {
       const wrapper = mount(PlayingCard, { props: { card: createCard('spades', 5, false), cardBack } })
       expect(wrapper.classes()).toContain(`back-${cardBack}`)
     })
@@ -102,7 +132,7 @@ describe('PlayingCard', () => {
   })
 
   describe('accessibility semantics stay consistent across designs', () => {
-    it.each(['classic', 'saulspatz'] as const)(
+    it.each(['classic', 'simple', 'saulspatz'] as const)(
       'reports the same aria-label and data-testid under %s',
       (deck) => {
         const wrapper = mount(PlayingCard, {
