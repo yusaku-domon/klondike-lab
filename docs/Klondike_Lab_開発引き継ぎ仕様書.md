@@ -279,7 +279,7 @@ src/
     GameBoard.vue          盤面、クリックとドラッグ、各種オーバーレイ
     CardAnimationLayer.vue 見えるカードの描画と移動アニメーション
     boardLayout.ts         カード位置、列の重なり、ドロップ先の計算
-    PlayingCard.vue / SvgCardFace.vue
+    PlayingCard.vue / SimpleCardFace.vue / SvgCardFace.vue
     StockPile.vue / WastePile.vue / FoundationPile.vue / TableauColumn.vue
     GameToolbar.vue        ヘッダーと、PC用のドック
     SaveErrorNotice.vue / RestoreErrorNotice.vue  保存失敗、復元失敗の通知
@@ -290,6 +290,7 @@ src/
     AppIcon.vue / SuitIcon.vue  操作アイコンとカードのマーク（SVG）
     menuItem.ts            2つのメニューで共有する項目の型
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue
+    CopySeedButton.vue     seedのコピーボタンと、結果の通知
     RestartConfirm.vue     やり直しの確認ダイアログ
   views/
     GameView.vue       全体の配置、サイドバーとモーダルの開閉状態
@@ -363,6 +364,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 - 1手も動かしていないゲームは記録しない
 - やり直しはLoseとして記録しない。やり直したあとのゲームは、通常のゲームと同じ条件で記録する。やり直してから1手も動かさずに新しいゲームへ移った場合は、何も記録しない
 - 新しい順に5件まで保存する。Seedモーダルに表示し、seedをコピーできる
+- seedをコピーすると、ボタンの上に「Copied」と約2秒表示し、読み上げでも伝える。コピーできなかったときは「Couldn't copy」と表示する
 
 ### 通算の成績（Statistics）
 
@@ -538,7 +540,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で43ファイル、676件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-27時点で44ファイル、683件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
