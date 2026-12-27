@@ -79,9 +79,10 @@ export function wakeSound() {
   }
 }
 
-/** `landsAfterMs` is when the last card of the move lands.
+/** `landsAfterMs` is when the last card of the move lands, `volume` a
+ * percentage of how loud the recordings are.
  * Never throws: the game is just as playable without the sound. */
-export async function playSound(sound: GameSound, landsAfterMs: number): Promise<void> {
+export async function playSound(sound: GameSound, landsAfterMs: number, volume: number): Promise<void> {
   const requestedAt = performance.now()
   try {
     const audio = getContext()
@@ -97,15 +98,18 @@ export async function playSound(sound: GameSound, landsAfterMs: number): Promise
     const start = audio.currentTime + Math.max(0, wait)
     // Too little time for all of it: leave out the beginning.
     const skipped = Math.max(0, -wait)
+    // Squared, because the ear hears half the amplitude as much more than
+    // half as loud: the lower half of the slider would hardly do anything.
+    const level = (volume / 100) ** 2
+    const output = audio.createGain()
     if (skipped === 0) {
-      source.connect(audio.destination)
+      output.gain.setValueAtTime(level, start)
     } else {
-      const fade = audio.createGain()
-      fade.gain.setValueAtTime(0, start)
-      fade.gain.linearRampToValueAtTime(1, start + FADE_IN_SECONDS)
-      source.connect(fade)
-      fade.connect(audio.destination)
+      output.gain.setValueAtTime(0, start)
+      output.gain.linearRampToValueAtTime(level, start + FADE_IN_SECONDS)
     }
+    source.connect(output)
+    output.connect(audio.destination)
     source.start(start, skipped)
   } catch {
     // Missing file, or no audio device: play on in silence.

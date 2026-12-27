@@ -14,6 +14,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const deckOnRight = ref(initial.deckOnRight)
   const soundEnabled = ref(initial.soundEnabled)
+  const soundVolume = ref(initial.soundVolume)
   const keyboardShortcutsEnabled = ref(initial.keyboardShortcutsEnabled)
   const cardDesign = ref<CardDesign>(initial.cardDesign)
   const cardBack = ref<CardBack>(initial.cardBack)
@@ -25,6 +26,7 @@ export const useSettingsStore = defineStore('settings', () => {
       moveNavigationEnabled: moveNavigationEnabled.value,
       deckOnRight: deckOnRight.value,
       soundEnabled: soundEnabled.value,
+      soundVolume: soundVolume.value,
       keyboardShortcutsEnabled: keyboardShortcutsEnabled.value,
       cardDesign: cardDesign.value,
       cardBack: cardBack.value,
@@ -45,6 +47,11 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setSoundEnabled(value: boolean) {
     soundEnabled.value = value
+    save()
+  }
+
+  function setSoundVolume(value: number) {
+    soundVolume.value = value
     save()
   }
 
@@ -80,6 +87,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setDeckOnRight,
     soundEnabled,
     setSoundEnabled,
+    soundVolume,
+    setSoundVolume,
     keyboardShortcutsEnabled,
     setKeyboardShortcutsEnabled,
     cardDesign,

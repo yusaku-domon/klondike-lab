@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { playSound } from '../soundPlayer'
 import { useSettingsStore } from '../stores/settings'
 import SettingsModal from './SettingsModal.vue'
+
+vi.mock('../soundPlayer', () => ({ playSound: vi.fn() }))
 
 function mountModal() {
   const pinia = createPinia()
@@ -15,6 +18,7 @@ function mountModal() {
 
 beforeEach(() => {
   localStorage.clear()
+  vi.clearAllMocks()
 })
 
 describe('SettingsModal', () => {
@@ -55,6 +59,38 @@ describe('SettingsModal', () => {
 
     expect(settings.soundEnabled).toBe(true)
     expect(settings.deckOnRight).toBe(false)
+  })
+
+  describe('volume', () => {
+    const slider = (wrapper: ReturnType<typeof mountModal>['wrapper']) => wrapper.find<HTMLInputElement>('input[type="range"]')
+
+    it('is offered only while sound is on, and turning sound on stays silent', async () => {
+      const { wrapper } = mountModal()
+      expect(slider(wrapper).exists()).toBe(false)
+
+      await wrapper.get('#sound-toggle').setValue(true)
+
+      expect(slider(wrapper).attributes()).toMatchObject({ min: '10', max: '100', step: '10', 'aria-label': 'Sound volume' })
+      expect(slider(wrapper).element.value).toBe('100')
+      expect(playSound).not.toHaveBeenCalled()
+    })
+
+    it('follows the slider, and plays a card once it is let go', async () => {
+      const { wrapper, settings } = mountModal()
+      settings.setSoundEnabled(true)
+      await wrapper.vm.$nextTick()
+
+      slider(wrapper).element.value = '60'
+      await slider(wrapper).trigger('input')
+      slider(wrapper).element.value = '40'
+      await slider(wrapper).trigger('input')
+      expect(settings.soundVolume).toBe(40)
+      expect(slider(wrapper).attributes('aria-valuetext')).toBe('40%')
+      expect(playSound).not.toHaveBeenCalled()
+
+      await slider(wrapper).trigger('change')
+      expect(playSound).toHaveBeenCalledExactlyOnceWith('move', 0, 40)
+    })
   })
 
   it('toggles keyboardShortcutsEnabled via its own checkbox', async () => {

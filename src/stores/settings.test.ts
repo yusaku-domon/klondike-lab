@@ -112,6 +112,18 @@ describe('useSettingsStore', () => {
     expect(loadSettings().soundEnabled).toBe(true)
   })
 
+  it('remembers the volume while sound is off', () => {
+    const store = useSettingsStore()
+    expect(store.soundVolume).toBe(100)
+
+    store.setSoundEnabled(true)
+    store.setSoundVolume(40)
+    store.setSoundEnabled(false)
+
+    expect(store.soundVolume).toBe(40)
+    expect(loadSettings().soundVolume).toBe(40)
+  })
+
   it('setDeckOnRight updates state and persists, and no other setting undoes it', () => {
     const store = useSettingsStore()
     expect(store.deckOnRight).toBe(false)
@@ -127,6 +139,7 @@ describe('useSettingsStore', () => {
       moveNavigationEnabled: false,
       deckOnRight: true,
       soundEnabled: false,
+      soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'diamonds',
       background: 'green',

@@ -19,7 +19,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic, all previewed in Settings
 - Two backgrounds to choose from
 - Keyboard shortcuts for undo, redo, the deck, pause, and auto-complete, listed in How to Play; they can be turned off
-- Optional sound effects, off until you turn them on
+- Optional sound effects with their own volume, off until you turn them on
 - Installable, fully offline via a PWA service worker; progress is saved locally between sessions
 
 ## Tech stack
