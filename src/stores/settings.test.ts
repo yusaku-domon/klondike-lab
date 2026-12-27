@@ -82,6 +82,16 @@ describe('useSettingsStore', () => {
     expect(loadSettings().background).toBe('green')
   })
 
+  it('setGuideLanguage updates state and persists', () => {
+    const store = useSettingsStore()
+    expect(store.guideLanguage).toBeNull()
+
+    store.setGuideLanguage('ja')
+
+    expect(store.guideLanguage).toBe('ja')
+    expect(loadSettings().guideLanguage).toBe('ja')
+  })
+
   it('keeps sound off until it is turned on, and persists that', () => {
     const store = useSettingsStore()
     expect(store.soundEnabled).toBe(false)
@@ -110,6 +120,7 @@ describe('useSettingsStore', () => {
       cardDesign: 'saulspatz',
       cardBack: 'diamonds',
       background: 'green',
+      guideLanguage: null,
     })
   })
 })

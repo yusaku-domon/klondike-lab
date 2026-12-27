@@ -6,6 +6,7 @@ import {
   type Background,
   type CardBack,
   type CardDesign,
+  type GuideLanguage,
 } from '../persistence/settingsStorage'
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -16,6 +17,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const cardDesign = ref<CardDesign>(initial.cardDesign)
   const cardBack = ref<CardBack>(initial.cardBack)
   const background = ref<Background>(initial.background)
+  const guideLanguage = ref<GuideLanguage | null>(initial.guideLanguage)
 
   function save() {
     saveSettings({
@@ -25,6 +27,7 @@ export const useSettingsStore = defineStore('settings', () => {
       cardDesign: cardDesign.value,
       cardBack: cardBack.value,
       background: background.value,
+      guideLanguage: guideLanguage.value,
     })
   }
 
@@ -58,6 +61,11 @@ export const useSettingsStore = defineStore('settings', () => {
     save()
   }
 
+  function setGuideLanguage(value: GuideLanguage) {
+    guideLanguage.value = value
+    save()
+  }
+
   return {
     moveNavigationEnabled,
     setMoveNavigationEnabled,
@@ -71,5 +79,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setCardBack,
     background,
     setBackground,
+    guideLanguage,
+    setGuideLanguage,
   }
 })

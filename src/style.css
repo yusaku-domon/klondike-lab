@@ -373,6 +373,17 @@ body {
   outline-offset: -2px;
 }
 
+/* Still there for the keyboard and screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Dialogs and the board's own overlays. Fixed, so that they cover the
    whole screen from wherever in the page they are rendered. */
 .modal-overlay {

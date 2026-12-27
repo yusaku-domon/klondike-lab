@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { createCard } from '../domain/cards'
 import { RECYCLE_WASTE_PENALTY, scoreForMove, TABLEAU_FLIP_BONUS } from '../domain/scoring'
+import { deviceGuideLanguage, GUIDE_TEXT } from '../howToPlayText'
+import { GUIDE_LANGUAGES, type GuideLanguage } from '../persistence/settingsStorage'
+import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 import PlayingCard from './PlayingCard.vue'
 
+const settings = useSettingsStore()
 const emit = defineEmits<{ close: [] }>()
+
+const language = computed(() => settings.guideLanguage ?? deviceGuideLanguage())
+const text = computed(() => GUIDE_TEXT[language.value])
+/** Each in its own language, for those who can't read the other one. */
+const LANGUAGE_NAMES: Record<GuideLanguage, string> = { en: 'English', ja: '日本語' }
 
 const dialogEl = ref<HTMLElement | null>(null)
 const guideEl = ref<HTMLElement | null>(null)
@@ -25,13 +34,13 @@ const columnExample = [
 
 // From the rules themselves, so that this can't promise other points than
 // the game gives.
-const scores = [
-  { label: 'Card to a suit pile', points: scoreForMove('tableau', 'foundation') },
-  { label: 'Card from the deck to a column', points: scoreForMove('waste', 'tableau') },
-  { label: 'Face-down card turned up', points: TABLEAU_FLIP_BONUS },
-  { label: 'Card from a suit pile back to a column', points: scoreForMove('foundation', 'tableau') },
-  { label: 'Deck turned back over', points: RECYCLE_WASTE_PENALTY },
-]
+const scores = computed(() => [
+  { label: text.value.score.toSuitPile, points: scoreForMove('tableau', 'foundation') },
+  { label: text.value.score.fromDeckToColumn, points: scoreForMove('waste', 'tableau') },
+  { label: text.value.score.turnedUp, points: TABLEAU_FLIP_BONUS },
+  { label: text.value.score.backToColumn, points: scoreForMove('foundation', 'tableau') },
+  { label: text.value.score.deckTurnedOver, points: RECYCLE_WASTE_PENALTY },
+])
 
 function signed(points: number): string {
   return points < 0 ? `−${-points}` : `+${points}`
@@ -51,65 +60,72 @@ function signed(points: number): string {
       <button type="button" class="icon-btn modal-close" aria-label="Close" @click="emit('close')">
         <AppIcon name="close" />
       </button>
-      <h2 class="modal-title">How to Play</h2>
+      <div class="guide-header">
+        <h2 class="modal-title" :lang="language">{{ text.title }}</h2>
+        <fieldset class="languages">
+          <legend class="visually-hidden">Language</legend>
+          <label v-for="option in GUIDE_LANGUAGES" :key="option" class="language" :lang="option">
+            <input
+              type="radio"
+              name="guide-language"
+              class="visually-hidden"
+              :checked="language === option"
+              @change="settings.setGuideLanguage(option)"
+            />
+            {{ LANGUAGE_NAMES[option] }}
+          </label>
+        </fieldset>
+      </div>
 
       <!-- Focusable, so that the arrow keys can scroll it. -->
-      <div ref="guideEl" class="guide" tabindex="0">
+      <div ref="guideEl" class="guide" tabindex="0" :lang="language">
         <section>
           <div class="example example--pile" aria-hidden="true">
             <PlayingCard v-for="card in suitPileExample" :key="card.id" :card="card" decorative />
           </div>
-          <h3>Goal</h3>
-          <p>Move all 52 cards to the four suit piles at the top. Each pile takes one suit, from Ace up to King.</p>
+          <h3>{{ text.goal.heading }}</h3>
+          <p>{{ text.goal.text }}</p>
         </section>
 
         <section>
           <div class="example example--column" aria-hidden="true">
             <PlayingCard v-for="card in columnExample" :key="card.id" :card="card" decorative />
           </div>
-          <h3>Columns</h3>
+          <h3>{{ text.columns.heading }}</h3>
           <ul>
-            <li>Build down in alternating colors: a red 6 goes on a black 7.</li>
-            <li>Face-up cards move together with every card on top of them.</li>
-            <li>Only a King can start an empty column, alone or with the cards on top of it.</li>
-            <li>A face-down card turns up when nothing covers it anymore.</li>
+            <li v-for="item in text.columns.items" :key="item">{{ item }}</li>
           </ul>
         </section>
 
         <section>
-          <h3>Deck</h3>
+          <h3>{{ text.deck.heading }}</h3>
           <ul>
-            <li>Tap the deck to turn over one card. You can play the last card you turned over.</li>
-            <li>When the deck is empty, tap its place to turn it back over, as often as you like.</li>
+            <li v-for="item in text.deck.items" :key="item">{{ item }}</li>
           </ul>
         </section>
 
         <section>
-          <h3>Controls</h3>
+          <h3>{{ text.controls.heading }}</h3>
           <ul>
-            <li>Tap a card, then tap where it should go, or drag it there.</li>
-            <li>The places a selected card can go light up. You can turn this off in Settings.</li>
-            <li>Once every card in the columns is face up, Auto can finish the game for you.</li>
+            <li v-for="item in text.controls.items" :key="item">{{ item }}</li>
           </ul>
         </section>
 
         <section>
-          <h3>Score</h3>
+          <h3>{{ text.score.heading }}</h3>
           <dl class="scores">
             <div v-for="score in scores" :key="score.label" class="score-row">
               <dt>{{ score.label }}</dt>
               <dd>{{ signed(score.points) }}</dd>
             </div>
           </dl>
-          <p>The score never drops below 0, and time does not change it.</p>
+          <p>{{ text.score.note }}</p>
         </section>
 
         <section>
-          <h3>Tips</h3>
+          <h3>{{ text.tips.heading }}</h3>
           <ul>
-            <li>Turn up face-down cards early. They open new moves.</li>
-            <li>Empty a column when you have a King to put there.</li>
-            <li>Not every deal can be won. Restart plays the same deal again and is not a loss.</li>
+            <li v-for="item in text.tips.items" :key="item">{{ item }}</li>
           </ul>
         </section>
       </div>
@@ -128,10 +144,52 @@ function signed(points: number): string {
   overflow: hidden;
 }
 
-.modal-title {
+/* The languages go under the title where there is no room beside it. */
+.guide-header {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.875rem 4.25rem 0.875rem 1.5rem;
+}
+
+.modal-title {
   margin: 0;
-  padding: 1.25rem 4rem 0.875rem 1.5rem;
+}
+
+.languages {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.language {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.language:has(:checked) {
+  background: #7df0d2;
+  color: var(--color-ink);
+}
+
+.language:has(:focus-visible) {
+  outline: 2px solid var(--color-text-on-dark);
+  outline-offset: 2px;
 }
 
 .guide {
@@ -152,6 +210,22 @@ function signed(points: number): string {
   border-radius: 0 0 1.75rem 1.75rem;
   outline: 2px solid var(--color-text-on-dark);
   outline-offset: -3px;
+}
+
+/* The choice is shown by a background, which forced colors remove. */
+@media (forced-colors: active) {
+  .language:has(:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* Characters without ascenders and descenders need more space between the
+   lines, and lines that break between words rather than anywhere. */
+.guide:lang(ja) {
+  line-height: 1.7;
+  line-break: strict;
+  word-break: auto-phrase;
 }
 
 section {

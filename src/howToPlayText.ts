@@ -1,0 +1,125 @@
+import type { GuideLanguage } from './persistence/settingsStorage'
+
+/** Everything How to Play says, in the order it is shown. A change to one
+ * language belongs in the other as well. */
+interface GuideText {
+  title: string
+  goal: { heading: string; text: string }
+  columns: { heading: string; items: string[] }
+  deck: { heading: string; items: string[] }
+  controls: { heading: string; items: string[] }
+  score: {
+    heading: string
+    toSuitPile: string
+    fromDeckToColumn: string
+    turnedUp: string
+    backToColumn: string
+    deckTurnedOver: string
+    note: string
+  }
+  tips: { heading: string; items: string[] }
+}
+
+export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
+  en: {
+    title: 'How to Play',
+    goal: {
+      heading: 'Goal',
+      text: 'Move all 52 cards to the four suit piles at the top. Each pile takes one suit, from Ace up to King.',
+    },
+    columns: {
+      heading: 'Columns',
+      items: [
+        'Build down in alternating colors: a red 6 goes on a black 7.',
+        'Face-up cards move together with every card on top of them.',
+        'Only a King can start an empty column, alone or with the cards on top of it.',
+        'A face-down card turns up when nothing covers it anymore.',
+      ],
+    },
+    deck: {
+      heading: 'Deck',
+      items: [
+        'Tap the deck to turn over one card. You can play the last card you turned over.',
+        'When the deck is empty, tap its place to turn it back over, as often as you like.',
+      ],
+    },
+    controls: {
+      heading: 'Controls',
+      items: [
+        'Tap a card, then tap where it should go, or drag it there.',
+        'The places a selected card can go light up. You can turn this off in Settings.',
+        'Once every card in the columns is face up, Auto can finish the game for you.',
+      ],
+    },
+    score: {
+      heading: 'Score',
+      toSuitPile: 'Card to a suit pile',
+      fromDeckToColumn: 'Card from the deck to a column',
+      turnedUp: 'Face-down card turned up',
+      backToColumn: 'Card from a suit pile back to a column',
+      deckTurnedOver: 'Deck turned back over',
+      note: 'The score never drops below 0, and time does not change it.',
+    },
+    tips: {
+      heading: 'Tips',
+      items: [
+        'Turn up face-down cards early. They open new moves.',
+        'Empty a column when you have a King to put there.',
+        'Not every deal can be won. Restart plays the same deal again and is not a loss.',
+      ],
+    },
+  },
+  // The names of buttons and settings stay as they are on the screen.
+  ja: {
+    title: '遊び方',
+    goal: {
+      heading: '目標',
+      text: '52枚のカードをすべて、上にある4つの組札に移せばクリアです。組札はマークごとに分かれていて、AからKまで順に重ねます。',
+    },
+    columns: {
+      heading: '場札',
+      items: [
+        '赤と黒を交互に、数字が1つずつ小さくなるように重ねます。黒の7には赤の6を置けます。',
+        '表向きのカードは、その上に重なっているカードと一緒に動きます。',
+        '空いた列に置けるのはKだけです。Kに重なっているカードも一緒に動かせます。',
+        '裏向きのカードは、上のカードがなくなると表になります。',
+      ],
+    },
+    deck: {
+      heading: '山札',
+      items: [
+        '山札をタップすると、カードが1枚めくれます。使えるのは、最後にめくったカードです。',
+        '山札がなくなったら、その場所をタップすると、めくったカードが山札に戻ります。何度でも戻せます。',
+      ],
+    },
+    controls: {
+      heading: '操作',
+      items: [
+        'カードをタップしてから、置きたい場所をタップします。ドラッグでも動かせます。',
+        'カードを選ぶと、置ける場所が光ります。この表示はSettingsでオフにできます。',
+        '場札がすべて表向きになると、Autoで最後まで自動で進められます。',
+      ],
+    },
+    score: {
+      heading: '得点',
+      toSuitPile: 'カードを組札に置く',
+      fromDeckToColumn: '山札のカードを場札に置く',
+      turnedUp: '裏向きのカードが表になる',
+      backToColumn: '組札のカードを場札に戻す',
+      deckTurnedOver: 'めくったカードを山札に戻す',
+      note: '得点が0より下がることはありません。かかった時間は得点に影響しません。',
+    },
+    tips: {
+      heading: 'コツ',
+      items: [
+        '裏向きのカードは早めに表にしましょう。動かせるカードが増えます。',
+        '列を空けるのは、そこに置けるKがあるときにしましょう。',
+        'クリアできない配札もあります。Restartで同じ配札をやり直せます。やり直しても負けにはなりません。',
+      ],
+    },
+  },
+}
+
+export function deviceGuideLanguage(): GuideLanguage {
+  return /^ja\b/i.test(navigator.language) ? 'ja' : 'en'
+}
