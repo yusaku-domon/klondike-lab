@@ -176,7 +176,7 @@ function handleAutoComplete() {
     <div class="toolbar-group toolbar-group--end">
       <dl class="capsule glass seed">
         <dt>Seed</dt>
-        <dd>{{ store.state.seed }}</dd>
+        <dd class="selectable">{{ store.state.seed }}</dd>
       </dl>
     </div>
 

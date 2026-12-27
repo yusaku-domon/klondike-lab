@@ -871,7 +871,7 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
           </div>
           <div>
             <dt>Seed</dt>
-            <dd>{{ store.state.seed }}</dd>
+            <dd class="selectable">{{ store.state.seed }}</dd>
           </div>
         </dl>
         <div class="prompt-actions">

@@ -52,7 +52,7 @@ useDialogFocus(dialogEl, () => emit('close'), guideEl)
       </div>
 
       <!-- Focusable, so that the arrow keys can scroll it. -->
-      <div ref="guideEl" class="guide" tabindex="0" :lang="language">
+      <div ref="guideEl" class="guide selectable" tabindex="0" :lang="language">
         <slot />
       </div>
     </div>
