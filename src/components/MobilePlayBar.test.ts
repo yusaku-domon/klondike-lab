@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CARD_MOVE_ANIMATION_MS } from '../animationTiming'
-import { emptyState } from '../testFixtures'
+import { emptyState, QUICK_HINT_SEED } from '../testFixtures'
 import { createCard } from '../domain/cards'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
@@ -68,6 +68,8 @@ describe('MobilePlayBar', () => {
 
   it('shows a hint, which is only offered while it can be used', async () => {
     const { wrapper, store } = mountBar()
+    store.newGame(QUICK_HINT_SEED)
+    await wrapper.vm.$nextTick()
     const button = () => wrapper.get('[aria-label="Hint"]')
     await button().trigger('click')
     await wrapper.vm.$nextTick()

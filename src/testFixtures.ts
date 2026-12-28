@@ -23,6 +23,10 @@ export function emptyState(overrides: Partial<GameState> = {}): GameState {
   }
 }
 
+/** A deal with a way to win that is found at once. Looking for one in a random
+ * deal can take longer than a test waits for it on a slow computer. */
+export const QUICK_HINT_SEED = 2_000_011
+
 /** What someone in a hurry does next: moves the first card that can go
  * anywhere, from the right. null for a click on the deck. */
 export function hurriedMove(state: GameState): MoveCommand | null {

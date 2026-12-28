@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyMove, clickStock } from '../domain/moves'
 import { createInitialGameState } from '../domain/deal'
 import { loadGame, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
-import { hurriedMove } from '../testFixtures'
+import { hurriedMove, QUICK_HINT_SEED } from '../testFixtures'
 import { HINT_MESSAGE_MS, useGameStore } from './game'
 import { useSettingsStore } from './settings'
 
-const WINNABLE = 2_000_011
 /** Playing hurriedly, this one is lost for lack of care 4 moves ago. */
 const LOST = { seed: 2_000_086, moves: 30, undo: 4 }
 
@@ -27,7 +26,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function start(seed = WINNABLE) {
+function start(seed = QUICK_HINT_SEED) {
   const store = useGameStore()
   store.newGame(seed)
   return store
@@ -72,7 +71,7 @@ describe('showHint', () => {
     }
     expect(store.isWon).toBe(true)
     expect(store.statistics[1].wins).toBe(1)
-    expect(store.seedHistory[0]).toMatchObject({ seed: WINNABLE, result: 'win' })
+    expect(store.seedHistory[0]).toMatchObject({ seed: QUICK_HINT_SEED, result: 'win' })
   })
 
   it('costs neither points nor moves, and leaves Undo and the save as they are', async () => {

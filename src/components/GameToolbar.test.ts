@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CARD_MOVE_ANIMATION_MS } from '../animationTiming'
-import { emptyState } from '../testFixtures'
+import { emptyState, QUICK_HINT_SEED } from '../testFixtures'
 import { createCard } from '../domain/cards'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
@@ -189,6 +189,13 @@ describe('GameToolbar', () => {
   })
 
   describe('dock', () => {
+    // Also stops the clock that a long search looks at to take a break.
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    })
+
     it('groups Undo, Redo, Pause, Hint and Auto, the controls a phone shows elsewhere', () => {
       const { wrapper } = mountToolbar()
       const labels = wrapper
@@ -201,15 +208,21 @@ describe('GameToolbar', () => {
 
     it('shows a hint, which is only offered while it can be used', async () => {
       const { wrapper, store } = mountToolbar()
+      store.newGame(QUICK_HINT_SEED)
+      await wrapper.vm.$nextTick()
       const button = () => wrapper.get('[aria-label="Hint"]')
       await button().trigger('click')
-      await vi.waitFor(() => expect(store.hint).not.toBeNull())
+      await wrapper.vm.$nextTick()
+      expect(store.hint).not.toBeNull()
 
       store.clickStock()
       await wrapper.vm.$nextTick()
       expect(button().attributes('disabled')).toBeDefined() // the card is still moving
+      vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+      await wrapper.vm.$nextTick()
+      expect(button().attributes('disabled')).toBeUndefined()
+
       store.pause()
-      await vi.waitFor(() => expect(store.isAnimating).toBe(false))
       await wrapper.vm.$nextTick()
       expect(button().attributes('disabled')).toBeDefined()
     })
