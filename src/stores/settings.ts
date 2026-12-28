@@ -9,6 +9,7 @@ import {
   type CardBack,
   type CardDesign,
   type GuideLanguage,
+  type SpatzBack,
 } from '../persistence/settingsStorage'
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -25,6 +26,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const keyboardShortcutsEnabled = ref(initial.keyboardShortcutsEnabled)
   const cardDesign = ref<CardDesign>(initial.cardDesign)
   const cardBack = ref<CardBack>(initial.cardBack)
+  const spatzBack = ref<SpatzBack>(initial.spatzBack)
   const background = ref<Background>(initial.background)
   const guideLanguage = ref<GuideLanguage | null>(initial.guideLanguage)
   const practiceOffered = ref(initial.practiceOffered)
@@ -42,6 +44,7 @@ export const useSettingsStore = defineStore('settings', () => {
       keyboardShortcutsEnabled: keyboardShortcutsEnabled.value,
       cardDesign: cardDesign.value,
       cardBack: cardBack.value,
+      spatzBack: spatzBack.value,
       background: background.value,
       guideLanguage: guideLanguage.value,
       practiceOffered: practiceOffered.value,
@@ -66,6 +69,7 @@ export const useSettingsStore = defineStore('settings', () => {
     keyboardShortcutsEnabled.value = saved.keyboardShortcutsEnabled
     cardDesign.value = saved.cardDesign
     cardBack.value = saved.cardBack
+    spatzBack.value = saved.spatzBack
     background.value = saved.background
     guideLanguage.value = saved.guideLanguage
     practiceOffered.value = saved.practiceOffered
@@ -133,6 +137,10 @@ export const useSettingsStore = defineStore('settings', () => {
     change(() => (cardBack.value = value))
   }
 
+  function setSpatzBack(value: SpatzBack) {
+    change(() => (spatzBack.value = value))
+  }
+
   function setBackground(value: Background) {
     change(() => (background.value = value))
   }
@@ -168,6 +176,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setCardDesign,
     cardBack,
     setCardBack,
+    spatzBack,
+    setSpatzBack,
     background,
     setBackground,
     guideLanguage,

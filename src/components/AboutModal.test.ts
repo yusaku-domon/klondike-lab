@@ -7,6 +7,9 @@ import packageLock from '../../package-lock.json?raw'
 import packageJson from '../../package.json?raw'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { PRIVACY_POLICY_URL } from '../aboutText'
+import pluginVueLicense from '../../node_modules/@vitejs/plugin-vue/LICENSE?raw'
+import viteLicense from '../../node_modules/vite/LICENSE.md?raw'
+import vitePwaLicense from '../../node_modules/vite-plugin-pwa/LICENSE?raw'
 import { LICENSES } from '../licenses'
 import { useSettingsStore } from '../stores/settings'
 import AboutModal from './AboutModal.vue'
@@ -164,6 +167,16 @@ describe('LICENSES', () => {
     const libraries = Object.keys(JSON.parse(packageJson).dependencies).filter((name) => !name.startsWith('@capacitor/'))
     expect(names).not.toContain('Capacitor')
     expect(names.map((name) => name.toLowerCase())).toEqual(expect.arrayContaining(libraries))
+  })
+
+  it('covers what the build tools add to the game, in the words of the installed versions', () => {
+    const text = LICENSES.find(({ name }) => name === 'Vite and Vite PWA')!.text!
+    const sameWords = (license: string) => license.replace(/\s+/g, ' ').trim()
+    const vite = viteLicense.slice(viteLicense.indexOf('MIT License'), viteLicense.indexOf('\n# Licenses of bundled'))
+    expect(vite).toContain('Vite contributors')
+    for (const license of [vite, pluginVueLicense, vitePwaLicense]) {
+      expect(sameWords(text)).toContain(sameWords(license))
+    }
   })
 
   it('has the copyright notice and the terms of each license that asks for them', () => {

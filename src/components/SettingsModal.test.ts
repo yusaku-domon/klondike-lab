@@ -264,17 +264,41 @@ describe('SettingsModal', () => {
       expect(marked()).toEqual([true, false, false, false])
     })
 
-    it('is offered for every design that has no back of its own', async () => {
+    it('offers Saul Spatz its own backs, and remembers both choices', async () => {
       const { wrapper, settings } = mountModal()
+      const samples = () =>
+        wrapper.findAll('.backs .playing-card').map((card) => card.classes().filter((c) => /^(design|back)-/.test(c)).sort())
+      const names = () => wrapper.findAll('.backs .option-name').map((name) => name.text())
+      const checked = () => backs(wrapper).map((radio) => radio.element.checked)
+      const marked = () =>
+        wrapper.findAll('.backs .choice').map((back) => back.find('[data-icon="check"]').exists())
+      await backs(wrapper)[3]!.setValue()
 
       settings.setCardDesign('saulspatz')
       await wrapper.vm.$nextTick()
-      expect(backs(wrapper)).toHaveLength(0)
+      expect(names()).toEqual(['Lattice', 'Rings', 'Stars'])
+      expect(backs(wrapper).map((radio) => radio.attributes('aria-label'))).toEqual(names())
+      expect(samples()).toEqual([
+        ['back-blue-lattice', 'design-saulspatz'],
+        ['back-blue-rings', 'design-saulspatz'],
+        ['back-blue-stars', 'design-saulspatz'],
+      ])
+      expect(checked()).toEqual([true, false, false])
+
+      await backs(wrapper)[2]!.setValue()
+      expect(settings.spatzBack).toBe('blue-stars')
+      expect(settings.cardBack).toBe('chevrons')
+      // The other samples show it as well.
+      expect(wrapper.get('.preview .face-down').classes()).toContain('back-blue-stars')
+      expect(wrapper.get('.designs .design-saulspatz.face-down').classes()).toContain('back-blue-stars')
+      expect(checked()).toEqual([false, false, true])
+      expect(marked()).toEqual([false, false, true])
 
       for (const design of ['classic', 'simple'] as const) {
         settings.setCardDesign(design)
         await wrapper.vm.$nextTick()
-        expect(backs(wrapper)).toHaveLength(4)
+        expect(names()).toEqual(['Lattice', 'Diamonds', 'Dotted lattice', 'Chevrons'])
+        expect(checked()).toEqual([false, false, false, true])
       }
     })
   })
@@ -347,11 +371,10 @@ describe('SettingsModal', () => {
         'design-simple',
         'design-classic back-dotted-lattice',
         'design-classic',
-        'design-saulspatz back-dotted-lattice',
+        'design-saulspatz back-blue-lattice',
         'design-saulspatz',
       ])
       expect(wrapper.findAll('.designs img').map((image) => image.attributes('src')?.split('/').pop())).toEqual([
-        'back.svg',
         'hearts-7.svg',
       ])
     })

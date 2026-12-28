@@ -1,7 +1,7 @@
 import { RANKS, SUITS, type Card } from './domain/cards'
 import type { CardDesign } from './persistence/settingsStorage'
 
-/** The designs drawn from image files; the others are plain text and CSS. */
+/** The designs whose faces are image files; the others are plain text and CSS. */
 export type ImageDeck = Extract<CardDesign, 'saulspatz'>
 
 /**
@@ -11,17 +11,16 @@ export type ImageDeck = Extract<CardDesign, 'saulspatz'>
  */
 export const CARD_IMAGE_CACHE = 'saulspatz-cards'
 
-// One file per face plus a single shared back, under public/cards/<deck>/ so
-// Vite copies them verbatim into the build output.
+// One file per face, under public/cards/<deck>/ so Vite copies them verbatim
+// into the build output. The backs are part of the styles: see PlayingCard.vue.
 const imageUrl = (deck: ImageDeck, name: string) => `${import.meta.env.BASE_URL}cards/${deck}/${name}.svg`
 
 export function cardImageUrl(deck: ImageDeck, card: Card): string {
-  return imageUrl(deck, card.faceUp ? `${card.suit}-${card.rank}` : 'back')
+  return imageUrl(deck, `${card.suit}-${card.rank}`)
 }
 
 export function cardImageUrls(deck: ImageDeck): string[] {
-  const faces = SUITS.flatMap((suit) => RANKS.map((rank) => `${suit}-${rank}`))
-  return ['back', ...faces].map((name) => imageUrl(deck, name))
+  return SUITS.flatMap((suit) => RANKS.map((rank) => imageUrl(deck, `${suit}-${rank}`)))
 }
 
 /**

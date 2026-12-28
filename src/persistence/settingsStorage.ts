@@ -11,6 +11,12 @@ export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] 
 
 export type CardBack = (typeof CARD_BACKS)[number]
 
+/** The backs that go with the Saul Spatz faces, likewise drawn in
+ * PlayingCard.vue's styles. */
+export const SPATZ_BACKS = ['blue-lattice', 'blue-rings', 'blue-stars'] as const
+
+export type SpatzBack = (typeof SPATZ_BACKS)[number]
+
 /** Drawn in style.css, one .background-* rule each; see usePageColor.ts as
  * well. */
 export const BACKGROUNDS = ['aurora', 'green', 'navy', 'burgundy', 'charcoal'] as const
@@ -48,8 +54,10 @@ export interface Settings {
   keyboardShortcutsEnabled: boolean
   /** Which card face artwork to render — see PlayingCard.vue. */
   cardDesign: CardDesign
-  /** The pattern on the back of the cards; Saul Spatz brings its own back. */
+  /** The pattern on the back of the Simple and Classic cards. */
   cardBack: CardBack
+  /** The same for the Saul Spatz cards, so that each keeps its choice. */
+  spatzBack: SpatzBack
   /** What the whole game lies on. */
   background: Background
   /** null until the player picks one: the device's own language decides. */
@@ -70,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keyboardShortcutsEnabled: true,
   cardDesign: 'classic',
   cardBack: 'dotted-lattice',
+  spatzBack: 'blue-lattice',
   background: 'aurora',
   guideLanguage: null,
   practiceOffered: false,
@@ -81,6 +90,10 @@ function isCardDesign(value: unknown): value is CardDesign {
 
 function isCardBack(value: unknown): value is CardBack {
   return typeof value === 'string' && (CARD_BACKS as readonly string[]).includes(value)
+}
+
+function isSpatzBack(value: unknown): value is SpatzBack {
+  return typeof value === 'string' && (SPATZ_BACKS as readonly string[]).includes(value)
 }
 
 function isBackground(value: unknown): value is Background {
@@ -153,6 +166,7 @@ export function loadSettings(): Settings {
       keyboardShortcutsEnabled: flag('keyboardShortcutsEnabled'),
       cardDesign: isCardDesign(saved.cardDesign) ? saved.cardDesign : DEFAULT_SETTINGS.cardDesign,
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
+      spatzBack: isSpatzBack(saved.spatzBack) ? saved.spatzBack : DEFAULT_SETTINGS.spatzBack,
       background: isBackground(saved.background) ? saved.background : DEFAULT_SETTINGS.background,
       guideLanguage: isGuideLanguage(saved.guideLanguage) ? saved.guideLanguage : DEFAULT_SETTINGS.guideLanguage,
       practiceOffered: flag('practiceOffered'),

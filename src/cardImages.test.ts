@@ -22,7 +22,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('cardImageUrls', () => {
   it('lists exactly the images the deck ships with', () => {
     const shipped = Object.keys(import.meta.glob('/public/cards/saulspatz/*.svg'))
-    expect(shipped).toHaveLength(53)
+    expect(shipped).toHaveLength(52)
     expect(cardImageUrls('saulspatz').sort()).toEqual(shipped.map((path) => path.replace('/public/', BASE)).sort())
   })
 })

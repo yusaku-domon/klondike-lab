@@ -30,6 +30,11 @@ it.each(['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const)('round-t
   expect(loadSettings().cardBack).toBe(cardBack)
 })
 
+it.each(['blue-lattice', 'blue-rings', 'blue-stars'] as const)('round-trips the Saul Spatz back %s', (spatzBack) => {
+  saveSettings({ ...DEFAULT_SETTINGS, spatzBack })
+  expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, spatzBack })
+})
+
 it.each(['aurora', 'green', 'navy', 'burgundy', 'charcoal'] as const)('round-trips the background %s', (background) => {
   saveSettings({ ...DEFAULT_SETTINGS, background })
   expect(loadSettings().background).toBe(background)
@@ -90,7 +95,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled, soundVolume, practiceOffered, winnableDeals, oneTapMove, drawThree and hints existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled, soundVolume, practiceOffered, winnableDeals, oneTapMove, drawThree, hints and spatzBack existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -106,6 +111,7 @@ describe('loadSettings', () => {
       soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
+      spatzBack: 'blue-lattice',
       background: 'aurora',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
@@ -126,6 +132,8 @@ describe('loadSettings', () => {
         soundEnabled: 'loud',
         cardDesign: 'saulspatz',
         cardBack: 'plaid',
+        // A back of the other designs is none of these either.
+        spatzBack: 'chevrons',
         background: 'beach',
         guideLanguage: 'xx',
         keyboardShortcutsEnabled: 1,
@@ -143,6 +151,7 @@ describe('loadSettings', () => {
       soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'dotted-lattice',
+      spatzBack: 'blue-lattice',
       background: 'aurora',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,

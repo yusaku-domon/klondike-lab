@@ -884,6 +884,7 @@ defineExpose({ held })
           :animation-delays="animationDelays"
           :card-design="settings.cardDesign"
           :card-back="settings.cardBack"
+          :spatz-back="settings.spatzBack"
         />
         <HintMarks
           v-if="slotLayout && hintedMove !== undefined"
