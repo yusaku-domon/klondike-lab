@@ -14,6 +14,7 @@ import {
 export const useSettingsStore = defineStore('settings', () => {
   let lastSeen = readRawSettings()
   const initial = loadSettings()
+  const winnableDeals = ref(initial.winnableDeals)
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const deckOnRight = ref(initial.deckOnRight)
   const soundEnabled = ref(initial.soundEnabled)
@@ -27,6 +28,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function save() {
     saveSettings({
+      winnableDeals: winnableDeals.value,
       moveNavigationEnabled: moveNavigationEnabled.value,
       deckOnRight: deckOnRight.value,
       soundEnabled: soundEnabled.value,
@@ -47,6 +49,7 @@ export const useSettingsStore = defineStore('settings', () => {
     if (raw === null || raw === lastSeen) return
     lastSeen = raw
     const saved = loadSettings()
+    winnableDeals.value = saved.winnableDeals
     moveNavigationEnabled.value = saved.moveNavigationEnabled
     deckOnRight.value = saved.deckOnRight
     soundEnabled.value = saved.soundEnabled
@@ -75,6 +78,10 @@ export const useSettingsStore = defineStore('settings', () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', handleStorage)
     onScopeDispose(() => window.removeEventListener('storage', handleStorage))
+  }
+
+  function setWinnableDeals(value: boolean) {
+    change(() => (winnableDeals.value = value))
   }
 
   function setMoveNavigationEnabled(value: boolean) {
@@ -118,6 +125,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   return {
+    winnableDeals,
+    setWinnableDeals,
     moveNavigationEnabled,
     setMoveNavigationEnabled,
     deckOnRight,

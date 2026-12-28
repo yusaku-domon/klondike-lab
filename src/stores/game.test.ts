@@ -13,11 +13,13 @@ import { isCompleteUniqueDeck } from '../domain/invariants'
 import type { MoveCommand } from '../domain/moves'
 import { EMPTY_GAME_HISTORY } from '../domain/gameHistory'
 import { EMPTY_STATISTICS } from '../domain/statistics'
+import { FIRST_SEED, isListedAsWinnable, SEED_COUNT } from '../domain/winnableDeals'
 import { loadGame, STORAGE_KEY } from '../persistence/gameStorage'
 import { GAME_HISTORY_STORAGE_KEY, saveGameHistory } from '../persistence/gameHistoryStorage'
 import { SEED_HISTORY_STORAGE_KEY } from '../persistence/seedHistoryStorage'
 import { saveStatistics, STATISTICS_STORAGE_KEY } from '../persistence/statisticsStorage'
 import { useGameStore } from './game'
+import { useSettingsStore } from './settings'
 
 function allCards(state: GameState) {
   return [
@@ -1083,6 +1085,96 @@ describe('useGameStore', () => {
 
       store.newGame()
       expect(store.restoreFailed).toBe(false)
+    })
+  })
+
+  describe('which deals come up', () => {
+    // What Math.random() has to give for this seed to be picked.
+    const chanceOf = (seed: number) => (seed - FIRST_SEED + 0.5) / SEED_COUNT
+    const winnable = Array.from({ length: 100 }, (_, index) => FIRST_SEED + index).filter(isListedAsWinnable)
+
+    function pickNext(...seeds: number[]) {
+      const random = vi.spyOn(Math, 'random')
+      for (const seed of seeds) random.mockReturnValueOnce(chanceOf(seed))
+    }
+
+    afterEach(() => vi.restoreAllMocks())
+
+    function dealMany(store: ReturnType<typeof useGameStore>) {
+      return Array.from({ length: 200 }, () => {
+        store.newGame()
+        return store.state.seed
+      })
+    }
+
+    it('are winnable ones unless the player wants any', () => {
+      const store = useGameStore()
+
+      expect(isListedAsWinnable(store.state.seed)).toBe(true)
+      expect(dealMany(store).every(isListedAsWinnable)).toBe(true)
+
+      const onBoard = store.state
+      useSettingsStore().setWinnableDeals(false)
+      expect(store.state).toBe(onBoard)
+      const seeds = dealMany(store)
+      expect(seeds.filter(isListedAsWinnable).length).toBeLessThan(5)
+      expect(Math.max(...seeds)).toBeGreaterThan(0x80000000)
+    })
+
+    it('are winnable ones again once switched back, without a reload', () => {
+      const store = useGameStore()
+      useSettingsStore().setWinnableDeals(false)
+      store.newGame()
+      useSettingsStore().setWinnableDeals(true)
+
+      expect(dealMany(store).every(isListedAsWinnable)).toBe(true)
+    })
+
+    it('follow the setting from the first one on', () => {
+      useSettingsStore().setWinnableDeals(false)
+      const seeds = Array.from({ length: 20 }, () => {
+        localStorage.removeItem(STORAGE_KEY)
+        openPage()
+        return useGameStore().state.seed
+      })
+
+      expect(seeds.filter(isListedAsWinnable).length).toBeLessThan(3)
+    })
+
+    it('are the ones asked for, winnable or not', () => {
+      const store = useGameStore()
+      store.newGame(5)
+      expect(store.state.seed).toBe(5)
+      store.clickStock()
+      store.restart()
+      expect(store.state.seed).toBe(5)
+      store.playDailyDeal()
+      expect(store.state.seed).toBeLessThan(FIRST_SEED)
+      expect(store.state.daily).toBeDefined()
+    })
+
+    it('are not the one on the board, nor one that was played before', () => {
+      const [first, second, third] = winnable
+      const store = useGameStore()
+      store.newGame(first)
+      store.clickStock()
+      store.newGame(second)
+
+      pickNext(second, first, third)
+      store.newGame()
+
+      expect(store.state.seed).toBe(third)
+      expect(store.state.replayed).toBeUndefined()
+    })
+
+    it('are not one that only the best results still know', () => {
+      const [first, second] = winnable
+      const game = { result: 'win' as const, endedAt: 1, seed: first, score: 1, seconds: 1, moves: 1 }
+      saveGameHistory({ ...EMPTY_GAME_HISTORY, best: { ...EMPTY_GAME_HISTORY.best, score: [{ value: 1, game }] } })
+
+      pickNext(first, second)
+      // The very first deal too.
+      expect(useGameStore().state.seed).toBe(second)
     })
   })
 

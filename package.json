@@ -1,7 +1,7 @@
 {
   "name": "klondike-lab",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "UNLICENSED",
   "type": "module",
   "homepage": "https://yusaku-domon.github.io/klondike-lab/",
@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
-    "daily-deals": "esbuild scripts/findDailyDeals.ts --bundle --format=esm --outfile=node_modules/.cache/daily-deals.mjs && node node_modules/.cache/daily-deals.mjs > src/domain/dailyDealOffsets.ts"
+    "daily-deals": "esbuild scripts/findDailyDeals.ts --bundle --format=esm --outfile=node_modules/.cache/daily-deals.mjs && node node_modules/.cache/daily-deals.mjs > src/domain/dailyDealOffsets.ts",
+    "winnable-deals": "esbuild scripts/findWinnableDeals.ts --bundle --format=esm --outfile=node_modules/.cache/winnable-deals.mjs && node node_modules/.cache/winnable-deals.mjs > node_modules/.cache/winnableDealsList.ts && mv node_modules/.cache/winnableDealsList.ts src/domain/winnableDealsList.ts"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.1",

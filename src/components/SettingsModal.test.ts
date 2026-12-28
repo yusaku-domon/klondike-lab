@@ -31,13 +31,26 @@ describe('SettingsModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('toggles moveNavigationEnabled via the checkbox', async () => {
+  it('toggles winnableDeals via its own checkbox', async () => {
+    const { wrapper, settings } = mountModal()
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Winnable Deals')!
+    expect(row.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true)
+    await row.get('input[type="checkbox"]').setValue(false)
+
+    expect(settings.winnableDeals).toBe(false)
+    expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
+  it('toggles moveNavigationEnabled via its own checkbox', async () => {
     const { wrapper, settings } = mountModal()
     expect(settings.moveNavigationEnabled).toBe(true)
 
-    await wrapper.get('.setting-row input[type="checkbox"]').setValue(false)
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Move Navigation')!
+    await row.get('input[type="checkbox"]').setValue(false)
 
     expect(settings.moveNavigationEnabled).toBe(false)
+    expect(settings.winnableDeals).toBe(true)
   })
 
   it('toggles deckOnRight via its own checkbox', async () => {

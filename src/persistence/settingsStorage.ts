@@ -26,6 +26,8 @@ export type GuideLanguage = (typeof GUIDE_LANGUAGES)[number]
 export const SOUND_VOLUME = { min: 10, max: 100, step: 10 } as const
 
 export interface Settings {
+  /** Deals only what is known to be winnable, from the next new game on. */
+  winnableDeals: boolean
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
   /** Puts the deck in the top right corner instead of the top left. */
@@ -51,6 +53,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  winnableDeals: true,
   moveNavigationEnabled: true,
   deckOnRight: false,
   soundEnabled: false,
@@ -116,6 +119,7 @@ export function loadSettings(): Settings {
     const saved = parsed as Record<string, unknown>
     const flag = (
       key:
+        | 'winnableDeals'
         | 'moveNavigationEnabled'
         | 'deckOnRight'
         | 'soundEnabled'
@@ -126,6 +130,7 @@ export function loadSettings(): Settings {
       return typeof value === 'boolean' ? value : DEFAULT_SETTINGS[key]
     }
     return {
+      winnableDeals: flag('winnableDeals'),
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       deckOnRight: flag('deckOnRight'),
       soundEnabled: flag('soundEnabled'),
