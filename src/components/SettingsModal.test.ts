@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { randomWinnableSeed } from '../domain/winnableDeals'
 import { BACKGROUNDS } from '../persistence/settingsStorage'
 import { playSound } from '../soundPlayer'
 import { useGameStore } from '../stores/game'
@@ -41,6 +42,60 @@ describe('SettingsModal', () => {
 
     expect(settings.winnableDeals).toBe(false)
     expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
+  describe('winnable deals, compared with the game on the board', () => {
+    const NOTE = 'From the next New Game'
+    const winnableRow = (wrapper: ReturnType<typeof mountModal>['wrapper']) =>
+      wrapper.findAll('.setting-row').find((label) => label.text().startsWith('Winnable Deals'))!
+
+    it('says when a switch starts, until a new game or a switch back', async () => {
+      const { wrapper } = mountModal()
+      const row = winnableRow(wrapper)
+      const toggle = row.get('input[type="checkbox"]')
+      expect(row.text()).toBe('Winnable Deals')
+
+      await toggle.setValue(false)
+      expect(row.text()).toContain(NOTE)
+      await toggle.setValue(true)
+      expect(row.text()).toBe('Winnable Deals')
+
+      await toggle.setValue(false)
+      useGameStore().newGame()
+      await wrapper.vm.$nextTick()
+      expect(row.text()).toBe('Winnable Deals')
+
+      await toggle.setValue(true)
+      expect(row.text()).toContain(NOTE)
+      expect(wrapper.findAll('.setting-note')).toHaveLength(1)
+    })
+
+    it('goes by the list for as many cards as the game on the board draws', async () => {
+      const { wrapper, settings } = mountModal()
+      settings.setDrawThree(true)
+      await wrapper.vm.$nextTick()
+      // Still a winnable deal: only the other switch waits.
+      expect(winnableRow(wrapper).text()).toBe('Winnable Deals')
+
+      useGameStore().newGame()
+      await wrapper.vm.$nextTick()
+      expect(winnableRow(wrapper).text()).toBe('Winnable Deals')
+
+      // Winnable when drawing one card, unknown when drawing three.
+      useGameStore().newGame(randomWinnableSeed(1))
+      await wrapper.vm.$nextTick()
+      expect(winnableRow(wrapper).text()).toContain(NOTE)
+    })
+
+    it('takes a daily deal for a winnable one', async () => {
+      const { wrapper } = mountModal()
+      useGameStore().playDailyDeal()
+      await wrapper.vm.$nextTick()
+      expect(winnableRow(wrapper).text()).toBe('Winnable Deals')
+
+      await winnableRow(wrapper).get('input[type="checkbox"]').setValue(false)
+      expect(winnableRow(wrapper).text()).toContain(NOTE)
+    })
   })
 
   it('toggles drawThree via its own checkbox, and says when it starts', async () => {

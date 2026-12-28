@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { createCard } from '../domain/cards'
 import { drawCountOf } from '../domain/deal'
+import { isListedAsWinnable } from '../domain/winnableDeals'
 import {
   BACKGROUNDS,
   CARD_BACKS,
@@ -20,8 +21,14 @@ import PlayingCard from './PlayingCard.vue'
 
 const settings = useSettingsStore()
 const game = useGameStore()
-/** Nothing changes on the board yet, which would look like a broken switch. */
+// Two switches wait for the next new game. Nothing changes on the board until
+// then, which would look like a broken switch.
 const isDrawPending = computed(() => settings.drawThree !== (drawCountOf(game.state) === 3))
+const isWinnablePending = computed(() => {
+  const { seed, daily } = game.state
+  const isKnownWinnable = daily !== undefined || isListedAsWinnable(seed, drawCountOf(game.state))
+  return settings.winnableDeals !== isKnownWinnable
+})
 const emit = defineEmits<{ close: [] }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
@@ -74,9 +81,11 @@ const samplePicture = createCard('spades', 12, true)
       </div>
 
       <div class="modal-body">
-        <!-- From the next new game on: the one on the board stays. -->
         <label class="setting-row">
-          Winnable Deals
+          <span>
+            Winnable Deals
+            <span v-if="isWinnablePending" class="setting-note">From the next New Game</span>
+          </span>
           <input
             type="checkbox"
             class="toggle"
