@@ -562,7 +562,7 @@ describe('GameView daily deal', () => {
     const dialog = wrapper.get('[role="dialog"][aria-label="Daily Deal"]')
     await dialog.findAll('button').find((button) => button.text() === 'Play')!.trigger('click')
 
-    expect(useGameStore().isPlayingDaily).toBe(true)
+    expect(useGameStore().playingDaily).toBe(useGameStore().today)
     expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
     expect(aside(wrapper).classes()).not.toContain('sidebar--open')
   })

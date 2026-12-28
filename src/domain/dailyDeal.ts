@@ -4,6 +4,13 @@ import type { ShuffleSeed } from './shuffle'
 /** A calendar day where the player is, such as '2026-12-28'. Sorts by date. */
 export type Day = string
 
+/** Such as '2026-12'. Sorts by date. */
+export type Month = string
+
+/** How far back the calendar goes: the start of the month in which the daily
+ * deals began, so that this month can be completed like any other. */
+export const FIRST_DAILY_DAY: Day = '2026-12-01'
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function dayOf(date: Date): Day {
@@ -25,6 +32,31 @@ export function isDay(value: unknown): value is Day {
   const number = dayNumber(value)
   // 30 February parses as nothing in some engines and as 2 March in others.
   return Number.isInteger(number) && dayFromNumber(number) === value
+}
+
+export function addDays(day: Day, days: number): Day {
+  return dayFromNumber(dayNumber(day) + days)
+}
+
+/** 0 for Sunday. */
+export function weekdayOf(day: Day): number {
+  return new Date(dayNumber(day) * DAY_MS).getUTCDay()
+}
+
+export function monthOf(day: Day): Month {
+  return day.slice(0, 7)
+}
+
+export function addMonths(month: Month, months: number): Month {
+  const date = new Date(`${month}-01T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  return monthOf(date.toISOString())
+}
+
+export function daysOfMonth(month: Month): Day[] {
+  const first = `${month}-01`
+  const length = dayNumber(`${addMonths(month, 1)}-01`) - dayNumber(first)
+  return Array.from({ length }, (_, index) => addDays(first, index))
 }
 
 /** How many seeds scripts/findDailyDeals.ts may try for one day. */
@@ -71,4 +103,10 @@ export function bestStreak(wonDays: readonly Day[]): number {
     previous = number
   }
   return best
+}
+
+/** Unlike a streak, a month can be completed later, so it takes both the
+ * days won in time and those won later. */
+export function isMonthComplete(month: Month, wonDays: readonly Day[], lateDays: readonly Day[]): boolean {
+  return daysOfMonth(month).every((day) => wonDays.includes(day) || lateDays.includes(day))
 }

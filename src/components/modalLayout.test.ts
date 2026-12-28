@@ -33,13 +33,14 @@ function mountModal(name: keyof typeof MODALS) {
 
 /** The close button and the title stay in place because they are outside the
  * one element that scrolls; everything else has to be inside it. */
-function expectFixedHeader(wrapper: ReturnType<typeof mountModal>) {
+function expectFixedHeader(wrapper: ReturnType<typeof mountModal>, hasFooter = false) {
   const card = wrapper.get('.modal-card')
   expect(card.classes()).toContain('modal-card--scroll')
   expect([...card.element.children].map((child) => child.classList[0])).toEqual([
     'icon-btn',
     'modal-header',
     'modal-body',
+    ...(hasFooter ? ['modal-footer'] : []),
   ])
   expect(card.element.children[0]!.getAttribute('aria-label')).toBe('Close')
   expect(wrapper.findAll('.modal-header .modal-title')).toHaveLength(1)
@@ -47,7 +48,8 @@ function expectFixedHeader(wrapper: ReturnType<typeof mountModal>) {
 
 describe('the dialogs opened from the menu', () => {
   it.each(Object.keys(MODALS) as (keyof typeof MODALS)[])('%s scrolls below its close button', (name) => {
-    expectFixedHeader(mountModal(name))
+    // Play has to be in sight on a small screen, too.
+    expectFixedHeader(mountModal(name), name === 'Daily Deal')
   })
 
   it('keeps the button in the lists of Statistics', async () => {

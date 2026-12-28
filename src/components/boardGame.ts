@@ -13,6 +13,8 @@ export type BoardGame = Pick<
   | 'isFinishable'
   | 'newRecords'
   | 'wonDailyStreak'
+  | 'wonLateDay'
+  | 'completedMonth'
   | 'canUndo'
   | 'canRedo'
   | 'clickStock'
