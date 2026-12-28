@@ -75,6 +75,28 @@ describe('CardAnimationLayer', () => {
     ])
   })
 
+  it('keeps the shadows of the cards that lie side by side, and shows their suits', () => {
+    const pile = [1, 2, 3, 4, 5, 6].map((rank) => createCard('clubs', rank as Rank, true))
+    const wrapper = mount(CardAnimationLayer, {
+      props: {
+        state: emptyState({ drawCount: 3, waste: pile }),
+        positions: new Map(),
+        selectedCardIds: new Set<string>(),
+        animatingCardIds: new Set<string>(),
+        destinationHighlights: new Map(),
+        animationDurationMs: CARD_MOVE_ANIMATION_MS,
+      },
+    })
+
+    expect(wrapper.findAll('.buried').map((card) => card.attributes('aria-label'))).toEqual([
+      '2 of Clubs',
+      '3 of Clubs',
+    ])
+    // Below the rank, where the next card doesn't cover it.
+    const withSuitBelow = wrapper.findAll('.playing-card').filter((card) => card.find('.suit-below').exists())
+    expect(withSuitBelow.map((card) => card.attributes('aria-label'))).toEqual(['4 of Clubs', '5 of Clubs'])
+  })
+
   function zIndexOf(wrapper: ReturnType<typeof mount>, ariaLabel: string): number {
     const wrappers = wrapper.findAll('.card-wrapper')
     const el = wrappers.find((w) => w.find(`[aria-label*="${ariaLabel}"]`).exists())

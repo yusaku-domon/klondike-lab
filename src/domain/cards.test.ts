@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCard, createCardId, getCardColor } from './cards'
+import { createCard, createCardId, getCardColor, cardName } from './cards'
 
 describe('getCardColor', () => {
   it('treats clubs and spades as black', () => {
@@ -29,5 +29,17 @@ describe('createCard', () => {
   it('accepts an explicit faceUp value', () => {
     const card = createCard('diamonds', 1, true)
     expect(card.faceUp).toBe(true)
+  })
+})
+
+describe('cardName', () => {
+  it.each([
+    [1, 'spades', 'A of Spades'],
+    [10, 'hearts', '10 of Hearts'],
+    [11, 'clubs', 'J of Clubs'],
+    [12, 'clubs', 'Q of Clubs'],
+    [13, 'diamonds', 'K of Diamonds'],
+  ] as const)('calls %i of %s "%s"', (rank, suit, name) => {
+    expect(cardName({ rank, suit })).toBe(name)
   })
 })

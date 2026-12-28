@@ -1,11 +1,14 @@
 import type { Suit } from './cards'
+import type { DrawCount } from './deal'
 
 export const SCORING_VERSION = 1 as const
 
 export type SourcePileType = 'stock' | 'waste' | 'tableau' | 'foundation'
 export type DestinationPileType = 'tableau' | 'foundation'
 
-export const RECYCLE_WASTE_PENALTY = -100
+/** Less with three cards at a time, where the deck has to be turned back over
+ * far more often. */
+export const RECYCLE_WASTE_PENALTY: Record<DrawCount, number> = { 1: -100, 3: -20 }
 export const TABLEAU_FLIP_BONUS = 5
 
 export function scoreForMove(from: SourcePileType, to: DestinationPileType): number {

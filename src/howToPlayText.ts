@@ -25,6 +25,7 @@ interface GuideText {
     turnedUp: string
     backToColumn: string
     deckTurnedOver: string
+    deckTurnedOverDrawThree: string
     note: string
   }
   tips: { heading: string; items: string[] }
@@ -51,6 +52,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       items: [
         'Tap the deck to turn over one card. You can play the last card you turned over.',
         'When the deck is empty, tap its place to turn it back over, as often as you like.',
+        'For a harder game, turn on Draw 3 Cards in Settings. Three cards then turn over at a time, and only the last of them can be played, then the one under it. Your results are kept apart, and Daily Deals always turn over one card.',
       ],
     },
     controls: {
@@ -59,7 +61,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'Tap a card, then tap where it should go, or drag it there.',
         'Turn on One-Tap Move in Settings, and a card that has only one place to go moves there at the first tap.',
         'The places a selected card can go light up. You can turn this off in Settings.',
-        'Once every card in the columns is face up, Auto can finish the game for you.',
+        'Once every card in the columns is face up, Auto can finish the game for you. With Draw 3 Cards, it can do so once it finds a way to win.',
       ],
     },
     keyboard: {
@@ -79,6 +81,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       turnedUp: 'Face-down card turned up',
       backToColumn: 'Card from a suit pile back to a column',
       deckTurnedOver: 'Deck turned back over',
+      deckTurnedOverDrawThree: 'Deck turned back over with Draw 3 Cards',
       note: 'The score never drops below 0, and time does not change it.',
     },
     tips: {
@@ -111,6 +114,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       items: [
         '山札をタップすると、カードが1枚めくれます。使えるのは、最後にめくったカードです。',
         '山札がなくなったら、その場所をタップすると、めくったカードが山札に戻ります。何度でも戻せます。',
+        '難しくしたいときは、SettingsでDraw 3 Cardsをオンにします。1回に3枚ずつめくれ、使えるのは最後の1枚だけです。それを使うと、下のカードが使えるようになります。成績は別に記録されます。Daily Dealは、いつも1枚ずつです。',
       ],
     },
     controls: {
@@ -119,7 +123,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'カードをタップしてから、置きたい場所をタップします。ドラッグでも動かせます。',
         'SettingsでOne-Tap Moveをオンにすると、置ける場所が1つだけのカードは、1回のタップで動きます。',
         'カードを選ぶと、置ける場所が光ります。この表示はSettingsでオフにできます。',
-        '場札がすべて表向きになると、Autoで最後まで自動で進められます。',
+        '場札がすべて表向きになると、Autoで最後まで自動で進められます。Draw 3 Cardsでは、クリアまでの手順が見つかったときに使えます。',
       ],
     },
     keyboard: {
@@ -139,6 +143,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       turnedUp: '裏向きのカードが表になる',
       backToColumn: '組札のカードを場札に戻す',
       deckTurnedOver: 'めくったカードを山札に戻す',
+      deckTurnedOverDrawThree: 'めくったカードを山札に戻す（Draw 3 Cards）',
       note: '得点が0より下がることはありません。かかった時間は得点に影響しません。',
     },
     tips: {

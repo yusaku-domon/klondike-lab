@@ -15,6 +15,7 @@ export const useSettingsStore = defineStore('settings', () => {
   let lastSeen = readRawSettings()
   const initial = loadSettings()
   const winnableDeals = ref(initial.winnableDeals)
+  const drawThree = ref(initial.drawThree)
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const oneTapMove = ref(initial.oneTapMove)
   const deckOnRight = ref(initial.deckOnRight)
@@ -30,6 +31,7 @@ export const useSettingsStore = defineStore('settings', () => {
   function save() {
     saveSettings({
       winnableDeals: winnableDeals.value,
+      drawThree: drawThree.value,
       moveNavigationEnabled: moveNavigationEnabled.value,
       oneTapMove: oneTapMove.value,
       deckOnRight: deckOnRight.value,
@@ -52,6 +54,7 @@ export const useSettingsStore = defineStore('settings', () => {
     lastSeen = raw
     const saved = loadSettings()
     winnableDeals.value = saved.winnableDeals
+    drawThree.value = saved.drawThree
     moveNavigationEnabled.value = saved.moveNavigationEnabled
     oneTapMove.value = saved.oneTapMove
     deckOnRight.value = saved.deckOnRight
@@ -85,6 +88,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setWinnableDeals(value: boolean) {
     change(() => (winnableDeals.value = value))
+  }
+
+  function setDrawThree(value: boolean) {
+    change(() => (drawThree.value = value))
   }
 
   function setMoveNavigationEnabled(value: boolean) {
@@ -134,6 +141,8 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     winnableDeals,
     setWinnableDeals,
+    drawThree,
+    setDrawThree,
     moveNavigationEnabled,
     setMoveNavigationEnabled,
     oneTapMove,

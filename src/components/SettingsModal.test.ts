@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKGROUNDS } from '../persistence/settingsStorage'
 import { playSound } from '../soundPlayer'
+import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import SettingsModal from './SettingsModal.vue'
 
@@ -40,6 +41,24 @@ describe('SettingsModal', () => {
 
     expect(settings.winnableDeals).toBe(false)
     expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
+  it('toggles drawThree via its own checkbox, and says when it starts', async () => {
+    const { wrapper, settings } = mountModal()
+    const row = wrapper.findAll('.setting-row').find((label) => label.text().startsWith('Draw 3 Cards'))!
+    expect(row.text()).toBe('Draw 3 Cards')
+    expect(row.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
+
+    await row.get('input[type="checkbox"]').setValue(true)
+    expect(settings.drawThree).toBe(true)
+    expect(row.text()).toContain('From the next New Game')
+
+    useGameStore().newGame()
+    await wrapper.vm.$nextTick()
+    expect(row.text()).toBe('Draw 3 Cards')
+
+    await row.get('input[type="checkbox"]').setValue(false)
+    expect(row.text()).toContain('From the next New Game')
   })
 
   it('toggles moveNavigationEnabled via its own checkbox', async () => {

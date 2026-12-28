@@ -47,6 +47,7 @@ export function usePracticeGame() {
     isAutoCompleting: false,
     isPlayable: computed(() => !isStepDone.value),
     isWon: false,
+    isFinishable: false,
     newRecords: [],
     wonDailyStreak: 0,
     canUndo: false,

@@ -41,13 +41,13 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 効果音（Sound） | 12 |
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
 | クリアできる配札だけを配る設定（Winnable Deals） | 8、12 |
+| 3枚めくり（Draw 3 Cards） | 3.2、3.8、8、12 |
 | 今日の配札（Daily Deal） | 8 |
 | 遊び方の説明（How to Play）、はじめての人向けの練習（Practice） | 12 |
 | プライバシーとライセンスの表示（About） | 12 |
 
 ### 対象外
 
-- 3枚めくり
 - オンライン対戦、ランキング、アカウント、サーバー同期
 - 課金、広告
 - 最善手の提案、解答の探索、端末での必ず解ける盤面の生成（場札がすべて表になった後の自動完了を除く。クリアできる配札の一覧は、開発時に作っておく）
@@ -95,6 +95,20 @@ Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本
 - 再利用後は、前の周回と同じ順序でカードが出る
 - 再利用時はスコアを100点減算する。ただし0点未満にはしない
 - 山札をめくる操作と再利用は、それぞれ1手と数える
+
+#### 3枚めくり（Draw 3 Cards）
+
+設定のDraw 3 Cardsをオンにすると、次のNew Gameから、山札を1回に3枚ずつめくるゲームになる。既定はオフ。1枚めくりとの違いは次のとおり。
+
+- 山札の上から順に3枚を捨て札へ移す。最後にめくったカードが一番上になる。残りが3枚より少なければ、あるだけめくる。何枚めくっても1手と数える
+- 操作できるのは、1枚めくりと同じく一番上の1枚だけ。それを使うと、その下のカードを使えるようになる
+- 捨て札の上から3枚までを、カード半分ずつずらして並べる。一番上のカードは常に右端に置く。並べる場所は、捨て札の枠と、その隣の空いた列の幅である。Deck on Rightでは左へ広げ、一番上のカードは捨て札の枠から動かさない。並びの計算は`boardLayout.ts`の`wasteOffsets()`が行う
+- 並んだカードは右半分が隠れてマークが見えなくなるので、SimpleとClassicでは、数字の下にもマークを出す（`PlayingCard`の`halfCovered`）。Saul Spatzは、もともとそこにマークがある
+- 並んで見えているほかのカードは、読み上げでも「Under it: …」として伝える
+- 山札へ戻すときの減点は20点とする（4章）。1枚めくりより、戻す回数がずっと多くなるため
+- 枚数はゲームごとに決まり、途中では変わらない。Restart、Undo、再読込、別のタブでも引き継ぐ。Seedからの開始は設定に従う
+- 今日の配札と練習は、設定にかかわらず1枚めくりとする
+- 成績とゲームの一覧は、1枚めくりと分けて記録する（8章）
 
 ### 3.3 場札
 
@@ -169,10 +183,12 @@ playing以外の状態、およびカード移動のアニメーション中は�
 
 場札がすべて表向きになった後の、残りの手順を自動で進める機能である。
 
-- 使用条件: 状態がplayingで、場札に裏向きカードがないこと。山札と捨て札は残っていてよい
+- 使用条件: 状態がplayingで、場札に裏向きカードがないこと。山札と捨て札は残っていてよい。3枚めくりでは、さらにクリアまでの手順が見つかっていること
 - 動作: クリアまでの手数が最小になる手順を探索し、そのとおりに進める。捨て札を場札に置く手や、場札どうしの移動も使う。同じ手数なら、山札の再利用が少ない手順を選ぶ。組札から戻す手は使わない
 - 探索は`domain/autoCompletePlan.ts`が行う。調べる局面は4,000までとし、見つからなければ、組札へ送れるカードを送り、なければ山札をめくる単純な手順に切り替える。上限は時間ではなく局面数なので、同じ盤面なら端末によらず同じ手順になる
-- 条件を満たした盤面は必ずクリアできる。残りで最も小さいカードは、列の一番上か、何度でもめくれる山札と捨て札の中にあるためである
+- 1枚めくりでは、条件を満たした盤面は必ずクリアできる。残りで最も小さいカードは、列の一番上か、何度でもめくれる山札と捨て札の中にあるためである
+- 3枚めくりでは、必要なカードがいつも別のカードの下に出て、使えないことがある。そのため、上の2つの手順のどちらかでクリアまで進めることを確かめてから、使えるようにする。場札がすべて表になった盤面の約8つに1つでは、その時点で手順が見つからない。プレイを続けて手順が見つかれば、使えるようになる
+  - 確かめるのはカードが動いたときだけとする。見つからなかった盤面は、山札をめくったり戻したりするだけでは調べ直さない（`createFinishCheck()`）
 - スコアと手数は手動操作と同じ規則で加減算する。山札の再利用が必要な場合は、減点も適用する
 - 1枚ずつ順番に表示し、通常より速いアニメーション（約187ms/手）を使う
 - 全体を1回のUndo単位とする
@@ -180,7 +196,7 @@ playing以外の状態、およびカード移動のアニメーション中は�
 - 実行中に一時停止するとその場で止まり、再開すると続きから進む。画面を離れたときの自動pauseも同じ
 - 実行中に新しいゲームを開始するか、同じ配札をやり直すと、残りの手順を破棄する
 
-使用条件を満たした時点で、実行するかを確認するダイアログ（YES / NO）を1度表示する。すでに条件を満たしたゲームを復元したときも表示する。NOを選んでも、ボタンからいつでも実行できる。
+使用条件を満たした時点で、実行するかを確認するダイアログ（YES / NO）を1度表示する。すでに条件を満たしたゲームを復元したときも表示する。NOを選んでも、ボタンからいつでも実行できる。3枚めくりで条件を満たしたり外れたりしても、場札がすべて表のままなら、もう一度は聞かない。
 
 ## 4. スコア仕様
 
@@ -193,7 +209,7 @@ Windows版に近い通常の加減算方式とする。
 | 場札 → 組札 | +10 |
 | 場札の裏向きカードを表にする | +5 |
 | 組札 → 場札 | -15 |
-| 捨て札を山札へ戻す | -100 |
+| 捨て札を山札へ戻す | -100（3枚めくりでは-20） |
 | 場札 → 場札 | 0 |
 
 - スコアの下限は常に0
@@ -253,6 +269,7 @@ interface GameState {
   status: GameStatus
   moveCount: number
   replayed?: boolean      // 一度遊んだ配札かどうか（8章）
+  drawCount?: 3           // 3枚めくりのゲーム。1枚めくりでは省く
   daily?: string          // 今日の配札なら、その日付（例: "2026-12-28"。8章）
 }
 ```
@@ -269,6 +286,7 @@ interface GameState {
 | `isAnimating` | アニメーション中の入力を防ぐUI向けの信号。storeのUndo、Redo、移動のactionはこれを確認しないため、UI側で確認する |
 | `isAutoCompleting` | 自動完了の実行中かどうか |
 | `saveFailed` | 直近のゲームの保存に失敗したかどうか |
+| `isFinishable` | 自動完了でクリアまで進められる盤面かどうか。一時停止中も変わらない |
 | `restoreFailed` | 起動時に保存データが壊れていて、新しいゲームに置き換えたかどうか。新しいゲームの開始とやり直しで解除する |
 | `hasUnfinishedProgress` | 1手以上動かした未クリアのゲームかどうか。破棄前の確認を出す判断に使う |
 | `gameEpoch` | 新しいゲームとやり直しのたびに増える番号。選択の解除と、自動完了の中断に使う |
@@ -285,7 +303,7 @@ src/
     dailyDeal.ts       今日の配札のseed、日付、連続日数
     dailyDealOffsets.ts  今日の配札に使う、クリアできると確かめた配札の一覧（自動生成）
     winnableDeals.ts   New Gameで配る、クリアできる配札の選び方
-    winnableDealsList.ts  クリアできると確かめた配札の一覧（自動生成）
+    winnableDealsList.ts / winnableDealsDraw3.ts  クリアできると確かめた配札の一覧（1枚めくり用と3枚めくり用。自動生成）
     rules.ts           合法手の判定
     moves.ts           状態遷移、合法な移動先の列挙
     selection.ts       クリック操作の解釈
@@ -333,6 +351,7 @@ src/
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue / AboutModal.vue
     DailyDealModal.vue     今日の配札の開始と連続日数
     GuideDialog.vue        How to PlayとAboutの枠
+    ChoiceSwitch.vue       並んだ選択肢から1つを選ぶ切り替え
     LanguageSwitch.vue     英語と日本語の切り替え
     PracticeView.vue       練習の画面、枠と札、動かし方を見せるカード
     PracticePrompt.vue     練習の前の案内と、終わりの画面
@@ -418,12 +437,12 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 ### クリアできる配札（Winnable Deals）
 
-New Gameは、クリアできると確かめた配札だけを配る。設定のWinnable Dealsをオフにすると、32ビットのseed全体からランダムに選び、クリアできない配札（1枚めくりでは約1割）も出る。既定はオン。
+New Gameは、クリアできると確かめた配札だけを配る。設定のWinnable Dealsをオフにすると、32ビットのseed全体からランダムに選び、クリアできない配札（1枚めくりでは約1割、3枚めくりでは約2割）も出る。既定はオン。
 
-- 端末では解かない。電池と待ち時間を使わないよう、開発時に確かめた一覧（`winnableDealsList.ts`）から選ぶ。手で書き換えないこと
-- seed 2,000,000から20,000個を調べ、クリアできると分かった16,006個を配る。どれも同じ確率で選ぶ。今日の配札とは番号の範囲を分け、その日より先に出ないようにしている
-- 一覧は`scripts/findWinnableDeals.ts`で作る。確かめ方は今日の配札と同じで、1つの配札につき10万局面まで探す。短く打ち切ると、簡単に解ける配札ばかりが残るため。`npm run winnable-deals`で作り直せる（約40分）
-- シャッフルかルールを変えたときは作り直す。`winnableDeals.test.ts`が50個を抜き出して解き、一覧と違えば失敗する
+- 端末では解かない。電池と待ち時間を使わないよう、開発時に確かめた一覧（1枚めくりは`winnableDealsList.ts`、3枚めくりは`winnableDealsDraw3.ts`）から選ぶ。手で書き換えないこと
+- 1枚めくりはseed 2,000,000から20,000個を調べ、クリアできると分かった16,006個を配る。3枚めくりは2,100,000から20,000個のうちの14,513個を配る。どれも同じ確率で選ぶ。一覧を分けるのは、1枚めくりでクリアできても、3枚めくりではできない配札があるため。今日の配札とは番号の範囲を分け、その日より先に出ないようにしている
+- 一覧は`scripts/findWinnableDeals.ts`で作る。確かめ方は今日の配札と同じで、1つの配札につき10万局面まで探す。短く打ち切ると、簡単に解ける配札ばかりが残るため。`npm run winnable-deals`で1枚めくり用、`npm run winnable-deals -- 3`で3枚めくり用を作り直せる（それぞれ約40分）
+- シャッフルかルールを変えたときは作り直す。`winnableDeals.test.ts`が50個ずつを抜き出して解き、一覧と違えば失敗する
 - 「クリアできる」は、正しい手を選べばクリアできるという意味で、途中の手によっては行き詰まる
 - 切り替えは次のNew Gameから効き、進行中のゲームは変わらない。Seedからの開始、Restart、今日の配札には影響しない
 - 盤面のseedと、勝敗履歴かゲームの一覧に残っているseedは、選び直して避ける。新しいゲームのつもりが、一度遊んだ配札（下記）として扱われるのを防ぐため
@@ -472,6 +491,11 @@ New Gameは、クリアできると確かめた配札だけを配る。設定の
 - 最少手数は、クリアしたときの手数で比べる。Undoした手は手数に含まれない
 - 更新したときは、クリア画面の該当する項目に「New record」と表示する。前の記録と同じ値のときと、比べる記録がまだないとき（最初のクリアなど）は表示しない。クリア後に再読込すると、この表示だけが消える
 - まだ値がない項目は「–」と表示する
+- 1枚めくりと3枚めくりは、難しさも得点も違うため、別々に集計する。ゲームの一覧と自己ベストも同じ。記録するときは設定ではなく、そのゲームの枚数で決める
+  - 見出しの横の「Draw 1」「Draw 3」で切り替える。開いたときは、盤面にあるゲームと同じほうを表示する
+  - 切り替えは、Draw 3 Cardsがオンのとき、盤面が3枚めくりのとき、3枚めくりの成績があるときだけ表示する
+  - 3枚めくりを追加する前の成績は、すべて1枚めくりとして引き継ぐ
+  - 一度遊んだ配札かどうかは、枚数にかかわらず同じseedなら遊んだものとみなす。カードの並びが同じため。直近5件の勝敗履歴も分けない
 - 集計は、この機能を追加した版から始まる。それより前の勝敗は、直近5件の履歴に残っていても数えない。最少手数はあとから追加したため、ほかの記録より後に始まる
 
 ### 過去のゲームの一覧
@@ -511,8 +535,9 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.seedHistory` | `{ seed, result: 'win' \| 'lose' }`の配列（最大5件） |
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
+| `klondike-lab.statisticsDraw3`、`klondike-lab.gameHistoryDraw3` | 3枚めくりの成績とゲームの一覧。形は上の2つと同じ |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
-| `klondike-lab.settings` | `{ winnableDeals: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
+| `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -638,6 +663,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 ### 設定
 
 - Winnable Deals: New Gameで、クリアできると確かめた配札だけを配るかどうか（8章）。既定はオン
+- Draw 3 Cards: 次のNew Gameから、山札を3枚ずつめくるかどうか（3.2）。既定はオフ。盤面のゲームと設定が違う間は、「From the next New Game」と添える。切り替えても盤面が変わらず、効いていないように見えるため
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - One-Tap Move: 置ける場所が1つだけのカードを、1回のクリックで動かすかどうか（3.5）。既定はオフ
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
@@ -687,7 +713,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 - 言語は画面の上部で「English」と「日本語」を切り替える。選ぶまでは、端末の言語が日本語なら日本語、それ以外は英語にする。選んだ言語は設定に保存し、次からは端末の言語より優先する
 - 日本語版でも、画面にあるボタンや設定の名称（Auto、Restart、Settings）は英語のまま書く
-- 配点は`domain/scoring.ts`の値を表示する。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`howToPlayText.ts`の両方の言語を見直す
+- 配点は`domain/scoring.ts`の値を表示する。山札へ戻すときの減点は、1枚めくりと3枚めくりの両方を載せる。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`howToPlayText.ts`の両方の言語を見直す
 - 見出し、言語の切り替え、閉じるボタンを固定し、本文だけをスクロールする。開いたら本文へフォーカスを移し、矢印キーですぐに読み進められるようにする
 
 ### 練習（Practice）
@@ -740,7 +766,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1027件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1096件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -769,7 +795,7 @@ npm test           # テスト
 npm run build      # 本番ビルド
 npm run preview    # 本番ビルドの確認
 npm run daily-deals  # 今日の配札の一覧の作り直し（8章。通常は不要）
-npm run winnable-deals  # クリアできる配札の一覧の作り直し（8章。通常は不要）
+npm run winnable-deals  # クリアできる配札の一覧の作り直し（8章。通常は不要。3枚めくり用は末尾に「-- 3」）
 npm run build:app  # アプリ版のビルド（dist-app）
 npm run ios        # アプリ版をビルドしてiosへ写し、Xcodeを開く
 ```

@@ -1,5 +1,5 @@
 import type { Card, Suit } from './cards'
-import type { GameState } from './deal'
+import { drawCountOf, type GameState } from './deal'
 import { canPlaceOnFoundation, canPlaceOnTableau, isValidTableauRun } from './rules'
 import { applyScoreDelta, hasWon, scoreForMove, RECYCLE_WASTE_PENALTY, TABLEAU_FLIP_BONUS } from './scoring'
 
@@ -31,9 +31,12 @@ function flipExposedTopCard(column: readonly Card[]): Card[] {
 export function drawFromStock(state: GameState): GameState {
   if (state.stock.length === 0) return state
 
-  const stock = [...state.stock]
-  const drawn = { ...stock.pop()!, faceUp: true }
-  const waste = [...state.waste, drawn]
+  const count = drawCountOf(state)
+  // The top card first, so the last one turned over ends up on top. At the
+  // end of the deck there may be fewer.
+  const drawn = state.stock.slice(-count).reverse().map((card) => ({ ...card, faceUp: true }))
+  const stock = state.stock.slice(0, -count)
+  const waste = [...state.waste, ...drawn]
 
   return { ...state, stock, waste, moveCount: state.moveCount + 1 }
 }
@@ -42,7 +45,7 @@ export function recycleWaste(state: GameState): GameState {
   if (state.stock.length > 0 || state.waste.length === 0) return state
 
   const stock = [...state.waste].reverse().map((card) => ({ ...card, faceUp: false }))
-  const score = applyScoreDelta(state.score, RECYCLE_WASTE_PENALTY)
+  const score = applyScoreDelta(state.score, RECYCLE_WASTE_PENALTY[drawCountOf(state)])
 
   return { ...state, stock, waste: [], moveCount: state.moveCount + 1, score }
 }

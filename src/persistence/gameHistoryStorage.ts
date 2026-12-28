@@ -1,3 +1,4 @@
+import type { DrawCount } from '../domain/deal'
 import {
   EMPTY_GAME_HISTORY,
   GAME_HISTORY_LENGTH,
@@ -9,7 +10,11 @@ import {
 import type { Statistics } from '../domain/statistics'
 import { writeItem } from './storage'
 
-export const GAME_HISTORY_STORAGE_KEY = 'klondike-lab.gameHistory'
+/** Apart for the same reason as the statistics. */
+export const GAME_HISTORY_STORAGE_KEYS: Record<DrawCount, string> = {
+  1: 'klondike-lab.gameHistory',
+  3: 'klondike-lab.gameHistoryDraw3',
+}
 
 /** The latest moment that a Date can hold; showing a later one would throw. */
 const MAX_TIMESTAMP = 8.64e15
@@ -42,9 +47,9 @@ function listOf<T>(value: unknown, isEntry: (entry: unknown) => entry is T): T[]
   return Array.isArray(value) ? value.filter(isEntry).slice(0, GAME_HISTORY_LENGTH) : []
 }
 
-function read(): GameHistory {
+function read(key: string): GameHistory {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(GAME_HISTORY_STORAGE_KEY) ?? 'null')
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!isObject(saved)) return EMPTY_GAME_HISTORY
     const best = isObject(saved.best) ? saved.best : {}
     return {
@@ -63,13 +68,13 @@ function read(): GameHistory {
 
 /** `statistics` supplies the records that no list has: those set before
  * there was a history, or lost from it. */
-export function loadGameHistory(statistics: Statistics): GameHistory {
-  return withKnownBests(read(), statistics)
+export function loadGameHistory(drawCount: DrawCount, statistics: Statistics): GameHistory {
+  return withKnownBests(read(GAME_HISTORY_STORAGE_KEYS[drawCount]), statistics)
 }
 
-export function saveGameHistory(history: GameHistory): boolean {
+export function saveGameHistory(drawCount: DrawCount, history: GameHistory): boolean {
   try {
-    writeItem(GAME_HISTORY_STORAGE_KEY, JSON.stringify(history))
+    writeItem(GAME_HISTORY_STORAGE_KEYS[drawCount], JSON.stringify(history))
     return true
   } catch {
     return false

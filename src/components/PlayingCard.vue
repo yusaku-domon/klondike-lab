@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { getCardColor, SUIT_NAMES, type Card } from '../domain/cards'
+import { cardName, getCardColor, rankLabel as labelOf, type Card } from '../domain/cards'
 import type { CardBack, CardDesign } from '../persistence/settingsStorage'
 import SimpleCardFace from './SimpleCardFace.vue'
 import SuitIcon from './SuitIcon.vue'
@@ -25,6 +25,9 @@ const props = withDefaults(
      * living inside an aria-hidden layer.
      */
     decorative?: boolean
+    /** Another card covers the right half, and with it the suit: shows that
+     * below the rank as well. Saul Spatz always has it there. */
+    halfCovered?: boolean
     /** Which face artwork to render — passed down from GameBoard (which
      * reads the settings store) rather than read from the store directly
      * here, so this component stays a pure, store-free presentational
@@ -40,6 +43,7 @@ const props = withDefaults(
     interactive: false,
     ghost: false,
     decorative: false,
+    halfCovered: false,
     cardDesign: 'classic',
     cardBack: 'dotted-lattice',
   },
@@ -47,9 +51,7 @@ const props = withDefaults(
 
 defineEmits<{ select: [] }>()
 
-const RANK_LABELS: Record<number, string> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }
-
-const rankLabel = computed(() => RANK_LABELS[props.card.rank] ?? String(props.card.rank))
+const rankLabel = computed(() => labelOf(props.card.rank))
 const colorClass = computed(() => (getCardColor(props.card.suit) === 'red' ? 'red' : 'black'))
 
 // An image that isn't stored can't load offline. The browser's broken-image
@@ -68,7 +70,7 @@ const imageDeck = computed(() =>
 
 const ariaLabel = computed(() => {
   if (!props.card.faceUp) return 'Face-down card'
-  const base = `${rankLabel.value} of ${SUIT_NAMES[props.card.suit]}`
+  const base = cardName(props.card)
   return props.selected ? `${base}, selected` : base
 })
 </script>
@@ -89,7 +91,12 @@ const ariaLabel = computed(() => {
     @click="interactive && $emit('select')"
   >
     <template v-if="imageDeck === null">
-      <SimpleCardFace v-if="card.faceUp && cardDesign === 'simple'" :rank-label="rankLabel" :suit="card.suit" />
+      <SimpleCardFace
+        v-if="card.faceUp && cardDesign === 'simple'"
+        :rank-label="rankLabel"
+        :suit="card.suit"
+        :half-covered="halfCovered"
+      />
       <template v-else-if="card.faceUp">
         <!-- Rank and suit both in the top edge: that strip is all that shows
              of a card with others on top of it. -->
@@ -97,6 +104,7 @@ const ariaLabel = computed(() => {
           <span class="rank">{{ rankLabel }}</span>
           <SuitIcon class="suit-small" :suit="card.suit" />
         </span>
+        <SuitIcon v-if="halfCovered" class="suit-small suit-below" :suit="card.suit" />
         <SuitIcon class="suit-large" :suit="card.suit" />
       </template>
     </template>
@@ -240,6 +248,12 @@ const ariaLabel = computed(() => {
 .suit-small {
   width: calc(var(--card-width) * 0.26);
   height: calc(var(--card-width) * 0.26);
+}
+
+.suit-below {
+  position: absolute;
+  top: calc(var(--card-width) * 0.42);
+  left: calc(var(--card-width) * 0.1);
 }
 
 .suit-large {

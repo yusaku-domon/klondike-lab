@@ -76,6 +76,7 @@ export function isValidGameState(value: unknown): value is GameState {
   if (!isGameStatus(state.status)) return false
   if (typeof state.moveCount !== 'number' || state.moveCount < 0) return false
   if (state.replayed !== undefined && typeof state.replayed !== 'boolean') return false
+  if (state.drawCount !== undefined && state.drawCount !== 3) return false
   if (state.daily !== undefined && !isDay(state.daily)) return false
 
   const allCards: Card[] = [

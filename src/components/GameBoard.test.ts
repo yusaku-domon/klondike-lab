@@ -96,7 +96,7 @@ describe('GameBoard', () => {
   })
 
   it('marks the results of a win that are new records', async () => {
-    saveStatistics({ ...EMPTY_STATISTICS, wins: 1, bestSeconds: 300, highScore: 900, fewestMoves: 200 })
+    saveStatistics(1, { ...EMPTY_STATISTICS, wins: 1, bestSeconds: 300, highScore: 900, fewestMoves: 200 })
     const { wrapper, store } = mountBoard()
     const complete = (suit: Suit, upTo: number) =>
       RANKS.filter((rank) => rank <= upTo).map((rank) => createCard(suit, rank, true))
@@ -555,6 +555,45 @@ describe('GameBoard', () => {
       await wrapper.vm.$nextTick()
 
       expect(wrapper.find('.auto-complete-prompt').exists()).toBe(false)
+    })
+
+    describe('with three cards at a time', () => {
+      const complete = (suit: Suit, upTo = 13) => RANKS.slice(0, upTo).map((rank) => createCard(suit, rank, true))
+      const board = (overrides: Partial<GameState>) =>
+        emptyState({
+          drawCount: 3,
+          foundations: { clubs: complete('clubs'), diamonds: complete('diamonds'), hearts: complete('hearts'), spades: complete('spades', 10) },
+          ...overrides,
+        })
+      const face = (rank: Rank, faceUp = true) => createCard('spades', rank, faceUp)
+      const isAsking = (wrapper: ReturnType<typeof mountBoard>['wrapper']) => wrapper.find('.auto-complete-prompt').exists()
+
+      it('waits for a board that can be won, and asks once', async () => {
+        const { wrapper, store } = mountBoard()
+        // The jack comes up under the king and the queen: no way out.
+        store.state = board({ stock: [face(12, false), face(13, false), face(11, false)] })
+        await wrapper.vm.$nextTick()
+        expect(isAsking(wrapper)).toBe(false)
+
+        const winnable = () => board({ stock: [face(11, false), face(12, false), face(13, false)] })
+        store.state = winnable()
+        await wrapper.vm.$nextTick()
+        expect(isAsking(wrapper)).toBe(true)
+        await wrapper.get('.auto-complete-prompt button:last-child').trigger('click')
+
+        store.state = board({ stock: [face(12, false), face(13, false), face(11, false)] })
+        await wrapper.vm.$nextTick()
+        store.state = winnable()
+        await wrapper.vm.$nextTick()
+        expect(isAsking(wrapper)).toBe(false)
+
+        // Another game, or an undo to where a card was still face down.
+        store.state = board({ tableau: [[face(13, false), face(12)], [], [], [], [], [], []] })
+        await wrapper.vm.$nextTick()
+        store.state = winnable()
+        await wrapper.vm.$nextTick()
+        expect(isAsking(wrapper)).toBe(true)
+      })
     })
 
     it('appears on mount for a game restored from localStorage that was already fully revealed when saved', async () => {
@@ -1516,14 +1555,63 @@ describe('GameBoard', () => {
     }
     const TABLEAU_Y = 200
 
-    describe('with the deck on the right', () => {
-      function drawnAt(wrapper: ReturnType<typeof mountAttachedBoard>['wrapper'], cardId: string) {
-        // The layer draws the cards in a fixed order: by suit, then rank.
-        const [suit, rank] = cardId.split('-') as [Suit, string]
-        const index = ['clubs', 'diamonds', 'hearts', 'spades'].indexOf(suit) * 13 + Number(rank) - 1
-        const style = wrapper.findAll('.card-wrapper')[index]!.attributes('style')
-        return Number(/translate\((\d+)px/.exec(style ?? '')![1])
+    function drawnAt(wrapper: ReturnType<typeof mountAttachedBoard>['wrapper'], cardId: string) {
+      // The layer draws the cards in a fixed order: by suit, then rank.
+      const [suit, rank] = cardId.split('-') as [Suit, string]
+      const index = ['clubs', 'diamonds', 'hearts', 'spades'].indexOf(suit) * 13 + Number(rank) - 1
+      const style = wrapper.findAll('.card-wrapper')[index]!.attributes('style')
+      return Number(/translate\((\d+)px/.exec(style ?? '')![1])
+    }
+
+    describe('with three cards drawn at a time', () => {
+      async function mountWithWaste(deckOnRight: boolean) {
+        const { wrapper, store } = mountAttachedBoard()
+        useSettingsStore().setDeckOnRight(deckOnRight)
+        store.state = emptyState({
+          drawCount: 3,
+          waste: [createCard('hearts', 9, true), createCard('clubs', 4, true), createCard('hearts', 13, true), createCard('clubs', 1, true)],
+          tableau: [[createCard('spades', 2, false), createCard('spades', 8, true)], [], [], [], [], [], []],
+        })
+        await wrapper.vm.$nextTick()
+        await wrapper.vm.$nextTick()
+        return { wrapper, store }
       }
+      const placesOf = (wrapper: ReturnType<typeof mountAttachedBoard>['wrapper']) =>
+        ['hearts-9', 'clubs-4', 'hearts-13', 'clubs-1'].map((id) => drawnAt(wrapper, id))
+
+      it.each([
+        [false, WASTE_X],
+        [true, 5 * PITCH - CARD_W],
+      ])('shows the last three side by side, the top one where it is tapped (deck on the right: %s)', async (deckOnRight, left) => {
+        const { wrapper } = await mountWithWaste(deckOnRight)
+        expect(placesOf(wrapper)).toEqual([left, left, left + CARD_W / 2, left + CARD_W])
+        const button = wrapper.get<HTMLElement>('[data-testid="card-clubs-1"]')
+        expect(button.element.style.translate).toBe(deckOnRight ? '' : 'calc(var(--card-width) * 1)')
+      })
+
+      it('reads out what else can be seen, but only the top card can be used', async () => {
+        const { wrapper, store } = await mountWithWaste(false)
+        const slot = wrapper.get('.waste-slot')
+        expect(slot.findAll('button').map((button) => button.attributes('aria-label'))).toEqual(['A of Clubs'])
+        expect(slot.get('.visually-hidden').text()).toBe('Under it: K of Hearts, 4 of Clubs')
+
+        store.state = { ...store.state, drawCount: undefined }
+        await wrapper.vm.$nextTick()
+        expect(slot.find('.visually-hidden').exists()).toBe(false)
+      })
+
+      it('moves up to the next card once the top one is played', async () => {
+        const { wrapper, store } = await mountWithWaste(false)
+        await drag(wrapper, 'card-clubs-1', { x: WASTE_X + CARD_W + 10, y: 10 }, { x: FOUNDATION_X.clubs + 10, y: 10 })
+
+        expect(store.state.foundations.clubs).toHaveLength(1)
+        expect(placesOf(wrapper).slice(0, 3)).toEqual([WASTE_X, WASTE_X + CARD_W / 2, WASTE_X + CARD_W])
+        expect(wrapper.get('.waste-slot').findAll('button')).toHaveLength(1)
+        expect(wrapper.get('.waste-slot button').attributes('aria-label')).toBe('K of Hearts')
+      })
+    })
+
+    describe('with the deck on the right', () => {
 
       it('moves the drawn cards along as soon as the setting changes', async () => {
         const { wrapper, store } = mountAttachedBoard()
@@ -2086,7 +2174,7 @@ describe('the win screen', () => {
 
     expect(isShown()).toBe(false)
     expect(store.state).toMatchObject({ status: 'playing', moveCount: 0 })
-    expect(store.statistics).toMatchObject({ wins: 1, losses: 0 })
+    expect(store.statistics[1]).toMatchObject({ wins: 1, losses: 0 })
     expect(document.activeElement?.getAttribute('data-testid')).toBe('stock-pile')
   })
 

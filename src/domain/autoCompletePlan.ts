@@ -1,5 +1,5 @@
 import { getCardColor, SUITS, type Card } from './cards'
-import type { GameState } from './deal'
+import { drawCountOf, type DrawCount, type GameState } from './deal'
 import type { MoveCommand } from './moves'
 
 export type PlannedAction = { type: 'stock' } | { type: 'move'; command: MoveCommand }
@@ -11,7 +11,7 @@ export type PlannedAction = { type: 'stock' } | { type: 'move'; command: MoveCom
 export const MAX_EXPANDED_POSITIONS = 4000
 
 // Fewest moves first; among equally short plans, fewest trips back through
-// the waste (each costs 100 points). A plan never needs anywhere near 64.
+// the waste (each costs points). A plan never needs anywhere near 64.
 const MOVE_COST = 64
 
 // The search visits thousands of positions, so it uses a compact form
@@ -20,6 +20,7 @@ const MOVE_COST = 64
 // is what comes before it). Its moves are replayed through applyMove by the
 // caller, which stays the only authority on what is legal.
 interface Position {
+  drawCount: DrawCount
   deck: number[]
   drawn: number
   columns: number[][]
@@ -57,21 +58,23 @@ function isSafeToSendUp(position: Position, card: number): boolean {
 
 /** A lower bound on the moves still needed — never an overestimate, or the
  * search could settle for a plan that isn't the shortest. */
-function movesStillNeeded({ deck, drawn, columns }: Position): number {
+function movesStillNeeded({ drawCount, deck, drawn, columns }: Position): number {
   // Every card goes up once, and every stock card is drawn once.
-  let moves = deck.length + (deck.length - drawn)
+  let moves = deck.length + Math.ceil((deck.length - drawn) / drawCount)
   for (const column of columns) moves += column.length
 
   // A waste card lying on a lower card of its own suit can't go up first,
-  // so it costs an extra move: a stop in the tableau, or being redrawn.
+  // so it costs an extra move: a stop in the tableau, or being redrawn,
+  // possibly together with others.
+  let blocked = 0
   const lowest = [14, 14, 14, 14]
   for (let i = 0; i < drawn; i++) {
     const suit = suitOf(deck[i]!)
     const rank = rankOf(deck[i]!)
-    if (lowest[suit]! < rank) moves += 1
+    if (lowest[suit]! < rank) blocked += 1
     else lowest[suit] = rank
   }
-  return moves
+  return moves + Math.ceil(blocked / drawCount)
 }
 
 function keyOf({ drawn, columns, up }: Position): string {
@@ -81,7 +84,7 @@ function keyOf({ drawn, columns, up }: Position): string {
 }
 
 function nextPositions(position: Position): Position[] {
-  const { deck, drawn, columns, up } = position
+  const { drawCount, deck, drawn, columns, up } = position
   const next: Position[] = []
   const add = (changes: Partial<Position>, action: PlannedAction, cost = MOVE_COST) => {
     next.push({ ...position, ...changes, cost: position.cost + cost, parent: position, action })
@@ -154,7 +157,7 @@ function nextPositions(position: Position): Position[] {
     }
   }
 
-  if (drawn < deck.length) add({ drawn: drawn + 1 }, { type: 'stock' })
+  if (drawn < deck.length) add({ drawn: Math.min(drawn + drawCount, deck.length) }, { type: 'stock' })
   else if (drawn > 0) add({ drawn: 0 }, { type: 'stock' }, MOVE_COST + 1)
 
   return next
@@ -176,6 +179,7 @@ export function planAutoComplete(
   maxExpanded: number = MAX_EXPANDED_POSITIONS,
 ): PlannedAction[] | null {
   const start: Position = {
+    drawCount: drawCountOf(state),
     // The stock is drawn from its end, so reversed it continues the waste.
     deck: [...state.waste, ...[...state.stock].reverse()].map(encode),
     drawn: state.waste.length,

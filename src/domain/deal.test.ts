@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SUITS } from './cards'
-import { createInitialGameState } from './deal'
+import { createInitialGameState, drawCountOf } from './deal'
 import { isCompleteUniqueDeck } from './invariants'
 
 function allCards(state: ReturnType<typeof createInitialGameState>) {
@@ -59,6 +59,14 @@ describe('createInitialGameState', () => {
     expect(state.shuffleVersion).toBe(1)
     expect(state.scoringVersion).toBe(1)
     expect(state.seed).toBe(42)
+  })
+
+  it('deals the same cards however many are drawn at a time', () => {
+    const { drawCount, ...rest } = createInitialGameState(7, 3)
+    expect(drawCount).toBe(3)
+    // Nothing is noted for one card, just as in the games saved before.
+    expect(createInitialGameState(7, 1)).toStrictEqual(rest)
+    expect([createInitialGameState(7, 3), createInitialGameState(7)].map(drawCountOf)).toEqual([3, 1])
   })
 
   it('is deterministic for the same seed', () => {

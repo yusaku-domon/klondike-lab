@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../testFixtures'
-import { createCard, RANKS, type Card } from './cards'
+import { createCard, RANKS, type Card, type Rank } from './cards'
 import { createInitialGameState, type GameState } from './deal'
 import { isCompleteUniqueDeck } from './invariants'
 import {
@@ -25,6 +25,22 @@ describe('drawFromStock', () => {
     expect(result.moveCount).toBe(1)
   })
 
+  it('turns over three cards at a time in a game that does, the last one on top', () => {
+    const stock = [2, 3, 4, 5].map((rank) => createCard('clubs', rank as Rank, false))
+    const state = emptyState({ drawCount: 3, stock, waste: [createCard('hearts', 9, true)] })
+
+    const result = drawFromStock(state)
+
+    expect(result.stock).toEqual([createCard('clubs', 2, false)])
+    expect(result.waste.map((card) => card.id)).toEqual(['hearts-9', 'clubs-5', 'clubs-4', 'clubs-3'])
+    expect(result.waste.every((card) => card.faceUp)).toBe(true)
+    expect(result.moveCount).toBe(1)
+
+    const last = drawFromStock(result) // fewer than three are left
+    expect(last.stock).toEqual([])
+    expect(last.waste.at(-1)).toEqual(createCard('clubs', 2, true))
+  })
+
   it('is a no-op when the stock is empty', () => {
     const state = emptyState()
     expect(drawFromStock(state)).toBe(state)
@@ -35,6 +51,17 @@ describe('recycleWaste', () => {
   it('is a no-op while the stock still has cards', () => {
     const state = emptyState({ stock: [createCard('clubs', 1, false)] })
     expect(recycleWaste(state)).toBe(state)
+  })
+
+  it('puts three-card draws back in the order they came from, for a smaller penalty', () => {
+    const stock = [2, 3, 4, 5, 6].map((rank) => createCard('clubs', rank as Rank, false))
+    const drawn = drawFromStock(drawFromStock(emptyState({ drawCount: 3, stock, score: 100 })))
+
+    const result = recycleWaste(drawn)
+
+    expect(result.stock).toEqual(stock)
+    expect(result.waste).toEqual([])
+    expect(result.score).toBe(80)
   })
 
   it('is a no-op when there is nothing to recycle', () => {

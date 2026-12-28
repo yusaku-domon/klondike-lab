@@ -7,7 +7,7 @@ const MARKS: Record<Suit, string> = { spades: '♠', hearts: '♥', diamonds: '�
 </script>
 
 <script setup lang="ts">
-defineProps<{ rankLabel: string; suit: Suit }>()
+defineProps<{ rankLabel: string; suit: Suit; halfCovered?: boolean }>()
 </script>
 
 <template>
@@ -17,6 +17,7 @@ defineProps<{ rankLabel: string; suit: Suit }>()
   <svg class="simple-face" viewBox="0 0 52 75.11" aria-hidden="true" focusable="false">
     <text class="rank" x="5.5" y="18">{{ rankLabel }}</text>
     <text class="mark-small" x="47" y="17.5">{{ MARKS[suit] }}</text>
+    <text v-if="halfCovered" class="mark-below" x="5.5" y="31">{{ MARKS[suit] }}</text>
     <text class="mark-large" x="26" y="61">{{ MARKS[suit] }}</text>
   </svg>
 </template>
@@ -39,6 +40,10 @@ defineProps<{ rankLabel: string; suit: Suit }>()
 .mark-small {
   font-size: 16px;
   text-anchor: end;
+}
+
+.mark-below {
+  font-size: 13px;
 }
 
 .mark-large {

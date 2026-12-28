@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_STATISTICS, type Statistics } from '../domain/statistics'
-import { loadStatistics, saveStatistics, STATISTICS_STORAGE_KEY } from './statisticsStorage'
+import { loadStatistics, saveStatistics, STATISTICS_STORAGE_KEYS } from './statisticsStorage'
 
 const some: Statistics = {
   wins: 3,
@@ -19,17 +19,30 @@ beforeEach(() => {
 
 describe('loadStatistics', () => {
   it('returns what was saved', () => {
-    expect(saveStatistics(some)).toBe(true)
-    expect(loadStatistics()).toEqual(some)
+    expect(saveStatistics(1, some)).toBe(true)
+    expect(loadStatistics(1)).toEqual(some)
   })
 
   it('returns empty statistics when nothing has been saved', () => {
-    expect(loadStatistics()).toEqual(EMPTY_STATISTICS)
+    expect(loadStatistics(1)).toEqual(EMPTY_STATISTICS)
   })
 
   it.each(['{not valid json', 'null', '7', '[]'])('returns empty statistics for %s', (raw) => {
-    localStorage.setItem(STATISTICS_STORAGE_KEY, raw)
-    expect(loadStatistics()).toEqual(EMPTY_STATISTICS)
+    localStorage.setItem(STATISTICS_STORAGE_KEYS[1], raw)
+    expect(loadStatistics(1)).toEqual(EMPTY_STATISTICS)
+  })
+
+  it('keeps the games with three cards at a time apart', () => {
+    saveStatistics(1, some)
+    expect(loadStatistics(3)).toEqual(EMPTY_STATISTICS)
+    saveStatistics(3, { ...EMPTY_STATISTICS, wins: 1 })
+    expect(loadStatistics(3).wins).toBe(1)
+    expect(loadStatistics(1)).toEqual(some)
+  })
+
+  it('still finds what was saved before there was a choice', () => {
+    localStorage.setItem('klondike-lab.statistics', JSON.stringify(some))
+    expect(loadStatistics(1)).toEqual(some)
   })
 
   // Years of results must not go because of one bad or missing number.
@@ -42,8 +55,8 @@ describe('loadStatistics', () => {
     // Not there yet in what earlier versions saved.
     ['fewestMoves', undefined, null],
   ])('replaces only %s when it is %s', (key, value, expected) => {
-    localStorage.setItem(STATISTICS_STORAGE_KEY, JSON.stringify({ ...some, [key]: value }))
-    expect(loadStatistics()).toEqual({ ...some, [key]: expected })
+    localStorage.setItem(STATISTICS_STORAGE_KEYS[1], JSON.stringify({ ...some, [key]: value }))
+    expect(loadStatistics(1)).toEqual({ ...some, [key]: expected })
   })
 })
 
@@ -52,7 +65,7 @@ describe('saveStatistics', () => {
     const broken = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota exceeded')
     })
-    expect(saveStatistics(some)).toBe(false)
+    expect(saveStatistics(1, some)).toBe(false)
     broken.mockRestore()
   })
 })

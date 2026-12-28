@@ -1,7 +1,8 @@
 import { planAutoComplete } from './autoCompletePlan'
-import type { GameState } from './deal'
+import { drawCountOf, type GameState } from './deal'
 import { applyMove, clickStock, type MoveCommand } from './moves'
 import { canPlaceOnFoundation } from './rules'
+import { hasWon } from './scoring'
 
 /**
  * True once every tableau card is face up — deliberately independent of
@@ -15,13 +16,38 @@ export function isFullyRevealed(state: GameState): boolean {
 }
 
 /**
- * Auto-complete is only offered once the board is fully revealed AND the
- * game is actually playing. From there every board can be won: the lowest
- * card left is always either on top of its column or somewhere in the
- * stock/waste, which can be cycled through without limit.
+ * Whether auto-complete can take this board to a win. Drawing one card at a
+ * time, that is every fully revealed one: the lowest card left is always
+ * either on top of its column or somewhere in the stock/waste, which can be
+ * cycled through without limit. Of three cards at a time only the last can be
+ * played, so there it takes a try: about one board in eight has no way to
+ * win, or none that is found soon enough.
  */
-export function canAutoComplete(state: GameState): boolean {
-  return state.status === 'playing' && isFullyRevealed(state)
+export function canFinish(state: GameState): boolean {
+  if (!isFullyRevealed(state)) return false
+  if (drawCountOf(state) === 1) return true
+  return hasWon((simpleSteps(state).at(-1) ?? state).foundations) || plannedSteps(state) !== null
+}
+
+/**
+ * canFinish for a board that is asked about again after every change. The
+ * clock changes the state each second without moving a card, and a board
+ * that can't be finished stays that way however often the player clicks
+ * through the stock: neither is worth another search.
+ */
+export function createFinishCheck(): (state: GameState) => boolean {
+  let last: { state: GameState; result: boolean } | null = null
+  return (state) => {
+    if (last) {
+      const { stock, waste, tableau, foundations, seed } = last.state
+      const isSameBoard = state.seed === seed && state.tableau === tableau && state.foundations === foundations
+      const isSameDeck = state.stock === stock && state.waste === waste
+      const hasSameCards = state.stock.length + state.waste.length === stock.length + waste.length
+      if (isSameBoard && (isSameDeck || (!last.result && hasSameCards))) return last.result
+    }
+    last = { state, result: canFinish(state) }
+    return last.result
+  }
 }
 
 function findNextFoundationMove(state: GameState): MoveCommand | null {
@@ -74,8 +100,10 @@ function plannedSteps(state: GameState): GameState[] | null {
  * (or behind other undrawn stock cards). clickStock (draw, or recycle-then-
  * redraw once the stock runs out) is the only way to bring each of those
  * cards to the top in turn, so this interleaves that cycling with
- * foundation checks until nothing is left to draw. (It also stops after a
- * full lap without progress, which a real game can't get to.)
+ * foundation checks until nothing is left to draw. It also stops after
+ * a full lap without progress, which can only happen with three cards at a
+ * time. (Such a lap can take the rest of this one first: turning the waste
+ * back over changes which cards come up last of three.)
  */
 function simpleSteps(state: GameState): GameState[] {
   const steps: GameState[] = []
@@ -109,7 +137,7 @@ function simpleSteps(state: GameState): GameState[] {
 
 /**
  * Finishes the game in the fewest moves, scored by the normal rules like
- * any other moves.
+ * any other moves. Only for a board that canFinish.
  *
  * Returns every intermediate state along the way (one entry per atomic
  * foundation move or stock click), not just the final result, so a caller

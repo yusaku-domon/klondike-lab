@@ -23,13 +23,23 @@ export interface GameState {
   /** Set when the player had already played this deal. Optional, so that
    * games saved before it existed stay valid. */
   replayed?: boolean
+  /** Missing when the deck is turned over one card at a time, as in every
+   * game saved before it existed. */
+  drawCount?: 3
   /** The day whose daily deal this is; missing for every other game. */
   daily?: Day
 }
 
+export const DRAW_COUNTS = [1, 3] as const
+
+/** How many cards a click on the deck turns over. */
+export type DrawCount = (typeof DRAW_COUNTS)[number]
+
+export const drawCountOf = (state: GameState): DrawCount => state.drawCount ?? 1
+
 const TABLEAU_COLUMN_COUNT = 7
 
-export function createInitialGameState(seed: ShuffleSeed): GameState {
+export function createInitialGameState(seed: ShuffleSeed, drawCount: DrawCount = 1): GameState {
   const shuffled = shuffleDeck(createStandardDeck(), seed)
   let cursor = 0
 
@@ -64,5 +74,6 @@ export function createInitialGameState(seed: ShuffleSeed): GameState {
     elapsedSeconds: 0,
     status: 'playing',
     moveCount: 0,
+    ...(drawCount === 3 && { drawCount }),
   }
 }
