@@ -1,6 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isProvenWinnable } from '../../scripts/solver'
-import { addWonDay, bestStreak, currentStreak, dailySeed, dayOf, isDay, streakEndingOn } from './dailyDeal'
+import {
+  addDays,
+  addMonths,
+  addWonDay,
+  bestStreak,
+  currentStreak,
+  dailySeed,
+  dayOf,
+  daysOfMonth,
+  FIRST_DAILY_DAY,
+  isDay,
+  isMonthComplete,
+  streakEndingOn,
+  weekdayOf,
+} from './dailyDeal'
 import { DAILY_DEAL_OFFSETS } from './dailyDealOffsets'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -89,5 +103,47 @@ describe('streaks', () => {
   it('remembers the best', () => {
     expect(bestStreak([])).toBe(0)
     expect(bestStreak(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-10', '2026-12-11'])).toBe(3)
+  })
+})
+
+describe('the calendar', () => {
+  it('starts with a whole month, so that the first one can be completed', () => {
+    expect(isDay(FIRST_DAILY_DAY)).toBe(true)
+    expect(FIRST_DAILY_DAY.slice(8)).toBe('01')
+  })
+
+  it.each([
+    ['2026-12', 31],
+    ['2027-02', 28],
+    ['2028-02', 29],
+    ['2027-04', 30],
+  ])('knows the days of %s', (month, length) => {
+    const days = daysOfMonth(month)
+    expect(days).toHaveLength(length)
+    expect(days[0]).toBe(`${month}-01`)
+    expect(days.at(-1)).toBe(`${month}-${length}`)
+    expect(days.every(isDay)).toBe(true)
+  })
+
+  it('knows the weekday, wherever the player is', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    expect(['2026-12-27', '2026-12-28', '2027-01-02'].map(weekdayOf)).toEqual([0, 1, 6])
+  })
+
+  it('goes from day to day and from month to month', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2027-03-01', -7)).toBe('2027-02-22')
+    expect(addMonths('2026-12', 1)).toBe('2027-01')
+    expect(addMonths('2027-01', -1)).toBe('2026-12')
+    expect(addMonths('2027-10', -1)).toBe('2027-09')
+  })
+
+  it('calls a month complete once every day of it was won, on the day or later', () => {
+    const days = daysOfMonth('2026-12')
+    expect(isMonthComplete('2026-12', days, [])).toBe(true)
+    expect(isMonthComplete('2026-12', days.slice(10), days.slice(0, 10))).toBe(true)
+    expect(isMonthComplete('2026-12', days.slice(1), [])).toBe(false)
+    expect(isMonthComplete('2026-12', days.slice(0, -1), ['2027-01-31'])).toBe(false)
+    expect(isMonthComplete('2027-01', days, [])).toBe(false)
   })
 })

@@ -28,6 +28,8 @@ export interface GameState {
   drawCount?: 3
   /** The day whose daily deal this is; missing for every other game. */
   daily?: Day
+  /** Set when that day was already over as the game started. */
+  dailyLate?: true
 }
 
 export const DRAW_COUNTS = [1, 3] as const

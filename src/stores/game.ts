@@ -9,8 +9,11 @@ import {
   currentStreak,
   dailySeed,
   dayOf,
+  isMonthComplete,
+  monthOf,
   streakEndingOn,
   type Day,
+  type Month,
 } from '../domain/dailyDeal'
 import { createInitialGameState, DRAW_COUNTS, drawCountOf, type DrawCount, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
@@ -18,7 +21,12 @@ import type { ShuffleSeed } from '../domain/shuffle'
 import { addGame, hasPlayed, type GameHistory } from '../domain/gameHistory'
 import { randomWinnableSeed } from '../domain/winnableDeals'
 import { addLoss, addWin, newRecords as recordsBeatenBy, type RecordName, type Statistics } from '../domain/statistics'
-import { DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from '../persistence/dailyDealStorage'
+import {
+  DAILY_DEAL_STORAGE_KEY,
+  LATE_DAILY_DEAL_STORAGE_KEY,
+  loadWonDays,
+  saveWonDays,
+} from '../persistence/dailyDealStorage'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
 import { GAME_HISTORY_STORAGE_KEYS, loadGameHistory, saveGameHistory } from '../persistence/gameHistoryStorage'
 import {
@@ -79,21 +87,33 @@ export const useGameStore = defineStore('game', () => {
   /** The records that the win on the board has beaten. */
   const newRecords = shallowRef<readonly RecordName[]>([])
 
-  /** The days whose daily deal was won. */
+  /** The days whose daily deal was won in a game started that day. */
   const wonDays = shallowRef<Day[]>(loadWonDays())
+  /** The days whose daily deal was only won in a game started later. They
+   * count for the calendar, not for the streaks. */
+  const lateDays = shallowRef<Day[]>(loadWonDays(LATE_DAILY_DEAL_STORAGE_KEY))
+  /** The month that the win on the board has completed. */
+  const completedMonth = shallowRef<Month>()
   /** As of the last look at the clock: see refreshToday(). */
   const today = shallowRef(dayOf(new Date()))
   const isDailyWon = computed(() => wonDays.value.includes(today.value))
-  const isPlayingDaily = computed(() => state.value.daily === today.value && state.value.status !== 'won')
+  /** The day whose daily deal is on the board, not won yet. */
+  const playingDaily = computed(() => (state.value.status === 'won' ? undefined : state.value.daily))
   const dailyStreak = computed(() => currentStreak(wonDays.value, today.value))
   const bestDailyStreak = computed(() => bestStreak(wonDays.value))
   /** The streak that the win on the board has made or extended; 0 if it
-   * isn't the win of a daily deal. */
+   * isn't the win of a daily deal, or came too late for one. */
   const wonDailyStreak = computed(() => {
-    const { status, daily } = state.value
-    if (status !== 'won' || daily === undefined) return 0
+    const { status, daily, dailyLate } = state.value
+    if (status !== 'won' || daily === undefined || dailyLate) return 0
     // The board shows the win a moment before auto-complete records it.
     return streakEndingOn(addWonDay(wonDays.value, daily), daily)
+  })
+
+  /** The earlier day whose daily deal the win on the board is of. */
+  const wonLateDay = computed(() => {
+    const { status, daily, dailyLate } = state.value
+    return status === 'won' && dailyLate ? daily : undefined
   })
 
   /** For when the player comes back or opens a menu: the page can stay open
@@ -241,6 +261,7 @@ export const useGameStore = defineStore('game', () => {
       history.value = []
       redoHistory.value = []
       newRecords.value = []
+      completedMonth.value = undefined
       clearAnimationLock()
       gameEpoch.value += 1
     }
@@ -311,11 +332,9 @@ export const useGameStore = defineStore('game', () => {
     statistics.value = { ...statistics.value, [drawCount]: after }
     saveStatistics(drawCount, after)
 
-    const { seed, score, elapsedSeconds, moveCount, replayed, daily } = state.value
-    if (result === 'win' && daily !== undefined) {
-      wonDays.value = addWonDay(loadWonDays(), daily)
-      saveWonDays(wonDays.value)
-    }
+    completedMonth.value = result === 'win' ? recordDailyWin(state.value) : undefined
+
+    const { seed, score, elapsedSeconds, moveCount, replayed } = state.value
     const games = addGame(
       loadGameHistory(drawCount, before),
       { result, endedAt: Date.now(), seed, score, seconds: elapsedSeconds, moves: moveCount },
@@ -323,6 +342,24 @@ export const useGameStore = defineStore('game', () => {
     )
     gameHistory.value = { ...gameHistory.value, [drawCount]: games }
     saveGameHistory(drawCount, games)
+  }
+
+  /** Returns the month that this win completes, if any. */
+  function recordDailyWin({ daily, dailyLate }: GameState): Month | undefined {
+    if (daily === undefined) return undefined
+    wonDays.value = loadWonDays()
+    lateDays.value = loadWonDays(LATE_DAILY_DEAL_STORAGE_KEY)
+    const month = monthOf(daily)
+    const isComplete = () => isMonthComplete(month, wonDays.value, lateDays.value)
+    const wasComplete = isComplete()
+    if (!dailyLate) {
+      wonDays.value = addWonDay(wonDays.value, daily)
+      saveWonDays(wonDays.value)
+    } else if (!wonDays.value.includes(daily)) {
+      lateDays.value = addWonDay(lateDays.value, daily)
+      saveWonDays(lateDays.value, LATE_DAILY_DEAL_STORAGE_KEY)
+    }
+    return !wasComplete && isComplete() ? month : undefined
   }
 
   function applyIfChanged(next: GameState): boolean {
@@ -350,15 +387,19 @@ export const useGameStore = defineStore('game', () => {
     if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
   }
 
-  function deal(seed: ShuffleSeed, drawCount: DrawCount, replayed: boolean, daily: Day | undefined) {
+  type DailyDeal = Pick<GameState, 'daily' | 'dailyLate'>
+
+  function deal(seed: ShuffleSeed, drawCount: DrawCount, replayed: boolean, { daily, dailyLate }: DailyDeal) {
     state.value = {
       ...createInitialGameState(seed, drawCount),
       ...(replayed && { replayed }),
       ...(daily !== undefined && { daily }),
+      ...(dailyLate && { dailyLate }),
     }
     history.value = []
     redoHistory.value = []
     newRecords.value = []
+    completedMonth.value = undefined
     isPausedForDialog = false
     restoreFailed.value = false
     persist()
@@ -398,14 +439,16 @@ export const useGameStore = defineStore('game', () => {
     leaveFor(seed)
   }
 
-  /** Today's deal, or back to it if it is on the board already. */
-  function playDailyDeal() {
+  /** The deal of that day, today unless given, or back to it if it is on the
+   * board already. */
+  function playDailyDeal(day?: Day) {
     refreshToday()
-    if (isPlayingDaily.value) resume()
-    else leaveFor(dailySeed(today.value), today.value)
+    const daily = day ?? today.value
+    if (playingDaily.value === daily) resume()
+    else leaveFor(dailySeed(daily), daily < today.value ? { daily, dailyLate: true } : { daily })
   }
 
-  function leaveFor(seed: ShuffleSeed, daily?: Day) {
+  function leaveFor(seed: ShuffleSeed, dailyDeal: DailyDeal = {}) {
     recordMissedWin()
     // Moving on from an unfinished game is a loss — but only once it was
     // actually touched: a reroll before making a single move is just
@@ -413,7 +456,7 @@ export const useGameStore = defineStore('game', () => {
     if (hasUnfinishedProgress.value) recordResult('lose')
     // Copied from one of the lists, most likely: a deal the player has seen.
     // A daily deal is the same game for everyone, whatever the settings.
-    deal(seed, daily === undefined ? chosenDrawCount() : 1, isInLists(seed), daily)
+    deal(seed, dailyDeal.daily === undefined ? chosenDrawCount() : 1, isInLists(seed), dailyDeal)
   }
 
   /** The same deal from the beginning. Not a loss: the player is still
@@ -421,8 +464,8 @@ export const useGameStore = defineStore('game', () => {
    * the same reason a daily deal stays one, even after its day. */
   function restart() {
     recordMissedWin()
-    const { seed, replayed, daily } = state.value
-    deal(seed, drawCountOf(state.value), hasStarted.value || replayed === true, daily)
+    const { seed, replayed } = state.value
+    deal(seed, drawCountOf(state.value), hasStarted.value || replayed === true, state.value)
   }
 
   function clickStock() {
@@ -619,6 +662,7 @@ export const useGameStore = defineStore('game', () => {
     if (event.key === STORAGE_KEY) adoptNewerSave()
     if (event.key === SEED_HISTORY_STORAGE_KEY) seedHistory.value = loadSeedHistory()
     if (event.key === DAILY_DEAL_STORAGE_KEY) wonDays.value = loadWonDays()
+    if (event.key === LATE_DAILY_DEAL_STORAGE_KEY) lateDays.value = loadWonDays(LATE_DAILY_DEAL_STORAGE_KEY)
     for (const count of DRAW_COUNTS) {
       if (event.key === STATISTICS_STORAGE_KEYS[count]) {
         statistics.value = { ...statistics.value, [count]: loadStatistics(count) }
@@ -675,12 +719,15 @@ export const useGameStore = defineStore('game', () => {
     gameHistory,
     newRecords,
     wonDays,
+    lateDays,
+    completedMonth,
     today,
     isDailyWon,
-    isPlayingDaily,
+    playingDaily,
     dailyStreak,
     bestDailyStreak,
     wonDailyStreak,
+    wonLateDay,
     refreshToday,
     saveFailed,
     restoreFailed,

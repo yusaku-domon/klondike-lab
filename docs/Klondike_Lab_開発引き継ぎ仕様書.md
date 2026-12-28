@@ -42,7 +42,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
 | クリアできる配札だけを配る設定（Winnable Deals） | 8、12 |
 | 3枚めくり（Draw 3 Cards） | 3.2、3.8、8、12 |
-| 今日の配札（Daily Deal） | 8 |
+| 今日の配札（Daily Deal）とカレンダー | 8 |
 | 遊び方の説明（How to Play）、はじめての人向けの練習（Practice） | 12 |
 | プライバシーとライセンスの表示（About） | 12 |
 
@@ -271,6 +271,7 @@ interface GameState {
   replayed?: boolean      // 一度遊んだ配札かどうか（8章）
   drawCount?: 3           // 3枚めくりのゲーム。1枚めくりでは省く
   daily?: string          // 今日の配札なら、その日付（例: "2026-12-28"。8章）
+  dailyLate?: true        // その日が過ぎてから始めたゲーム
 }
 ```
 
@@ -300,7 +301,7 @@ src/
     deck.ts            52枚の生成
     shuffle.ts         シード固定シャッフル
     deal.ts            GameStateと初期配置
-    dailyDeal.ts       今日の配札のseed、日付、連続日数
+    dailyDeal.ts       今日の配札のseed、日付、連続日数、カレンダーの計算
     dailyDealOffsets.ts  今日の配札に使う、クリアできると確かめた配札の一覧（自動生成）
     winnableDeals.ts   New Gameで配る、クリアできる配札の選び方
     winnableDealsList.ts / winnableDealsDraw3.ts  クリアできると確かめた配札の一覧（1枚めくり用と3枚めくり用。自動生成）
@@ -324,7 +325,7 @@ src/
     seedHistoryStorage.ts  シード履歴
     statisticsStorage.ts   通算の成績
     gameHistoryStorage.ts  過去のゲームの一覧
-    dailyDealStorage.ts    今日の配札をクリアした日付
+    dailyDealStorage.ts    今日の配札をクリアした日付（その日の分と、あとからの分）
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
@@ -349,7 +350,7 @@ src/
     AppIcon.vue / SuitIcon.vue  操作アイコンとカードのマーク（SVG）
     menuItem.ts            2つのメニューで共有する項目の型
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue / AboutModal.vue
-    DailyDealModal.vue     今日の配札の開始と連続日数
+    DailyDealModal.vue     今日の配札の開始、連続日数、カレンダー
     GuideDialog.vue        How to PlayとAboutの枠
     ChoiceSwitch.vue       並んだ選択肢から1つを選ぶ切り替え
     LanguageSwitch.vue     英語と日本語の切り替え
@@ -364,6 +365,7 @@ src/
   style.css            色、寸法、重なり順の変数と、複数の部品で共有する見た目
   animationTiming.ts   アニメーション時間の定数
   formatElapsed.ts     経過時間の表示形式
+  formatDay.ts         日付の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
   aboutText.ts         Aboutの文章（英語と日本語）
   practiceText.ts      練習の文章（英語と日本語）
@@ -463,11 +465,21 @@ New Gameは、クリアできると確かめた配札だけを配る。設定の
 - 日付は端末の時刻の午前0時で変わる。端末の日付を変えれば先の日の配札も遊べるが、順位を競わないため対策しない
 - クリアは、始めた日のものとして数える。0時を過ぎてからクリアしても、Restartでやり直してからクリアしてもよい。New GameやSeedからの開始で別のゲームに移ると、その回は終わる
 - Seedモーダルから同じseedを入力したゲームは、今日の配札とはみなさない
-- ダイアログには、日付、今日クリアしたかどうか、現在の連続日数、最長の連続日数を表示する。ボタンは、未着手ならPlay、途中ならContinue（一時停止中なら再開する）、クリア済みならPlay Againとする。ほかのゲームの途中なら、New Gameと同じ確認を出す
+- ダイアログには、現在の連続日数、最長の連続日数、カレンダー、選んでいる日とその日をクリアしたかどうかを表示する。ボタンは、未着手ならPlay、途中ならContinue（一時停止中なら再開する）、クリア済みならPlay Againとする。ほかのゲームの途中なら、New Gameと同じ確認を出す
 - 現在の連続日数は、今日の分が未クリアでも昨日までの分を表示する。1日も空けずに続けた日数で、1日空くと0に戻る。同じ日を何度クリアしても1日と数える
 - 今日の分が未クリアの間は、メニューのDaily Dealに印を付け、読み上げでは「not cleared yet」と伝える
-- クリア画面に「Daily Deal cleared」と表示し、2日以上続いていれば日数も表示する
+- クリア画面に「Daily Deal cleared」と表示し、2日以上続いていれば日数も表示する。過去の日の配札なら「Daily Deal of December 14 cleared」のように日付を表示する
 - 勝敗履歴と通算の成績には、普段のゲームと同じ条件で記録する。通算の成績の連勝と、今日の配札の連続日数は別のもの
+
+#### カレンダー
+
+- 開いたときは今日を選んでおく。日付を押すとその日を選ぶだけで、始めるのはPlay。押し間違いで進行中のゲームを失わないため
+- 過去の日の配札も遊べる。さかのぼれるのは2026年12月1日まで（`FIRST_DAILY_DAY`）。Daily Dealを公開した月を、ほかの月と同じようにそろえられるようにするため。先の日は選べない
+- その日に始めたゲームでのクリアは塗りつぶした丸、日が過ぎてから始めたゲームでのクリアは輪だけの丸で示す。後者は連続日数に数えない。始めた日で決めるので、0時をまたいでクリアしたゲームはその日の分になる
+- その日のうちにクリアした日を、あとからもう一度クリアしても、印は変わらない
+- 1か月のすべての日をクリアすると、月の名前の横にトロフィーを表示する。あとからクリアした日も数える。逃した日を取り返せるようにして、毎日遊ぶことを急かさないため。同じ理由で、そろっていない月には、空のトロフィーも残り日数も表示しない
+- 月をそろえたクリアでは、クリア画面にも「December complete」と表示する。すでにそろっている月では表示しない
+- トロフィーは保存せず、クリアした日付から計算する
 
 ### 勝敗履歴
 
@@ -537,6 +549,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.statisticsDraw3`、`klondike-lab.gameHistoryDraw3` | 3枚めくりの成績とゲームの一覧。形は上の2つと同じ |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
+| `klondike-lab.lateDailyDeal` | `{ wonDays: string[] }`。日が過ぎてから始めたゲームでクリアした日付。上のキーと分けるのは、更新前の版を開いたままのタブが上のキーを書き直しても、消えないようにするため |
 | `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
@@ -656,6 +669,8 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
   - 「Close」か`Esc`で閉じ、組札がそろった盤面を見せる。閉じたことは保存せず、再読込するともう一度表示する。アプリやタブそのものは終了しない（Webページからは閉じられず、iOSでもアプリが自分で終了しないよう求められているため）
   - 最後のカードが置かれ終わるまで、どちらも反応しない。盤面のカードに向けたタップで、現れたばかりのボタンを押さないようにするため
 - メニューから開くモーダルは、見出しと閉じるボタンを固定し、中身だけをスクロールする。下のほうの項目を変えたあとも、上に戻らずに閉じられるようにするため。`src/style.css`の`.modal-card--scroll`、`.modal-header`、`.modal-body`を使う。横向きのスマートフォンでは、中身を広く見せるために見出しの余白を狭くする
+- Daily Dealでは、選んでいる日とPlayも下に固定する（`.modal-footer`）。小さい画面でも、スクロールせずに今日の配札を始められるようにするため。横向きのスマートフォンでは、日付とPlayを1行に並べる
+- Daily Dealのカレンダーは、どの月でも6週分の高さを取る。月を変えるたびにダイアログの高さが変わると、前後の月へのボタンが指の下からずれるため。Tabでは日付のうち1つだけに止まり、矢印キーで日を移る
   - 暗くした背景をタップしても閉じない。誤って触れやすいため
 - 経過時間は、ヘッダーでもクリア時でも「分:秒」（例: 12:34）、60分以上は「時:分:秒」（例: 1:15:00）で表示する。整形は`formatElapsed()`に集約する
 - 使用できない操作はdisabledにする。スマートフォンの自動完了ボタンは非表示にする
@@ -766,7 +781,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1096件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で63ファイル、1137件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

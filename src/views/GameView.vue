@@ -23,6 +23,7 @@ import { useGameSounds } from '../composables/useGameSounds'
 import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { usePageColor } from '../composables/usePageColor'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
+import type { Day } from '../domain/dailyDeal'
 import { PRACTICE_TEXT } from '../practiceText'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
@@ -79,8 +80,8 @@ function restart() {
   closeSidebar()
 }
 
-function playDailyDeal() {
-  store.playDailyDeal()
+function playDailyDeal(day: Day) {
+  store.playDailyDeal(day)
   closeSidebar()
 }
 

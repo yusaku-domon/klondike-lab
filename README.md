@@ -12,7 +12,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Undo, pause/resume (it also pauses by itself when you leave the game or open Settings and the like), and auto-complete once the board is fully revealed
 - Optional move-navigation hints highlighting legal destinations for the current selection
 - One-Tap Move — a card with only one place to go moves there at the first tap; off until you turn it on
-- Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; works offline
+- Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; a calendar shows the days you cleared, lets you play the ones you missed, and puts a trophy on a month with every day cleared; works offline
 - Winnable Deals — New Game only deals what is known to be winnable, from a list of about 16,000 deals checked in advance; turn it off in Settings for any deal at all
 - Draw 3 Cards — for a harder game, turn over three cards at a time; it has winnable deals, scoring, and statistics of its own. Off until you turn it on in Settings
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)

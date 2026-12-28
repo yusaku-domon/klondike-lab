@@ -2273,6 +2273,24 @@ describe('the win of a daily deal', () => {
     expect(wrapper.get('.daily-win').text()).toBe(text)
   })
 
+  it('names the day if it was an earlier one', async () => {
+    const { wrapper, store } = mountBoard()
+    store.wonDays = ['2026-12-13']
+    store.state = { ...won('2026-12-14'), dailyLate: true }
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.daily-win').text()).toBe('Daily Deal of December 14 cleared')
+    expect(wrapper.find('.month-complete').exists()).toBe(false)
+  })
+
+  it('says so when it completes a month', async () => {
+    const { wrapper, store } = mountBoard()
+    store.state = won('2026-12-31')
+    store.completedMonth = '2026-12'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.month-complete').text()).toBe('December complete')
+    expect(wrapper.find('.month-complete [data-icon="trophy"]').exists()).toBe(true)
+  })
+
   it('is not mentioned after any other win', async () => {
     const { wrapper, store } = mountBoard()
     store.state = won()

@@ -560,6 +560,13 @@ input {
   outline: none;
 }
 
+/* For the one action that has to stay in sight while the body scrolls. */
+.modal-footer {
+  flex: none;
+  padding: 0.625rem 1.5rem 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
 /* Inside the card, which cuts off anything drawn outside it. */
 .modal-body:focus-visible {
   border-radius: 0 0 1.75rem 1.75rem;
@@ -571,6 +578,10 @@ input {
 @media (max-height: 430px) {
   .modal-card--scroll {
     --header-space: 0.25rem;
+  }
+
+  .modal-footer {
+    padding-block: 0.5rem;
   }
 }
 

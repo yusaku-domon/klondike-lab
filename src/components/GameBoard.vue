@@ -12,6 +12,7 @@ import { getLegalDestinations, getMovingCards, recycledCardCount, type MoveComma
 import { isSamePileTarget, isSelectable, resolveClick, type ClickTarget } from '../domain/selection'
 import { isDialogOpen, useDialogFocus } from '../composables/useDialogFocus'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
+import { formatDay } from '../formatDay'
 import { formatElapsed } from '../formatElapsed'
 import type { Shortcut } from '../keyboardShortcuts'
 import { useGameStore } from '../stores/game'
@@ -30,6 +31,7 @@ import {
   type SlotLayout,
 } from './boardLayout'
 import type { BoardGame } from './boardGame'
+import AppIcon from './AppIcon.vue'
 import CardAnimationLayer from './CardAnimationLayer.vue'
 import FoundationPile from './FoundationPile.vue'
 import StockPile from './StockPile.vue'
@@ -880,6 +882,13 @@ defineExpose({ held })
         <p v-if="store.wonDailyStreak > 0" class="daily-win">
           Daily Deal cleared<template v-if="store.wonDailyStreak > 1">, {{ store.wonDailyStreak }} days in a row</template>
         </p>
+        <p v-else-if="store.wonLateDay" class="daily-win">
+          Daily Deal of {{ formatDay(store.wonLateDay, { month: 'long', day: 'numeric' }) }} cleared
+        </p>
+        <p v-if="store.completedMonth" class="month-complete">
+          <AppIcon name="trophy" />
+          {{ formatDay(`${store.completedMonth}-01`, { month: 'long' }) }} complete
+        </p>
         <dl id="win-stats" class="win-stats">
           <div>
             <dt>Score</dt>
@@ -1011,6 +1020,15 @@ defineExpose({ held })
 .daily-win {
   font-weight: 600;
   text-wrap: balance;
+  line-height: 1.4;
+}
+
+.month-complete {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-selected);
+  font-weight: 600;
   line-height: 1.4;
 }
 

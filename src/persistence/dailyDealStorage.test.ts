@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from './dailyDealStorage'
+import { DAILY_DEAL_STORAGE_KEY, LATE_DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from './dailyDealStorage'
 
 beforeEach(() => localStorage.clear())
 
@@ -19,6 +19,15 @@ describe('the won days', () => {
     const wonDays = ['2026-12-29', 'yesterday', '2026-12-28', 5, '2026-02-30', '2026-12-28']
     localStorage.setItem(DAILY_DEAL_STORAGE_KEY, JSON.stringify({ wonDays }))
     expect(loadWonDays()).toEqual(['2026-12-28', '2026-12-29'])
+  })
+
+  // A tab that still runs an older version writes the first key as a whole.
+  it('are kept apart from those won later', () => {
+    saveWonDays(['2026-12-28'])
+    saveWonDays(['2026-12-05'], LATE_DAILY_DEAL_STORAGE_KEY)
+    expect(loadWonDays()).toEqual(['2026-12-28'])
+    expect(loadWonDays(LATE_DAILY_DEAL_STORAGE_KEY)).toEqual(['2026-12-05'])
+    expect(localStorage.getItem(DAILY_DEAL_STORAGE_KEY)).toBe('{"wonDays":["2026-12-28"]}')
   })
 
   it('reports a failed save instead of throwing', () => {

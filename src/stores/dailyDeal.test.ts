@@ -3,9 +3,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { createCard, RANKS, type Suit } from '../domain/cards'
-import { dailySeed } from '../domain/dailyDeal'
-import type { GameState } from '../domain/deal'
-import { DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from '../persistence/dailyDealStorage'
+import { dailySeed, daysOfMonth } from '../domain/dailyDeal'
+import { createInitialGameState, type GameState } from '../domain/deal'
+import {
+  DAILY_DEAL_STORAGE_KEY,
+  LATE_DAILY_DEAL_STORAGE_KEY,
+  loadWonDays,
+  saveWonDays,
+} from '../persistence/dailyDealStorage'
 import { loadGame } from '../persistence/gameStorage'
 import { useGameStore } from './game'
 
@@ -53,7 +58,8 @@ describe('the daily deal', () => {
     store.playDailyDeal()
     expect(store.state.seed).toBe(dailySeed('2026-12-28'))
     expect(store.state.daily).toBe('2026-12-28')
-    expect(store.isPlayingDaily).toBe(true)
+    expect(store.state.dailyLate).toBeUndefined()
+    expect(store.playingDaily).toBe('2026-12-28')
     const saved = loadGame()
     expect(saved.status === 'restored' && saved.state.daily).toBe('2026-12-28')
   })
@@ -95,7 +101,7 @@ describe('the daily deal', () => {
     expect(store.wonDays).toEqual(['2026-12-28'])
     expect(loadWonDays()).toEqual(['2026-12-28'])
     expect(store.isDailyWon).toBe(true)
-    expect(store.isPlayingDaily).toBe(false)
+    expect(store.playingDaily).toBeUndefined()
     expect(store.statistics[1]).toMatchObject({ wins: 1, fewestMoves: 91 })
   })
 
@@ -137,7 +143,6 @@ describe('the daily deal', () => {
     store.clickStock()
     at(29, 0, 1)
     store.refreshToday()
-    expect(store.isPlayingDaily).toBe(false)
     win(store)
     expect(store.wonDays).toEqual(['2026-12-28'])
     expect(store.isDailyWon).toBe(false)
@@ -189,5 +194,161 @@ describe('the daily deal', () => {
     raw.state.daily = daily
     localStorage.setItem('klondike-lab.game', JSON.stringify(raw))
     expect(loadGame().status).toBe('invalid')
+  })
+})
+
+describe('the daily deal of an earlier day', () => {
+  const LATE = LATE_DAILY_DEAL_STORAGE_KEY
+
+  it('is the same deal as on its day, always with one card at a time', () => {
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-14')
+    expect(store.state).toMatchObject({ seed: dailySeed('2026-12-14'), daily: '2026-12-14', dailyLate: true })
+    expect(store.playingDaily).toBe('2026-12-14')
+    const saved = loadGame()
+    expect(saved.status === 'restored' && saved.state.dailyLate).toBe(true)
+  })
+
+  it('is marked as won later and leaves the streaks alone', () => {
+    saveWonDays(['2026-12-25', '2026-12-27'])
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-26')
+    win(store)
+    expect(store.lateDays).toEqual(['2026-12-26'])
+    expect(loadWonDays(LATE)).toEqual(['2026-12-26'])
+    expect(store.wonDays).toEqual(['2026-12-25', '2026-12-27'])
+    expect([store.dailyStreak, store.bestDailyStreak, store.wonDailyStreak]).toEqual([1, 1, 0])
+    expect(store.wonLateDay).toBe('2026-12-26')
+    expect(store.isDailyWon).toBe(false)
+    expect(store.statistics[1].wins).toBe(1)
+  })
+
+  it('changes nothing if the day was won in time', () => {
+    saveWonDays(['2026-12-27'])
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-27')
+    win(store)
+    expect(store.wonDays).toEqual(['2026-12-27'])
+    expect(store.lateDays).toEqual([])
+    expect(loadWonDays(LATE)).toEqual([])
+  })
+
+  it('stays late after a restart and after undoing', () => {
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-14')
+    store.clickStock()
+    store.undo()
+    expect(store.state.dailyLate).toBe(true)
+    store.restart()
+    expect(store.state).toMatchObject({ daily: '2026-12-14', dailyLate: true })
+    win(store)
+    expect(store.lateDays).toEqual(['2026-12-14'])
+  })
+
+  it("is over once another day's deal starts", () => {
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-14')
+    store.playDailyDeal('2026-12-28')
+    expect(store.state.daily).toBe('2026-12-28')
+    expect(store.state.dailyLate).toBeUndefined()
+    store.playDailyDeal('2026-12-14')
+    store.newGame(5)
+    expect(store.state.dailyLate).toBeUndefined()
+  })
+
+  it('goes on with a game that was started on its day', () => {
+    const store = useGameStore()
+    store.playDailyDeal()
+    store.clickStock()
+    at(29)
+    store.refreshToday()
+    store.playDailyDeal('2026-12-28')
+    expect(store.state.moveCount).toBe(1)
+    win(store)
+    expect(store.wonDays).toEqual(['2026-12-28'])
+    expect(store.lateDays).toEqual([])
+  })
+
+  // The dialog was open past midnight: the day it shows is the day dealt.
+  it('is dealt late if its day ended just before', () => {
+    const store = useGameStore()
+    at(29, 0, 0)
+    store.playDailyDeal('2026-12-28')
+    expect(store.state).toMatchObject({ daily: '2026-12-28', dailyLate: true })
+    expect(store.today).toBe('2026-12-29')
+  })
+
+  it('takes over what another tab has won, and never loses it', () => {
+    const store = useGameStore()
+    saveWonDays(['2026-12-02'], LATE)
+    window.dispatchEvent(new StorageEvent('storage', { key: LATE }))
+    expect(store.lateDays).toEqual(['2026-12-02'])
+
+    saveWonDays(['2026-12-02', '2026-12-03'], LATE)
+    store.playDailyDeal('2026-12-04')
+    win(store)
+    expect(loadWonDays(LATE)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04'])
+  })
+
+  it.each([false, 'yes', 1])('refuses a saved game that is late: %s', (dailyLate) => {
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-14')
+    const raw = JSON.parse(localStorage.getItem('klondike-lab.game')!)
+    raw.state.dailyLate = dailyLate
+    localStorage.setItem('klondike-lab.game', JSON.stringify(raw))
+    expect(loadGame().status).toBe('invalid')
+  })
+})
+
+describe('a complete month', () => {
+  const december = daysOfMonth('2026-12')
+
+  it('is announced by the win that completes it, on its last day', () => {
+    at(31)
+    saveWonDays(december.slice(0, -1))
+    const store = useGameStore()
+    store.playDailyDeal()
+    expect(store.completedMonth).toBeUndefined()
+    win(store)
+    expect(store.completedMonth).toBe('2026-12')
+    store.newGame()
+    expect(store.completedMonth).toBeUndefined()
+  })
+
+  it('counts the days that were won later, and can be completed later', () => {
+    vi.setSystemTime(new Date(2027, 1, 10, 12))
+    saveWonDays(december.slice(20))
+    saveWonDays(december.slice(0, 19), LATE_DAILY_DEAL_STORAGE_KEY)
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-20')
+    win(store)
+    expect(store.completedMonth).toBe('2026-12')
+  })
+
+  it('is not announced again, nor by any other win', () => {
+    at(31)
+    saveWonDays(december)
+    const store = useGameStore()
+    store.playDailyDeal('2026-12-05')
+    win(store)
+    expect(store.completedMonth).toBeUndefined()
+    store.newGame(5)
+    win(store)
+    expect(store.completedMonth).toBeUndefined()
+  })
+
+  it("is forgotten once another tab's game takes the place of the win", () => {
+    at(31)
+    saveWonDays(december.slice(0, -1))
+    const store = useGameStore()
+    store.playDailyDeal()
+    win(store)
+    expect(store.completedMonth).toBe('2026-12')
+
+    const raw = JSON.stringify({ state: createInitialGameState(7), savedAt: Date.now() + 1 })
+    localStorage.setItem('klondike-lab.game', raw)
+    window.dispatchEvent(new StorageEvent('storage', { key: 'klondike-lab.game', newValue: raw }))
+    expect(store.state.seed).toBe(7)
+    expect(store.completedMonth).toBeUndefined()
   })
 })

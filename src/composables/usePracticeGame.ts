@@ -50,6 +50,8 @@ export function usePracticeGame() {
     isFinishable: false,
     newRecords: [],
     wonDailyStreak: 0,
+    wonLateDay: undefined,
+    completedMonth: undefined,
     canUndo: false,
     canRedo: false,
     clickStock: () => void tryStep(PRACTICE_STEPS[stepIndex.value]!.move === null),
