@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { version } from '../../package.json'
 import { ABOUT_TEXT, PRIVACY_POLICY_URL } from '../aboutText'
 import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { LICENSES } from '../licenses'
@@ -69,6 +70,8 @@ const licenses = computed(() =>
         <p v-if="item.text" class="license-text" lang="en">{{ item.text }}</p>
       </details>
     </section>
+
+    <p class="version">{{ text.version }} {{ version }}</p>
   </GuideDialog>
 </template>
 
@@ -144,5 +147,11 @@ summary::-webkit-details-marker {
   line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.version {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  opacity: 0.85;
 }
 </style>

@@ -30,6 +30,8 @@ interface AboutText {
     contact: Linked
   }
   licenses: { heading: string; intro: string }
+  /** Before the number from package.json. */
+  version: string
 }
 
 export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
@@ -56,6 +58,7 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
       },
     },
     licenses: { heading: 'Licenses', intro: 'The game includes work by others, under these licenses.' },
+    version: 'Version',
   },
   ja: {
     title: 'アプリについて',
@@ -83,5 +86,6 @@ export const ABOUT_TEXT: Record<GuideLanguage, AboutText> = {
       heading: 'ライセンス',
       intro: 'このゲームでは、次の作品を各ライセンスのもとで使っています。ライセンスの全文は英語の原文です。',
     },
+    version: 'バージョン',
   },
 }

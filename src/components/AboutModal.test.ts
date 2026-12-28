@@ -2,6 +2,8 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import xcodeProject from '../../ios/App/App.xcodeproj/project.pbxproj?raw'
+import packageLock from '../../package-lock.json?raw'
 import packageJson from '../../package.json?raw'
 import notices from '../../THIRD_PARTY_NOTICES.md?raw'
 import { PRIVACY_POLICY_URL } from '../aboutText'
@@ -25,6 +27,16 @@ describe('AboutModal', () => {
     const wrapper = mountModal()
     expect(wrapper.text()).toContain('© 2026 Yusaku Domon')
     expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Privacy', 'Licenses'])
+  })
+
+  it.each([
+    ['en', 'Version'],
+    ['ja', 'バージョン'],
+  ] as const)('ends with the version, for reports of problems (%s)', (language, word) => {
+    useSettingsStore().setGuideLanguage(language)
+    const { version } = JSON.parse(packageJson)
+    expect(version).toMatch(/^[1-9]\d*\.\d+\.\d+$/)
+    expect(mountModal().get('.guide').element.lastElementChild!.textContent).toBe(`${word} ${version}`)
   })
 
   it('opens links beside the game, without telling the other site where from', () => {
@@ -124,6 +136,17 @@ describe('AboutModal in Japanese', () => {
     expect(headingsOf(wrapper)[0]).toBe('プライバシー')
     expect(shape()).toEqual(english)
     expect(wrapper.get('.license-text').attributes('lang')).toBe('en')
+  })
+})
+
+describe('the version', () => {
+  it('is the same wherever it is written', () => {
+    const { version } = JSON.parse(packageJson)
+    const lock = JSON.parse(packageLock)
+    expect([lock.version, lock.packages[''].version]).toEqual([version, version])
+    // One for debugging, one for the release.
+    const inXcode = [...xcodeProject.matchAll(/MARKETING_VERSION = (.+?);/g)].map((match) => match[1])
+    expect(inXcode).toEqual([version, version])
   })
 })
 
