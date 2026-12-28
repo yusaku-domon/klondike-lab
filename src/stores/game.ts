@@ -205,7 +205,10 @@ export const useGameStore = defineStore('game', () => {
 
     following = true
     restoreFailed.value = false
-    if (!isAutoCompletingRef.value && isSameBoard(state.value, saved.state)) {
+    // Auto-complete goes on by itself, unless both tabs agree that it is
+    // paused: then it can still be resumed here.
+    const isHeld = state.value.status === 'paused' && saved.state.status === 'paused'
+    if ((!isAutoCompletingRef.value || isHeld) && isSameBoard(state.value, saved.state)) {
       // Only the clock or the pause differs. The last save can be a few
       // seconds old, so never let it turn this tab's clock back.
       const elapsedSeconds = Math.max(state.value.elapsedSeconds, saved.state.elapsedSeconds)
@@ -266,16 +269,8 @@ export const useGameStore = defineStore('game', () => {
     // Don't start counting while the player is just looking at a freshly
     // dealt board — the clock begins the moment the first card actually
     // moves (a draw or a move both increment moveCount). Once it has begun
-    // it stays running even if undo brings moveCount back to 0. Also never
-    // while an auto-complete cascade is in flight (including while it's
-    // paused partway through) — resume() calls this too, and without the
-    // extra check it would restart the clock for whatever's left of the
-    // cascade, undoing the "cascade time never counts" guarantee.
-    const shouldRun =
-      state.value.status === 'playing' &&
-      hasStarted.value &&
-      !isAutoCompletingRef.value &&
-      !following
+    // it stays running even if undo brings moveCount back to 0.
+    const shouldRun = state.value.status === 'playing' && hasStarted.value && !following
     if (shouldRun && timerHandle === null) {
       timerHandle = setInterval(tick, 1000)
     } else if (!shouldRun) {
@@ -424,14 +419,6 @@ export const useGameStore = defineStore('game', () => {
     isAnimatingRef.value = true
     isAutoCompletingRef.value = true
 
-    // The cascade's own pacing (AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS per
-    // step) is purely a display mechanism, not something the player spent
-    // time deciding — stop the elapsed-time clock for its duration so it
-    // doesn't count toward play time. No catch-up afterward: the skipped
-    // seconds are simply never counted, and syncTimer() below resumes the
-    // normal one-tick-per-real-second pace once the cascade lands.
-    stopTimer()
-
     for (const step of steps) {
       // A new game or a restart mid-cascade (gameEpoch only changes there):
       // deal() already reset state/history/persist and cleared the
@@ -451,7 +438,10 @@ export const useGameStore = defineStore('game', () => {
         if (gameEpoch.value !== startEpoch) return
       }
 
-      state.value = step
+      // The steps were worked out before the first of them was shown, and
+      // the clock has been running since. The last one wins and stops it.
+      state.value = { ...step, elapsedSeconds: state.value.elapsedSeconds }
+      syncTimer()
       await new Promise<void>((resolve) => setTimeout(resolve, AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS))
     }
 
@@ -463,12 +453,8 @@ export const useGameStore = defineStore('game', () => {
     redoHistory.value = []
     persist()
     if (state.value.status === 'won') recordResult('win')
-    // Cleared before syncTimer() so it can actually restart the clock now
-    // that the cascade is genuinely finished (syncTimer() itself refuses
-    // to run while isAutoCompletingRef is still true).
     isAnimatingRef.value = false
     isAutoCompletingRef.value = false
-    syncTimer()
   }
 
   // Undo/redo swap in a whole snapshot, but time already spent playing is
@@ -526,9 +512,9 @@ export const useGameStore = defineStore('game', () => {
   }
 
   /** The player turned to something else. Only a running clock needs
-   * stopping: an untouched deal, a finished game and an auto-complete
-   * cascade (whose time never counts) are left as they are. It takes the
-   * player to resume, so the clock can't start before they are ready. */
+   * stopping: an untouched deal and a finished game are left as they are.
+   * Auto-complete is held as well, until the player resumes. It takes the
+   * player to do that, so the clock can't start before they are ready. */
   function pauseWhileAway() {
     adoptNewerSave() // which stops the clock, if the game moved on elsewhere
     if (timerHandle !== null) pause()
