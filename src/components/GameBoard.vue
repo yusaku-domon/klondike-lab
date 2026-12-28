@@ -647,6 +647,17 @@ function handleClick(target: ClickTarget) {
 // The practice teaches the two steps, so there it always takes both.
 const isOneTapMove = computed(() => settings.oneTapMove && !props.game)
 
+// A card selected before the visit to Settings would take the first tap after
+// it: that only clears the selection, as if the setting had no effect yet.
+// Right away, so that it can't clear one made after the change.
+watch(
+  isOneTapMove,
+  () => {
+    selection.value = null
+  },
+  { flush: 'sync' },
+)
+
 // Shaken for a moment: a tap that did nothing would look as if it missed.
 const REFUSAL_MS = 300
 const refusedCardIds = ref<ReadonlySet<string>>(new Set())

@@ -1597,6 +1597,36 @@ describe('GameBoard', () => {
       }
     })
 
+    // The selection outlasts a visit to Settings, and the first click after it
+    // would only have cleared that.
+    it('moves a card at the first click after being turned on, also one selected before', async () => {
+      const { wrapper, store } = await mountOneTap(emptyState({ waste: [createCard('spades', 13, true)] }))
+      const settings = useSettingsStore()
+      settings.setOneTapMove(false)
+      await click(wrapper, 'card-spades-13')
+      expect(pressed(wrapper)).toBe(true)
+
+      settings.setOneTapMove(true)
+      await wrapper.vm.$nextTick()
+      expect(pressed(wrapper)).toBe(false)
+      expect(store.state.moveCount).toBe(0)
+
+      await click(wrapper, 'card-spades-13')
+      expect(store.state.moveCount).toBe(1)
+      expect(store.state.tableau[0]).toHaveLength(1)
+    })
+
+    it('leaves the selection alone when another setting changes', async () => {
+      const { wrapper } = await mountOneTap(emptyState({ waste: [createCard('spades', 13, true)] }))
+      const settings = useSettingsStore()
+      settings.setOneTapMove(false)
+      await click(wrapper, 'card-spades-13')
+      settings.setHints(false)
+      settings.setCardDesign('simple')
+      await wrapper.vm.$nextTick()
+      expect(pressed(wrapper)).toBe(true)
+    })
+
     it('takes two clicks while it is off', async () => {
       const { wrapper, store } = await mountOneTap(emptyState({ waste: [createCard('spades', 13, true)] }))
       useSettingsStore().setOneTapMove(false)
