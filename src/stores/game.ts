@@ -204,6 +204,7 @@ export const useGameStore = defineStore('game', () => {
     if (saved.status !== 'restored') return false
 
     following = true
+    isPausedForDialog = false // whatever is saved now was the player's choice
     restoreFailed.value = false
     // Auto-complete goes on by itself, unless both tabs agree that it is
     // paused: then it can still be resumed here.
@@ -234,6 +235,7 @@ export const useGameStore = defineStore('game', () => {
     if (!following) return
     persist()
     syncTimer()
+    if (isDialogOpen) pauseForDialog()
   }
 
   function pushHistory(snapshot: GameState) {
@@ -334,6 +336,7 @@ export const useGameStore = defineStore('game', () => {
     history.value = []
     redoHistory.value = []
     newRecords.value = []
+    isPausedForDialog = false
     restoreFailed.value = false
     persist()
     syncTimer()
@@ -520,6 +523,26 @@ export const useGameStore = defineStore('game', () => {
     if (timerHandle !== null) pause()
   }
 
+  // A dialog from the menu covers the board, so its time isn't playing time.
+  // The usual pause does the rest: it hides the cards, or a dialog would be
+  // a way to study them with the clock stopped.
+  let isDialogOpen = false
+  let isPausedForDialog = false
+
+  function pauseForDialog() {
+    isDialogOpen = true
+    if (timerHandle === null) return // not started, or paused by the player
+    pause()
+    isPausedForDialog = true
+  }
+
+  /** Goes on by itself: closing the dialog shows that the player is back. */
+  function resumeAfterDialog() {
+    isDialogOpen = false
+    if (isPausedForDialog) resume()
+    isPausedForDialog = false
+  }
+
   // Tabbing past the last control hands the focus to the browser's own
   // toolbar, which looks just like switching to another app. Someone playing
   // by keyboard does that all the time, without leaving.
@@ -626,6 +649,8 @@ export const useGameStore = defineStore('game', () => {
     redo,
     pause,
     resume,
+    pauseForDialog,
+    resumeAfterDialog,
     autoComplete,
   }
 })

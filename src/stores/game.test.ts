@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, disposePinia, type Pinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS,
@@ -35,13 +35,24 @@ function readPersistedState(): GameState | null {
   return raw ? (JSON.parse(raw).state as GameState) : null
 }
 
+const pages: Pinia[] = []
+
+/** The app started afresh: stores used from here on are new ones. */
+function openPage() {
+  const page = createPinia()
+  pages.push(page)
+  setActivePinia(page)
+}
+
 beforeEach(() => {
   localStorage.clear()
-  setActivePinia(createPinia())
+  openPage()
   vi.useFakeTimers()
 })
 
 afterEach(() => {
+  // A store left behind acts as another tab in the tests that follow.
+  for (const page of pages.splice(0)) disposePinia(page)
   vi.clearAllTimers()
   vi.useRealTimers()
 })
@@ -136,7 +147,7 @@ describe('useGameStore', () => {
 
       store.restart()
 
-      setActivePinia(createPinia())
+      openPage()
       const reloaded = useGameStore()
       expect(reloaded.state.seed).toBe(42)
       expect(reloaded.state.moveCount).toBe(0)
@@ -400,7 +411,7 @@ describe('useGameStore', () => {
         store.clickStock()
         store.newGame(2)
 
-        setActivePinia(createPinia())
+        openPage()
         expect(useGameStore().statistics.losses).toBe(1)
       })
 
@@ -449,7 +460,7 @@ describe('useGameStore', () => {
         expect(store.gameHistory.losses).toMatchObject([{ result: 'lose', seed: 222, moves: 1 }])
 
         const before = store.gameHistory
-        setActivePinia(createPinia())
+        openPage()
         expect(useGameStore().gameHistory).toEqual(before)
       })
 
@@ -506,7 +517,7 @@ describe('useGameStore', () => {
         store.clickStock()
         expect(store.state.replayed).toBe(true)
 
-        setActivePinia(createPinia())
+        openPage()
         expect(useGameStore().state.replayed).toBe(true)
       })
 
@@ -965,7 +976,7 @@ describe('useGameStore', () => {
       // Simulates a reload: a brand-new store instance loading from
       // whatever was persisted, same as restoring a saved game elsewhere
       // in this file.
-      setActivePinia(createPinia())
+      openPage()
       const second = useGameStore()
 
       expect(second.canUndo).toBe(false)
@@ -1057,7 +1068,7 @@ describe('useGameStore', () => {
       expect(store.restoreFailed).toBe(false)
       store.clickStock()
 
-      setActivePinia(createPinia())
+      openPage()
       const reloaded = useGameStore()
       expect(reloaded.state.moveCount).toBe(1)
       expect(reloaded.restoreFailed).toBe(false)
@@ -1465,6 +1476,80 @@ describe('useGameStore', () => {
 
       leave()
       expect(store.state.status).toBe('won')
+    })
+  })
+
+  describe('while a dialog from the menu is open', () => {
+    let store: ReturnType<typeof useGameStore>
+    beforeEach(() => {
+      store = useGameStore()
+      store.newGame(7)
+    })
+    afterEach(() => {
+      store.$dispose()
+      vi.restoreAllMocks()
+    })
+
+    it('stops the clock, and goes on by itself once the dialog is closed', () => {
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+
+      store.pauseForDialog()
+      vi.advanceTimersByTime(60_000)
+      // Saved as a pause: the page may be gone before the dialog is closed.
+      expect(readPersistedState()).toMatchObject({ status: 'paused', elapsedSeconds: 3 })
+      expect(store.state).toMatchObject({ status: 'paused', elapsedSeconds: 3 })
+
+      store.resumeAfterDialog()
+      vi.advanceTimersByTime(2000)
+      expect(store.state).toMatchObject({ status: 'playing', elapsedSeconds: 5 })
+      expect(store.canUndo).toBe(true)
+    })
+
+    it('leaves a game paused that the player had paused', () => {
+      store.clickStock()
+      store.pause()
+      store.pauseForDialog()
+      store.resumeAfterDialog()
+      expect(store.state.status).toBe('paused')
+    })
+
+    it('leaves a deal nobody has played yet alone', () => {
+      store.pauseForDialog()
+      expect(store.state.status).toBe('playing')
+      store.resumeAfterDialog()
+      vi.advanceTimersByTime(5000)
+      expect(store.state).toMatchObject({ status: 'playing', elapsedSeconds: 0 })
+    })
+
+    it('does not resume a pause that came after the dialog', () => {
+      store.clickStock()
+      store.pauseForDialog()
+      store.resumeAfterDialog()
+      store.pause()
+      store.resumeAfterDialog()
+      expect(store.state.status).toBe('paused')
+    })
+
+    it('has nothing left to resume after a new game was started from it', () => {
+      store.clickStock()
+      store.pauseForDialog()
+      store.newGame(8)
+      store.clickStock()
+      store.pause()
+      store.resumeAfterDialog()
+      expect(store.state).toMatchObject({ seed: 8, status: 'paused' })
+    })
+
+    it('goes on once closed, even if the player was away meanwhile', () => {
+      store.clickStock()
+      store.pauseForDialog()
+      window.dispatchEvent(new Event('blur'))
+      vi.advanceTimersByTime(5000)
+      window.dispatchEvent(new Event('focus'))
+      expect(store.state).toMatchObject({ status: 'paused', elapsedSeconds: 0 })
+      store.resumeAfterDialog()
+      expect(store.state.status).toBe('playing')
     })
   })
 
@@ -1945,6 +2030,43 @@ describe('useGameStore', () => {
       expect(a.state.moveCount).toBe(4)
       expect(b.state.moveCount).toBe(4)
       expect(readPersistedState()?.moveCount).toBe(4)
+    })
+
+    it('holds the clock again when the player returns to a tab with a dialog open', () => {
+      const { a, b } = playInBothTabs()
+      notify()
+      window.dispatchEvent(new Event('blur'))
+      b.$dispose()
+      a.resume()
+      a.pauseForDialog()
+      const c = openTab()
+      c.resume()
+      c.clickStock()
+      c.$dispose()
+
+      window.dispatchEvent(new Event('focus'))
+      vi.advanceTimersByTime(5000)
+      expect(a.state).toMatchObject({ status: 'paused', elapsedSeconds: 0, moveCount: 4 })
+
+      a.resumeAfterDialog()
+      vi.advanceTimersByTime(2000)
+      expect(a.state).toMatchObject({ status: 'playing', elapsedSeconds: 2 })
+    })
+
+    it('leaves a pause made in the other tab to the player when the dialog closes', () => {
+      const a = openTab()
+      a.newGame(7)
+      a.clickStock()
+      a.pauseForDialog()
+      const b = openTab()
+      b.resume()
+      b.clickStock()
+      b.pause()
+      b.$dispose()
+
+      window.dispatchEvent(new Event('focus'))
+      a.resumeAfterDialog()
+      expect(a.state).toMatchObject({ status: 'paused', moveCount: 2 })
     })
 
     it('runs the clock only in the tab last used', () => {

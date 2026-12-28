@@ -308,6 +308,76 @@ describe('GameView modal integration', () => {
   )
 })
 
+describe('GameView clock while a dialog is open', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  /** A game with the clock running, and the dialog opened from a menu. */
+  async function openWhilePlaying(label: string, mobile = false) {
+    const wrapper = mountView(document.body)
+    const store = useGameStore()
+    store.newGame(7)
+    store.clickStock()
+    vi.advanceTimersByTime(3000)
+    await (mobile ? mobileMenuToggle(wrapper) : headerToggle(wrapper)).trigger('click')
+    // The menu alone does not stop it: the cards are still in view.
+    vi.advanceTimersByTime(1000)
+    expect(store.state).toMatchObject({ status: 'playing', elapsedSeconds: 4 })
+    const menu = mobile ? '#mobile-sidebar-menu-panel' : 'aside'
+    await wrapper.get(`${menu} [aria-label^="${label}"]`).trigger('click')
+    return { wrapper, store }
+  }
+  const areCardsHidden = (wrapper: ReturnType<typeof mountView>) =>
+    ['.top-row', '.tableau-row'].map((row) => wrapper.get<HTMLElement>(row).element.style.visibility === 'hidden')
+
+  it.each(['Settings', 'Statistics', 'Seed', 'Daily Deal', 'How to Play', 'About'])(
+    '%s stops the clock and hides the cards until it is closed',
+    async (label) => {
+      for (const mobile of [false, true]) {
+        const { wrapper, store } = await openWhilePlaying(label, mobile)
+        vi.advanceTimersByTime(60_000)
+        expect(store.state.elapsedSeconds).toBe(4)
+        expect(areCardsHidden(wrapper)).toEqual([true, true])
+
+        await wrapper.get('[aria-label="Close"]').trigger('click')
+        expect(areCardsHidden(wrapper)).toEqual([false, false])
+        vi.advanceTimersByTime(2000)
+        expect(store.state.elapsedSeconds).toBe(6)
+        wrapper.unmount()
+        store.$dispose()
+      }
+    },
+  )
+
+  it('keeps going while the player is only asked about restarting', async () => {
+    const { wrapper, store } = await openWhilePlaying('Restart')
+    expect(wrapper.find('[aria-modal="true"]').exists()).toBe(true)
+    vi.advanceTimersByTime(2000)
+    expect(store.state.elapsedSeconds).toBe(6)
+    expect(areCardsHidden(wrapper)).toEqual([false, false])
+  })
+
+  it('leaves the game paused if it was before', async () => {
+    const wrapper = mountView(document.body)
+    const store = useGameStore()
+    store.newGame(7)
+    store.clickStock()
+    store.pause()
+    await headerToggle(wrapper).trigger('click')
+    await wrapper.get('aside [aria-label="Settings"]').trigger('click')
+    await wrapper.get('[aria-label="Close"]').trigger('click')
+    expect(store.state.status).toBe('paused')
+    expect(areCardsHidden(wrapper)).toEqual([true, true])
+  })
+
+  it('shows the cards of a deal nobody has played yet', async () => {
+    const wrapper = mountView(document.body)
+    await headerToggle(wrapper).trigger('click')
+    await wrapper.get('aside [aria-label="Settings"]').trigger('click')
+    expect(areCardsHidden(wrapper)).toEqual([false, false])
+  })
+})
+
 describe('GameView restart', () => {
   function pressEscape() {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
