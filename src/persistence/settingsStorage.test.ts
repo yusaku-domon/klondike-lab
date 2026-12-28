@@ -30,7 +30,7 @@ it.each(['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] as const)('round-t
   expect(loadSettings().cardBack).toBe(cardBack)
 })
 
-it.each(['aurora', 'green'] as const)('round-trips the background %s', (background) => {
+it.each(['aurora', 'green', 'navy', 'burgundy', 'charcoal'] as const)('round-trips the background %s', (background) => {
   saveSettings({ ...DEFAULT_SETTINGS, background })
   expect(loadSettings().background).toBe(background)
 })

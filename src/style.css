@@ -216,17 +216,65 @@ input {
    and whatever floats over them are see-through. Plain gradients rather than
    blurred shapes, so that the browser paints it once and is done. The
    samples in SettingsModal.vue set --view-max to 1% of their own width. */
-.background-aurora {
+.background-aurora,
+.background-navy,
+.background-burgundy,
+.background-charcoal {
   --unit: var(--view-max, 1vmax);
   background:
     radial-gradient(
       ellipse calc(75 * var(--unit)) calc(60 * var(--unit)) at 8% 5%,
-      rgba(23, 112, 84, 0.6),
+      var(--glow-top),
       transparent 70%
     ),
-    radial-gradient(ellipse calc(70 * var(--unit)) calc(60 * var(--unit)) at 100% 95%, #0c5d68, transparent 72%),
-    radial-gradient(ellipse calc(55 * var(--unit)) calc(32 * var(--unit)) at 42% 108%, #2f6d3f, transparent 72%),
-    var(--color-background);
+    radial-gradient(
+      ellipse calc(70 * var(--unit)) calc(60 * var(--unit)) at 100% 95%,
+      var(--glow-side),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse calc(55 * var(--unit)) calc(32 * var(--unit)) at 42% 108%,
+      var(--glow-bottom),
+      transparent 72%
+    ),
+    var(--backdrop);
+}
+
+/* --backdrop is repeated in usePageColor.ts, for what lies outside. */
+.background-aurora {
+  --backdrop: #0d5444;
+  --glow-top: rgba(23, 112, 84, 0.6);
+  --glow-side: #0c5d68;
+  --glow-bottom: #2f6d3f;
+}
+
+/* The deep glass and the scrim are green in :root. On another color they
+   have to follow it, or the dock and the dialogs look out of place. */
+.background-navy {
+  --backdrop: #142c56;
+  --glow-top: rgba(58, 108, 180, 0.6);
+  --glow-side: #1d4a82;
+  --glow-bottom: #34458a;
+  --glass-deep: rgba(20, 42, 84, 0.8);
+  --scrim: rgba(4, 12, 30, 0.55);
+}
+
+.background-burgundy {
+  --backdrop: #541a2c;
+  --glow-top: rgba(150, 52, 74, 0.55);
+  --glow-side: #6e2440;
+  --glow-bottom: #7a3830;
+  --glass-deep: rgba(74, 20, 38, 0.8);
+  --scrim: rgba(28, 4, 12, 0.55);
+}
+
+.background-charcoal {
+  --backdrop: #2a2f34;
+  --glow-top: rgba(104, 114, 124, 0.5);
+  --glow-side: #3c454d;
+  --glow-bottom: #3a3f44;
+  --glass-deep: rgba(38, 43, 48, 0.82);
+  --scrim: rgba(8, 10, 12, 0.55);
 }
 
 /* Lighter at the top than Aurora: white text in the header stays readable
@@ -236,9 +284,42 @@ input {
   background: linear-gradient(160deg, #0f7a57, #0a4a3a);
 }
 
+/* As for :root above, in each color. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .background-navy {
+    --glass-deep: #15294f;
+  }
+
+  .background-burgundy {
+    --glass-deep: #481527;
+  }
+
+  .background-charcoal {
+    --glass-deep: #282d32;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .background-green {
     --glass-light: #0b6147;
+  }
+
+  .background-navy {
+    --glass-light: #33476c;
+    --glass-deep: #15294f;
+    --scrim: rgba(4, 12, 30, 0.85);
+  }
+
+  .background-burgundy {
+    --glass-light: #6a3847;
+    --glass-deep: #481527;
+    --scrim: rgba(28, 4, 12, 0.85);
+  }
+
+  .background-charcoal {
+    --glass-light: #464a4e;
+    --glass-deep: #282d32;
+    --scrim: rgba(8, 10, 12, 0.85);
   }
 }
 

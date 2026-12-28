@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BACKGROUNDS } from '../persistence/settingsStorage'
 import { playSound } from '../soundPlayer'
 import { useSettingsStore } from '../stores/settings'
 import SettingsModal from './SettingsModal.vue'
@@ -176,24 +177,33 @@ describe('SettingsModal', () => {
     it('shows each background, with the current one chosen', () => {
       const { wrapper } = mountModal()
 
-      expect(backgrounds(wrapper).map((radio) => radio.attributes('aria-label'))).toEqual(['Aurora', 'Green'])
-      expect(backgrounds(wrapper).map((radio) => radio.element.checked)).toEqual([true, false])
-      expect(wrapper.find('.background-aurora').exists()).toBe(true)
-      expect(wrapper.find('.background-green').exists()).toBe(true)
+      expect(backgrounds(wrapper).map((radio) => radio.attributes('aria-label'))).toEqual([
+        'Aurora',
+        'Green',
+        'Navy',
+        'Burgundy',
+        'Charcoal',
+      ])
+      expect(backgrounds(wrapper).map((radio) => radio.element.checked)).toEqual([true, false, false, false, false])
+      const samples = wrapper.findAll('.background-sample').map((sample) => sample.classes().at(-1))
+      expect(samples).toEqual(BACKGROUNDS.map((name) => `background-${name}`))
     })
 
     it('changes, names and marks the one that is picked, and leaves the card back alone', async () => {
       const { wrapper, settings } = mountModal()
 
-      await backgrounds(wrapper)[1]!.setValue()
+      await backgrounds(wrapper)[3]!.setValue()
 
-      expect(settings.background).toBe('green')
+      expect(settings.background).toBe('burgundy')
       expect(settings.cardBack).toBe('dotted-lattice')
       const row = wrapper.get('.background-row')
-      expect(row.get('.choice-name').text()).toBe('Green')
+      expect(row.get('.choice-name').text()).toBe('Burgundy')
       expect(row.findAll('.choice').map((choice) => choice.find('[data-icon="check"]').exists())).toEqual([
         false,
+        false,
+        false,
         true,
+        false,
       ])
     })
 
@@ -201,7 +211,7 @@ describe('SettingsModal', () => {
       const { wrapper, settings } = mountModal()
       settings.setCardDesign('saulspatz')
       await wrapper.vm.$nextTick()
-      expect(backgrounds(wrapper)).toHaveLength(2)
+      expect(backgrounds(wrapper)).toHaveLength(5)
     })
   })
 
