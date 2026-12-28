@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { createCardId, RANKS, SUITS, type Card } from '../domain/cards'
 import type { GameState } from '../domain/deal'
-import type { CardBack, CardDesign } from '../persistence/settingsStorage'
+import type { CardBack, CardDesign, SpatzBack } from '../persistence/settingsStorage'
 import { wasteFanSize, type CardPosition, type DestinationHighlightLevel } from './boardLayout'
 import PlayingCard from './PlayingCard.vue'
 
@@ -39,10 +39,12 @@ const props = withDefaults(
     draggingCardIds?: ReadonlySet<string>
     cardDesign?: CardDesign
     cardBack?: CardBack
+    spatzBack?: SpatzBack
   }>(),
   {
     cardDesign: 'classic',
     cardBack: 'dotted-lattice',
+    spatzBack: 'blue-lattice',
     animationDelays: () => new Map(),
     draggingCardIds: () => new Set(),
     refusedCardIds: () => new Set(),
@@ -124,6 +126,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id), refused: refusedCardIds.has(id) }]"
         :card-design="cardDesign"
         :card-back="cardBack"
+        :spatz-back="spatzBack"
         decorative
       />
     </div>

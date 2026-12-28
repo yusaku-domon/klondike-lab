@@ -23,7 +23,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Practice — new to Klondike? Learn the five basic moves by making them yourself, on a board of its own; offered on the first visit, and always there in How to Play
 - About — what the game keeps on your device (nothing leaves it), and the licenses of the fonts, cards, sounds and libraries it uses, in English and Japanese
 - Deck on the left or the right, whichever hand you play with
-- Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic, all previewed in Settings
+- Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic and three for Saul Spatz, all previewed in Settings
 - Five backgrounds to choose from
 - Keyboard shortcuts for undo, redo, the deck, pause, hints, and auto-complete, listed in How to Play; they can be turned off
 - Optional sound effects with their own volume, off until you turn them on

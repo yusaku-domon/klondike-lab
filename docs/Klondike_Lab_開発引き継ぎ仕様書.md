@@ -1,6 +1,6 @@
 # Klondike Lab 開発引き継ぎ仕様書
 
-更新日: 2026-12-28  
+更新日: 2026-12-29  
 対象: 別のAIエージェントおよび実装担当者  
 位置づけ: 現在の実装（`main`）の仕様。実装が満たしていない要件は、本文に混ぜず17章にまとめる
 
@@ -74,7 +74,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 
 Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本とする。ゲームの正否判定をVueコンポーネントに直接書かない。
 
-フォント（FigtreeとZen Kaku Gothic New）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。ClassicとSimpleのカード、背景、アイコンは画像を使わず、CSSとSVGで描く。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。アプリ本体の権利は留保し、商用利用、複製、改変、再配布を許可しない（`LICENSE`）。
+フォント（FigtreeとZen Kaku Gothic New）、カード画像、効果音はリポジトリに同梱し、CDNを使わない。ClassicとSimpleのカード、すべての裏面、背景、アイコンは自作で、CSSとSVGで描く。素材を加えるときは、作者と元の作品をたどれ、商用利用できるものだけを使う。出典とライセンスは`THIRD_PARTY_NOTICES.md`と、素材と同じ場所の`SOURCE.md`に記載する。アプリ本体の権利は留保し、商用利用、複製、改変、再配布を許可しない（`LICENSE`）。
 
 ## 3. ゲームルール
 
@@ -583,7 +583,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statisticsDraw3`、`klondike-lab.gameHistoryDraw3` | 3枚めくりの成績とゲームの一覧。形は上の2つと同じ |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
 | `klondike-lab.lateDailyDeal` | `{ wonDays: string[] }`。日が過ぎてから始めたゲームでクリアした日付。上のキーと分けるのは、更新前の版を開いたままのタブが上のキーを書き直しても、消えないようにするため |
-| `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, hints: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
+| `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, hints: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', spatzBack: 'blue-lattice' \| 'blue-rings' \| 'blue-stars', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -640,7 +640,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 - アプリ本体、CSS、フォント、アプリアイコン、効果音（4つで約200KB）をプリキャッシュし、初回のオンライン読込後はオフラインで起動・再開できる
 - ゲーム進行にネットワークAPIを必要としない
-- Saul Spatzのカード画像（53枚、5MB超）は、設定の見本に使う裏面とハートの7の2枚（圧縮後で約10KB）を除き、プリキャッシュしない。このデザインを選んだ時点で全画像をダウンロードし、キャッシュに保存する。途中で失敗した分は、次回の起動時か、通信が回復したときに取得する
+- Saul Spatzのカード画像（52枚、5MB超）は、設定の見本に使うハートの7を除き、プリキャッシュしない。このデザインを選んだ時点で全画像をダウンロードし、キャッシュに保存する。途中で失敗した分は、次回の起動時か、通信が回復したときに取得する
 - 保存したカード画像に期限はない。画像を差し替えるときは、`src/cardImages.ts`と`vite.config.ts`のキャッシュ名をそろえて変更する
 - 画像を読み込めないカードは、Classicの絵柄で表示する。別の画像を表示するとき（カードをめくったとき、読み込み直したときなど）に、改めて読み込みを試みる
 - 新しい版があるときは、ヘッダーと盤面の間に通知を表示する。プレイは続けられ、Updateを押した場合だけ、読み込み直して更新する。プレイ中に強制更新しない
@@ -730,7 +730,9 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - Card Design: Simple（中央に大きなマークを1つ置く）、Classic（文字とSVGのマークで描画）、Saul Spatz（SVG画像）の3種類で、この順に並べる。既定はClassic。裏面と表面を重ねた見本を並べて見せ、選択中のものには枠とチェックマークを付ける。名前はそれぞれの見本の下に表示し、選択中のものを太字と緑色にする
   - 見本の上に、選択中の表面、裏面、背景を組み合わせた大きめの見本を表示する。どちらの見本も読み上げの対象にせず、選択肢の名前を読み上げる
   - Simpleの数字とマークは、Zen Kaku Gothic Newから必要な18文字だけを抜き出したフォントで描く。約2KBなので、ビルド時にCSSへ埋め込まれる
-- Card Back: ClassicとSimpleに共通の裏面の柄。緑の斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）と、青緑の山形（Chevrons）の4種類で、既定はDotted lattice。見本と名前の見せ方はCard Designと同じ。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
+- Card Back: 裏面の柄。ClassicとSimpleは共通で、緑の斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）と、青緑の山形（Chevrons）の4種類で、既定はDotted lattice。見本と名前の見せ方はCard Designと同じ
+  - Saul Spatzを選んでいる間は、専用の青い裏面から選ぶ。ひし形の格子（Lattice）、七宝（Rings）、麻の葉（Stars）の3種類で、既定はLattice。選んだ裏面はほかのデザインとは別に保存し（`spatzBack`）、デザインを切り替えても残る
+  - 専用の裏面は`src/assets/card-backs/`のSVGで、大きさと縁を表面に合わせてある。1つ約1KBなのでCSSに組み込み、ダウンロードを待たずに表示する
   - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
 - Background: 背景。次の5種類で、既定はAurora。選ぶとすぐに反映する
   - Aurora（深い緑に緑と青緑の光を重ねたもの）、Green（明るい緑から深い緑へ変わるもの）、Navy（紺）、Burgundy（ワインレッド）、Charcoal（濃いグレー）。Auroraとあとの3つは、同じ形のグラデーションの色違い
@@ -793,7 +795,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
   - スクリプトを使わない単独のページで、見た目は`src/privacy.css`にまとめる。アプリ版には同梱しない
   - Aboutのプライバシーの説明を変えるときは、このページの両方の言語と更新日も同時に直す。収集の有無、GitHub Pagesの説明、問い合わせ先の文がAboutと違うときや、2つの言語で項目の数やリンクが違うときは、テストが失敗して分かる
 - 問い合わせ先はGitHubのIssuesとする。個人のメールアドレスは載せない
-- ライセンスは`licenses.ts`にまとめ、名前を押すと全文を開く。全文は、フォントに同梱した`OFL.txt`と、ライブラリのパッケージに入っている`LICENSE`からビルド時に取り込むため、オフラインでも読める。全文は日本語版でも英語の原文のまま表示する
+- ライセンスは`licenses.ts`にまとめ、名前を押すと全文を開く。全文は、フォントに同梱した`OFL.txt`と、ライブラリのパッケージに入っている`LICENSE`からビルド時に取り込むため、オフラインでも読める。ただし、Viteの`LICENSE.md`は組み込まない部品の分まで含んで長いため、Vite自身の部分だけを`viteLicense.txt`に写している（インストールした版と違うときは、テストが失敗して分かる）。全文は日本語版でも英語の原文のまま表示する
 - 素材を追加したら`THIRD_PARTY_NOTICES.md`と`licenses.ts`の両方に、公開版に入るライブラリを追加したら`licenses.ts`に書く。`THIRD_PARTY_NOTICES.md`の見出しか`package.json`の`dependencies`にあって`licenses.ts`にないものは、テストが失敗して分かる
 - 外部へのリンクは新しいタブで開き、`rel="noopener noreferrer"`を付ける
 - 一番下にバージョンを小さく表示する。不具合の連絡を受けたときに、どの版の話か分かるようにするため。番号の決め方は14章
@@ -818,7 +820,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-29時点で69ファイル、1220件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-29時点で69ファイル、1231件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -870,7 +872,7 @@ npm run ios        # アプリ版をビルドしてiosへ写し、Xcodeを開く
 
 - `ios/`はリポジトリに含める。ただし、ゲーム本体の写し（`public`）と`capacitor.config.json`は毎回作り直すため含めない
 - アプリID（`io.github.yusakudomon.klondikelab`）は、App Storeに登録した後は変更できない
-- アプリアイコン（1024px）は、`icon-source.svg`の角丸をなくして描いたもの。角はiOSが丸める。透明な部分があるとApp Storeに受け付けられない
+- アプリアイコン（1024px）は、`icon-source.svg`の角丸をなくして描いたもの。Android用の`icon-512-maskable.png`も同じで、丸く切り抜かれても欠けないように背景を端まで塗る。「K」はFigtreeの字形、「♥」は`SuitIcon`の形を輪郭にして埋め込み、端末のフォントを使わない。角はiOSが丸める。透明な部分があるとApp Storeに受け付けられない
 - `PrivacyInfo.xcprivacy`で、データの収集と追跡をしないこと、UserDefaultsを使う理由を申告している。プライバシーの説明と同じく、実際の動作と一致させる
 - 2026-12-27に、シミュレーターのiPhone（iOS 27と18.5）とiPad mini（iOS 27）で起動と表示を確認した。保存の復元、横向き、画面を離れたときの自動pauseは、iPhone（iOS 27）で確認した
 - 同じ日に、実機のiPad mini（第6世代、iPadOS 27.2.1）で、起動して遊べることと効果音を確認した。iPhoneの実機では確認していない

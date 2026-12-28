@@ -76,6 +76,17 @@ describe('useSettingsStore', () => {
     expect(loadSettings().cardBack).toBe('lattice')
   })
 
+  it('setSpatzBack updates state and persists, apart from the back of the other designs', () => {
+    const store = useSettingsStore()
+    expect(store.spatzBack).toBe('blue-lattice')
+    store.setCardBack('chevrons')
+
+    store.setSpatzBack('blue-stars')
+
+    expect(store.spatzBack).toBe('blue-stars')
+    expect(loadSettings()).toMatchObject({ spatzBack: 'blue-stars', cardBack: 'chevrons' })
+  })
+
   it('setBackground updates state and persists', () => {
     const store = useSettingsStore()
     expect(store.background).toBe('aurora')
@@ -144,6 +155,7 @@ describe('useSettingsStore', () => {
 
     store.setDeckOnRight(true)
     store.setCardBack('diamonds')
+    store.setSpatzBack('blue-rings')
     store.setBackground('green')
     store.setCardDesign('saulspatz')
     store.setMoveNavigationEnabled(false)
@@ -164,6 +176,7 @@ describe('useSettingsStore', () => {
       soundVolume: 100,
       cardDesign: 'saulspatz',
       cardBack: 'diamonds',
+      spatzBack: 'blue-rings',
       background: 'green',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
@@ -172,7 +185,7 @@ describe('useSettingsStore', () => {
   })
 
   describe('with another tab open', () => {
-    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false, oneTapMove: true, drawThree: true, hints: false })
+    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false, oneTapMove: true, drawThree: true, hints: false, spatzBack: 'blue-stars' })
 
     it('shows what was changed there', () => {
       const store = useSettingsStore()
@@ -186,6 +199,7 @@ describe('useSettingsStore', () => {
       expect(store.drawThree).toBe(true)
       expect(store.hints).toBe(false)
       expect(store.deckOnRight).toBe(true)
+      expect(store.spatzBack).toBe('blue-stars')
     })
 
     it('keeps what was changed there, even if this tab was frozen and never told', () => {

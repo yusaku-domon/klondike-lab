@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cardName, getCardColor, rankLabel as labelOf, type Card } from '../domain/cards'
-import type { CardBack, CardDesign } from '../persistence/settingsStorage'
+import type { CardBack, CardDesign, SpatzBack } from '../persistence/settingsStorage'
 import SimpleCardFace from './SimpleCardFace.vue'
 import SuitIcon from './SuitIcon.vue'
 import SvgCardFace from './SvgCardFace.vue'
@@ -34,8 +34,10 @@ const props = withDefaults(
      * piece usable from any context (including tests that never set up
      * Pinia at all). */
     cardDesign?: CardDesign
-    /** The pattern of the drawn back, passed down for the same reason. */
+    /** The pattern of the back, passed down for the same reason: the first
+     * for Simple and Classic, the second for Saul Spatz. */
     cardBack?: CardBack
+    spatzBack?: SpatzBack
   }>(),
   {
     selected: false,
@@ -46,6 +48,7 @@ const props = withDefaults(
     halfCovered: false,
     cardDesign: 'classic',
     cardBack: 'dotted-lattice',
+    spatzBack: 'blue-lattice',
   },
 )
 
@@ -65,8 +68,11 @@ watch(
   },
 )
 const imageDeck = computed(() =>
-  props.cardDesign === 'saulspatz' && !imageUnavailable.value ? props.cardDesign : null,
+  props.cardDesign === 'saulspatz' && props.card.faceUp && !imageUnavailable.value ? props.cardDesign : null,
 )
+
+const hasSpatzBack = computed(() => props.cardDesign === 'saulspatz' && !props.card.faceUp)
+const backClass = computed(() => `back-${hasSpatzBack.value ? props.spatzBack : props.cardBack}`)
 
 const ariaLabel = computed(() => {
   if (!props.card.faceUp) return 'Face-down card'
@@ -81,9 +87,9 @@ const ariaLabel = computed(() => {
     :type="interactive ? 'button' : undefined"
     class="playing-card"
     :class="[
-      card.faceUp ? colorClass : ['face-down', `back-${cardBack}`],
+      card.faceUp ? colorClass : ['face-down', backClass],
       `design-${cardDesign}`,
-      { selected, focused, interactive, ghost, 'image-backed': imageDeck !== null },
+      { selected, focused, interactive, ghost, 'image-backed': imageDeck !== null || hasSpatzBack },
     ]"
     :data-testid="decorative ? undefined : `card-${card.id}`"
     :aria-pressed="interactive ? selected : undefined"
@@ -175,10 +181,23 @@ const ariaLabel = computed(() => {
   border-radius: inherit;
 }
 
-/* The artwork brings its own edge and back, and is a little narrower than
-   the card, so a shadow of the full card would show beside it. */
+/* The backs for Saul Spatz, with the size and the edge of its faces. */
+.back-blue-lattice {
+  --back-image: url('../assets/card-backs/blue-lattice.svg');
+}
+
+.back-blue-rings {
+  --back-image: url('../assets/card-backs/blue-rings.svg');
+}
+
+.back-blue-stars {
+  --back-image: url('../assets/card-backs/blue-stars.svg');
+}
+
+/* The artwork brings its own edge, and is a little narrower than the card,
+   so a shadow of the full card would show beside it. */
 .playing-card.image-backed {
-  background: transparent;
+  background: var(--back-image, none) center / contain no-repeat;
   box-shadow: var(--card-ring);
 }
 

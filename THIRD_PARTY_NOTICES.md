@@ -44,13 +44,12 @@ for and the author's statement.
 
 ## SVGCards (Saul Spatz card design)
 
-- Asset: `public/cards/saulspatz/*.svg` (52 card faces and a back)
-- Author: Saul Spatz; face-card illustrations by Byron Knoll, card back
-  from openclipart.org
+- Asset: `public/cards/saulspatz/*.svg` (52 card faces)
+- Author: Saul Spatz; face-card illustrations by Byron Knoll
 - Source: `Decks/Vertical2/svgs/` in the SVGCards repository
 - URL: https://github.com/saulspatz/SVGCards
 - License: Public domain
-- Modification: Files renamed only
+- Modification: Files renamed and made smaller with SVGO
 
 See [`SOURCE.md`](./public/cards/saulspatz/SOURCE.md) for the author's
 statement and the origin of the individual illustrations.

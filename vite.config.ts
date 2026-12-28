@@ -72,16 +72,16 @@ export default defineConfig(({ mode }) => {
           // 5MB+ of cards they may never switch to. Excluded here and instead
           // stored by the page once someone actually picks this design (see
           // src/cardImages.ts); the rule below serves them from there. All but
-          // the back and one small face, about 10KB as downloaded: the sample
-          // in SettingsModal.vue shows them before the design is picked.
-          globIgnores: ['**/cards/saulspatz/!(back|hearts-7).svg'],
+          // one small face: the sample in SettingsModal.vue shows it before the
+          // design is picked.
+          globIgnores: ['**/cards/saulspatz/!(hearts-7).svg'],
           runtimeCaching: [
             {
               urlPattern: /\/cards\/saulspatz\/.*\.svg$/,
               handler: 'CacheFirst',
               options: {
                 // Must match CARD_IMAGE_CACHE in src/cardImages.ts. No
-                // expiration: a fixed set of 53 files that never change, and
+                // expiration: a fixed set of 52 files that never change, and
                 // an expired one would be missing offline.
                 cacheName: 'saulspatz-cards',
                 cacheableResponse: { statuses: [0, 200] },

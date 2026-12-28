@@ -1,15 +1,19 @@
 // The texts come from the files that arrive with each work, so that an
 // update brings its own. A library's package doesn't export its license,
 // hence the paths.
+import pluginVueLicense from '../node_modules/@vitejs/plugin-vue/LICENSE?raw'
 import capacitorLicense from '../node_modules/@capacitor/core/LICENSE?raw'
 import preferencesLicense from '../node_modules/@capacitor/preferences/LICENSE?raw'
 import piniaLicense from '../node_modules/pinia/LICENSE?raw'
 import vueLicense from '../node_modules/vue/LICENSE?raw'
+import vitePwaLicense from '../node_modules/vite-plugin-pwa/LICENSE?raw'
 import workboxLicense from '../node_modules/workbox-core/LICENSE?raw'
 import figtreeLicense from './assets/fonts/figtree/OFL.txt?raw'
 import zenKakuGothicNewLicense from './assets/fonts/zen-kaku-gothic-new/OFL.txt?raw'
 import type { GuideLanguage } from './persistence/settingsStorage'
 import { IS_APP } from './platform'
+// Copied: Vite's own file goes on with everything it is built from.
+import viteLicense from './viteLicense.txt?raw'
 
 type Text = Record<GuideLanguage, string>
 
@@ -64,8 +68,8 @@ export const LICENSES: License[] = [
     use: { en: 'Saul Spatz cards', ja: 'Saul Spatzのカード' },
     license: { en: 'Public domain', ja: 'パブリックドメイン' },
     note: {
-      en: 'By Saul Spatz, with face cards by Byron Knoll and a card back from openclipart.org. All of it was placed in the public domain.',
-      ja: '作者はSaul Spatzです。絵札はByron Knollの作品、裏面はopenclipart.orgの素材です。いずれも、権利を主張しないパブリックドメインとして公開されています。',
+      en: 'By Saul Spatz, with face cards by Byron Knoll. All of it was placed in the public domain. The backs were drawn for this game.',
+      ja: '作者はSaul Spatzです。絵札はByron Knollの作品です。いずれも、権利を主張しないパブリックドメインとして公開されています。裏面は、このゲームのために描いたものです。',
     },
   },
   {
@@ -88,6 +92,12 @@ export const LICENSES: License[] = [
     use: { en: 'Game state', ja: 'ゲームの状態の管理' },
     license: 'MIT License',
     text: reflow(piniaLicense),
+  },
+  {
+    name: 'Vite and Vite PWA',
+    use: { en: 'Loading the game', ja: 'ゲームの読み込み' },
+    license: 'MIT License',
+    text: [viteLicense, pluginVueLicense, vitePwaLicense].map(reflow).join('\n\n'),
   },
   IS_APP
     ? {

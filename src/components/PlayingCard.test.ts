@@ -76,8 +76,8 @@ describe('PlayingCard', () => {
   })
 
   describe('an image that cannot be loaded', () => {
-    const mountCard = (faceUp = true) =>
-      mount(PlayingCard, { props: { card: createCard('spades', 12, faceUp), cardDesign: 'saulspatz' } })
+    const mountCard = () =>
+      mount(PlayingCard, { props: { card: createCard('spades', 12, true), cardDesign: 'saulspatz' } })
 
     it('shows the classic face instead, so the card can still be told apart', async () => {
       const wrapper = mountCard()
@@ -89,18 +89,10 @@ describe('PlayingCard', () => {
       expect(wrapper.classes()).not.toContain('image-backed')
     })
 
-    it('shows the classic back for a face-down card', async () => {
-      const wrapper = mountCard(false)
-      await wrapper.get('img').trigger('error')
-
-      expect(wrapper.find('img').exists()).toBe(false)
-      expect(wrapper.find('.index').exists()).toBe(false)
-      expect(wrapper.classes()).toContain('face-down')
-    })
-
     it('tries again once the card is turned over', async () => {
-      const wrapper = mountCard(false)
+      const wrapper = mountCard()
       await wrapper.get('img').trigger('error')
+      await wrapper.setProps({ card: createCard('spades', 12, false) })
       await wrapper.setProps({ card: createCard('spades', 12, true) })
 
       expect(wrapper.get('img').attributes('src')).toContain('spades-12.svg')
@@ -120,14 +112,28 @@ describe('PlayingCard', () => {
       )
     })
 
-    it('renders the shared back image for a face-down card', () => {
-      const wrapper = mount(PlayingCard, {
-        props: { card: createCard('clubs', 3, false), cardDesign: 'saulspatz' },
-      })
+    const backOf = (props: Partial<InstanceType<typeof PlayingCard>['$props']>) => {
+      const wrapper = mount(PlayingCard, { props: { card: createCard('clubs', 3, false), ...props } })
+      return { wrapper, back: wrapper.classes().filter((name) => name.startsWith('back-')) }
+    }
 
-      expect(wrapper.get('img').attributes('src')).toBe(
-        `${import.meta.env.BASE_URL}cards/saulspatz/back.svg`,
-      )
+    it.each(['blue-lattice', 'blue-rings', 'blue-stars'] as const)('has the %s back, with nothing to download', (spatzBack) => {
+      const { wrapper, back } = backOf({ cardDesign: 'saulspatz', spatzBack, cardBack: 'chevrons' })
+
+      expect(back).toEqual([`back-${spatzBack}`])
+      expect(wrapper.classes()).toContain('image-backed')
+      expect(wrapper.find('img').exists()).toBe(false)
+    })
+
+    it('has the blue lattice unless told otherwise', () => {
+      expect(backOf({ cardDesign: 'saulspatz' }).back).toEqual(['back-blue-lattice'])
+    })
+
+    it.each(['classic', 'simple'] as const)('keeps its backs to itself: %s has its own', (cardDesign) => {
+      const { wrapper, back } = backOf({ cardDesign, spatzBack: 'blue-stars', cardBack: 'chevrons' })
+
+      expect(back).toEqual(['back-chevrons'])
+      expect(wrapper.classes()).not.toContain('image-backed')
     })
   })
 

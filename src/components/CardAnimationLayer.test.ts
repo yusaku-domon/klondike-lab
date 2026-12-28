@@ -27,6 +27,26 @@ describe('CardAnimationLayer', () => {
     expect(wrapper.findAll('.card-wrapper')).toHaveLength(52)
   })
 
+  it('gives the face-down cards the back that belongs to the design', async () => {
+    const wrapper = mount(CardAnimationLayer, {
+      props: {
+        state: emptyState({ stock: [createCard('hearts', 1, false)] }),
+        positions: new Map(),
+        selectedCardIds: new Set<string>(),
+        animatingCardIds: new Set<string>(),
+        destinationHighlights: new Map(),
+        animationDurationMs: CARD_MOVE_ANIMATION_MS,
+        cardDesign: 'saulspatz',
+        cardBack: 'chevrons',
+        spatzBack: 'blue-stars',
+      },
+    })
+    expect(wrapper.get('.face-down').classes()).toContain('back-blue-stars')
+
+    await wrapper.setProps({ cardDesign: 'classic' })
+    expect(wrapper.get('.face-down').classes()).toContain('back-chevrons')
+  })
+
   it('keeps a card at the same DOM position when it moves to a different pile, so its transition never restarts', async () => {
     const wrapper = mount(CardAnimationLayer, {
       props: {

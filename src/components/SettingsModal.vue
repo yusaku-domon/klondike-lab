@@ -9,9 +9,11 @@ import {
   CARD_BACKS,
   CARD_DESIGNS,
   SOUND_VOLUME,
+  SPATZ_BACKS,
   type Background,
   type CardBack,
   type CardDesign,
+  type SpatzBack,
 } from '../persistence/settingsStorage'
 import { playSound } from '../soundPlayer'
 import { useGameStore } from '../stores/game'
@@ -50,6 +52,27 @@ const BACK_NAMES: Record<CardBack, string> = {
   'dotted-lattice': 'Dotted lattice',
   chevrons: 'Chevrons',
 }
+const SPATZ_BACK_NAMES: Record<SpatzBack, string> = {
+  'blue-lattice': 'Lattice',
+  'blue-rings': 'Rings',
+  'blue-stars': 'Stars',
+}
+/** The backs that go with the chosen design. */
+const backs = computed(() =>
+  settings.cardDesign === 'saulspatz'
+    ? SPATZ_BACKS.map((back) => ({
+        name: SPATZ_BACK_NAMES[back],
+        sample: { spatzBack: back },
+        chosen: settings.spatzBack === back,
+        choose: () => settings.setSpatzBack(back),
+      }))
+    : CARD_BACKS.map((back) => ({
+        name: BACK_NAMES[back],
+        sample: { cardBack: back },
+        chosen: settings.cardBack === back,
+        choose: () => settings.setCardBack(back),
+      })),
+)
 const BACKGROUND_NAMES: Record<Background, string> = {
   aurora: 'Aurora',
   green: 'Green',
@@ -59,8 +82,8 @@ const BACKGROUND_NAMES: Record<Background, string> = {
 }
 // Any card will do: only its back shows.
 const faceDownCard = createCard('spades', 1, false)
-// The Saul Spatz images of this card and the back are in the offline files
-// (see vite.config.ts), so that the sample shows before the design is chosen.
+// The Saul Spatz image of this card is in the offline files (see
+// vite.config.ts), so that the sample shows before the design is chosen.
 const sampleCard = createCard('hearts', 7, true)
 const samplePicture = createCard('spades', 12, true)
 </script>
@@ -192,6 +215,7 @@ const samplePicture = createCard('spades', 12, true)
             :card="card"
             :card-design="settings.cardDesign"
             :card-back="settings.cardBack"
+            :spatz-back="settings.spatzBack"
             decorative
           />
         </div>
@@ -218,6 +242,7 @@ const samplePicture = createCard('spades', 12, true)
                     :card="card"
                     :card-design="design"
                     :card-back="settings.cardBack"
+                    :spatz-back="settings.spatzBack"
                     decorative
                   />
                 </span>
@@ -230,26 +255,32 @@ const samplePicture = createCard('spades', 12, true)
           </span>
         </fieldset>
 
-        <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row choice-row--stacked back-row">
+        <fieldset class="setting-row choice-row choice-row--stacked back-row">
           <legend class="visually-hidden">Card Back</legend>
           <span class="choice-label" aria-hidden="true">Card Back</span>
           <span class="choices cards backs">
-            <label v-for="back in CARD_BACKS" :key="back" class="option">
+            <label v-for="back in backs" :key="`${settings.cardDesign} ${back.name}`" class="option">
               <span class="choice">
                 <input
                   type="radio"
                   name="card-back"
                   class="visually-hidden"
-                  :aria-label="BACK_NAMES[back]"
-                  :checked="settings.cardBack === back"
-                  @change="settings.setCardBack(back)"
+                  :aria-label="back.name"
+                  :checked="back.chosen"
+                  @change="back.choose()"
                 />
-                <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
-                <span v-if="settings.cardBack === back" class="choice-check">
+                <PlayingCard
+                  :card="faceDownCard"
+                  :card-design="settings.cardDesign"
+                  v-bind="back.sample"
+                  decorative
+                  aria-hidden="true"
+                />
+                <span v-if="back.chosen" class="choice-check">
                   <AppIcon name="check" />
                 </span>
               </span>
-              <span class="option-name" aria-hidden="true">{{ BACK_NAMES[back] }}</span>
+              <span class="option-name" aria-hidden="true">{{ back.name }}</span>
             </label>
           </span>
         </fieldset>
@@ -389,7 +420,7 @@ const samplePicture = createCard('spades', 12, true)
   line-height: 1.2;
 }
 
-/* Four names side by side: "Dotted lattice" takes two lines. */
+/* Up to four names side by side: "Dotted lattice" takes two lines. */
 .backs {
   gap: 0;
 }

@@ -56,6 +56,24 @@ describe('GameBoard', () => {
     expect(store.state.waste).toEqual([])
   })
 
+  it('puts the chosen back on the face-down cards, which each design has its own of', async () => {
+    const { wrapper } = mountBoard()
+    const settings = useSettingsStore()
+    settings.setCardBack('chevrons')
+    settings.setSpatzBack('blue-rings')
+    await wrapper.vm.$nextTick()
+    const backs = () => {
+      const faceDown = wrapper.getComponent(CardAnimationLayer).findAll('.face-down')
+      return new Set(faceDown.map((card) => card.classes().find((name) => name.startsWith('back-'))))
+    }
+
+    for (const [design, back] of [['saulspatz', 'back-blue-rings'], ['simple', 'back-chevrons']] as const) {
+      settings.setCardDesign(design)
+      await wrapper.vm.$nextTick()
+      expect(backs()).toEqual(new Set([back]))
+    }
+  })
+
   it('leaves the board unchanged and keeps the selection on an illegal move', async () => {
     const { wrapper, store } = mountBoard()
     store.state = emptyState({ waste: [createCard('hearts', 5, true)] })
