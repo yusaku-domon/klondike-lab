@@ -34,6 +34,8 @@ import type { BoardGame } from './boardGame'
 import AppIcon from './AppIcon.vue'
 import CardAnimationLayer from './CardAnimationLayer.vue'
 import FoundationPile from './FoundationPile.vue'
+import HintMarks from './HintMarks.vue'
+import HintMessage from './HintMessage.vue'
 import StockPile from './StockPile.vue'
 import TableauColumn from './TableauColumn.vue'
 import WastePile from './WastePile.vue'
@@ -163,6 +165,7 @@ function handlePointerMove(event: PointerEvent) {
 
   if (!drag.startedDrag && exceedsDragThreshold(dx, dy)) {
     selection.value = null
+    store.clearHint()
     dragState.value = { ...drag, dx, dy, startedDrag: true }
     return
   }
@@ -587,6 +590,7 @@ watch(() => store.state, syncFocusedCard, { flush: 'post' })
 function handleClick(target: ClickTarget) {
   if (!store.isPlayable || store.isAnimating) return
   refusedCardIds.value = new Set()
+  store.clearHint()
 
   if (target.type === 'stock') {
     store.clickStock()
@@ -636,13 +640,15 @@ function handleBoardClick(event: MouseEvent) {
   if (!store.isPlayable || store.isAnimating) return
   if ((event.target as Element).closest('button, .playing-card')) return
   selection.value = null
+  store.clearHint()
 }
 
 // Each does what its button does, under the same conditions.
 function runShortcut(shortcut: Shortcut): boolean {
   if (shortcut === 'deselect') {
-    if (!store.isPlayable || !selection.value) return false
+    if (!store.isPlayable || !(selection.value || store.hint)) return false
     selection.value = null
+    store.clearHint()
     return true
   }
 
@@ -659,6 +665,7 @@ function runShortcut(shortcut: Shortcut): boolean {
     if (shortcut === 'undo' && store.canUndo) store.undo()
     if (shortcut === 'redo' && store.canRedo) store.redo()
     if (shortcut === 'draw' && store.isPlayable) store.clickStock()
+    if (shortcut === 'hint') void store.showHint()
     if (shortcut === 'auto') void store.autoComplete()
   })
   return true
@@ -736,6 +743,12 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
   }
 
   return new Set()
+})
+
+/** The move to show; undefined if there is none to show. */
+const hintedMove = computed(() => {
+  if (store.hint?.type === 'move') return store.hint.command
+  return store.hint?.type === 'stock' ? null : undefined
 })
 
 /** What the player has taken hold of, by a tap or by dragging it. */
@@ -829,8 +842,20 @@ defineExpose({ held })
           :card-design="settings.cardDesign"
           :card-back="settings.cardBack"
         />
+        <HintMarks
+          v-if="slotLayout && hintedMove !== undefined"
+          :state="store.state"
+          :command="hintedMove"
+          :positions="cardPositions"
+          :slots="slotLayout"
+          :card="{ width: cardWidthPx, height: cardHeightPx }"
+          :column-room="columnRoom"
+          :card-design="settings.cardDesign"
+        />
       </div>
     </div>
+
+    <HintMessage v-if="!props.game" :state="store.state" :hint="store.hint" :is-finding="store.isFindingHint" />
 
     <!-- Over the emptied board (see pausedVisibility), so nothing needs
          darkening. It has no button of its own: Resume is in the dock

@@ -11,9 +11,10 @@ import { PRACTICE_TEXT } from '../practiceText'
 import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 import { FACE_UP_GAP } from './boardLayout'
+import CardRing, { type Box } from './CardRing.vue'
 import GameBoard from './GameBoard.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
-import PlayingCard from './PlayingCard.vue'
+import MoveDemo, { type Route } from './MoveDemo.vue'
 import PracticePrompt from './PracticePrompt.vue'
 
 // Covers the whole screen with a board of its own. The player's game waits
@@ -124,12 +125,6 @@ const targetName = computed(() => {
   return to.type === 'tableau' ? `tableau-empty-${to.column}` : `foundation-empty-${to.suit}`
 })
 
-interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
 type Side = 'below' | 'above' | 'right' | 'left'
 
 const ring = ref<Box | null>(null)
@@ -210,16 +205,13 @@ watch(() => settings.deckOnRight, placeHintsSoon)
 
 // ---- A see-through copy of the card shows the move. ----
 
-// The real card stays where it is, so that nobody takes this for a move
-// already made. Twice, then only when nothing happens for a while or after a
-// mistake; any touch ends it.
+// Twice, then only when nothing happens for a while or after a mistake; any
+// touch ends it.
 const DEMO_DELAY_MS = 700
 const MISTAKE_DELAY_MS = 250
 const IDLE_MS = 6000
 
-const demo = ref<{ run: number; times: number; left: number; top: number; x: number; y: number; tops: number[] } | null>(
-  null,
-)
+const demo = ref<{ run: number; times: number; route: Route } | null>(null)
 let demoRuns = 0
 let demoTimer: ReturnType<typeof setTimeout> | undefined
 let isPressed = false
@@ -244,11 +236,13 @@ function playDemo(times: number) {
   demo.value = {
     run: ++demoRuns,
     times,
-    left: start.left,
-    top: start.top,
-    x: end.left - start.left,
-    y: end.top - start.top + (isOnCard ? end.height * FACE_UP_GAP : 0),
-    tops: cards.map((card) => card.top - start.top),
+    route: {
+      left: start.left,
+      top: start.top,
+      x: end.left - start.left,
+      y: end.top - start.top + (isOnCard ? end.height * FACE_UP_GAP : 0),
+      tops: cards.map((card) => card.top - start.top),
+    },
   }
 }
 
@@ -307,12 +301,6 @@ onBeforeUnmount(() => {
 })
 
 const px = (value: number) => `${value}px`
-const boxStyle = ({ left, top, width, height }: Box) => ({
-  left: px(left),
-  top: px(top),
-  width: px(width),
-  height: px(height),
-})
 </script>
 
 <template>
@@ -335,31 +323,17 @@ const boxStyle = ({ left, top, width, height }: Box) => ({
 
     <GameBoard ref="board" :game="game" :inert="isFinished" />
 
-    <div
+    <MoveDemo
       v-if="demo"
       :key="demo.run"
-      class="demo"
-      :style="{
-        left: px(demo.left),
-        top: px(demo.top),
-        '--x': px(demo.x),
-        '--y': px(demo.y),
-        animationIterationCount: demo.times,
-      }"
-      aria-hidden="true"
+      :cards="movingCards"
+      :route="demo.route"
+      :times="demo.times"
+      :card-design="settings.cardDesign"
       @animationend="handleDemoEnd"
-    >
-      <PlayingCard
-        v-for="(card, index) in movingCards"
-        :key="card.id"
-        :card="card"
-        :card-design="settings.cardDesign"
-        :style="{ top: px(demo.tops[index] ?? 0) }"
-        decorative
-      />
-    </div>
-    <div v-if="target" class="ring ring--target" :style="boxStyle(target)" aria-hidden="true" />
-    <div v-if="ring" class="ring" :style="boxStyle(ring)" aria-hidden="true">
+    />
+    <CardRing v-if="target" class="ring--target" :box="target" />
+    <CardRing v-if="ring" :box="ring">
       <span
         v-if="label"
         ref="labelEl"
@@ -369,7 +343,7 @@ const boxStyle = ({ left, top, width, height }: Box) => ({
         :lang="language"
         >{{ label.text }}</span
       >
-    </div>
+    </CardRing>
 
     <section v-if="!isFinished" ref="panelEl" class="panel glass glass--deep" aria-label="Instructions">
       <div class="words" role="status" :lang="language">
@@ -454,40 +428,7 @@ const boxStyle = ({ left, top, width, height }: Box) => ({
   padding-inline: 1rem;
 }
 
-/* The rings and the copy of the card lie over the board, not in it: they
-   are measured from the screen. */
-.ring,
-.demo {
-  position: fixed;
-  z-index: var(--z-overlay);
-  pointer-events: none;
-}
-
-.ring {
-  margin: -5px;
-  padding: 5px;
-}
-
-/* White, unlike the board's own marks: yellow for a selected card and mint
-   for where it can go. Dark around it, to stand out from the cards. */
-.ring::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: calc(var(--card-radius) + 5px);
-  box-shadow:
-    0 0 0 4px #fff,
-    0 0 0 7px rgba(3, 24, 18, 0.55),
-    0 0 18px 8px rgba(255, 255, 255, 0.35);
-  animation: ring-pulse 0.9s ease-in-out infinite alternate;
-}
-
-@keyframes ring-pulse {
-  from {
-    opacity: 0.45;
-  }
-}
-
+/* Only where nothing moves: see below. */
 .ring--target {
   display: none;
 }
@@ -567,36 +508,6 @@ const boxStyle = ({ left, top, width, height }: Box) => ({
 
 .ring-label--left::before {
   right: -5px;
-}
-
-.demo {
-  opacity: 0;
-  animation: demo-move 1.9s linear;
-}
-
-.demo .playing-card {
-  --card-shadow: 0 0 0 0.5px rgba(0, 30, 20, 0.3), 0 8px 18px rgba(0, 25, 17, 0.45);
-  position: absolute;
-  left: 0;
-}
-
-@keyframes demo-move {
-  18% {
-    opacity: 0.8;
-    transform: none;
-    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
-  }
-
-  66%,
-  84% {
-    opacity: 0.8;
-    transform: translate(var(--x), var(--y));
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(var(--x), var(--y));
-  }
 }
 
 .panel {
@@ -775,16 +686,8 @@ const boxStyle = ({ left, top, width, height }: Box) => ({
 
 /* Nothing moves; both places are marked instead. */
 @media (prefers-reduced-motion: reduce) {
-  .ring::before {
-    animation: none;
-  }
-
   .ring--target {
     display: block;
-  }
-
-  .demo {
-    display: none;
   }
 }
 </style>

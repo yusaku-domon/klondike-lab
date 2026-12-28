@@ -34,6 +34,8 @@ export interface Settings {
   moveNavigationEnabled: boolean
   /** Moves a card at the first tap when it has a single place to go. */
   oneTapMove: boolean
+  /** Offers a button that shows the next move. */
+  hints: boolean
   /** Puts the deck in the top right corner instead of the top left. */
   deckOnRight: boolean
   /** Plays a sound for each move. Off until asked for: a page that makes
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   drawThree: false,
   moveNavigationEnabled: true,
   oneTapMove: false,
+  hints: true,
   deckOnRight: false,
   soundEnabled: false,
   soundVolume: SOUND_VOLUME.max,
@@ -129,6 +132,7 @@ export function loadSettings(): Settings {
         | 'drawThree'
         | 'moveNavigationEnabled'
         | 'oneTapMove'
+        | 'hints'
         | 'deckOnRight'
         | 'soundEnabled'
         | 'keyboardShortcutsEnabled'
@@ -142,6 +146,7 @@ export function loadSettings(): Settings {
       drawThree: flag('drawThree'),
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       oneTapMove: flag('oneTapMove'),
+      hints: flag('hints'),
       deckOnRight: flag('deckOnRight'),
       soundEnabled: flag('soundEnabled'),
       soundVolume: isSoundVolume(saved.soundVolume) ? saved.soundVolume : DEFAULT_SETTINGS.soundVolume,

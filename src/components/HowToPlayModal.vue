@@ -40,6 +40,7 @@ const keys = computed(() => [
   { key: 'Y', label: text.value.keyboard.redo },
   { key: 'D', label: text.value.keyboard.draw },
   { key: 'P', label: text.value.keyboard.pause },
+  { key: 'H', label: text.value.keyboard.hint },
   { key: 'A', label: text.value.keyboard.auto },
   { key: 'Esc', label: text.value.keyboard.deselect },
 ])

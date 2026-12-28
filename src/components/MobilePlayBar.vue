@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 
 // True while something that should own all input is showing in front of
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>()
 
 const store = useGameStore()
+const settings = useSettingsStore()
 
 function handleUndo() {
   if (store.isAnimating) return
@@ -26,6 +28,11 @@ function handleUndo() {
 function handleRedo() {
   if (store.isAnimating) return
   store.redo()
+}
+
+function handleHint() {
+  if (store.isAnimating) return
+  void store.showHint()
 }
 
 function togglePause() {
@@ -63,6 +70,17 @@ function togglePause() {
     >
       <AppIcon :name="store.state.status === 'paused' ? 'play' : 'pause'" />
       <span>{{ store.state.status === 'paused' ? 'Resume' : 'Pause' }}</span>
+    </button>
+    <button
+      v-if="settings.hints"
+      type="button"
+      class="play-bar-btn dock-btn"
+      aria-label="Hint"
+      :disabled="!store.isPlayable || store.isAnimating || props.sidebarOpen"
+      @click="handleHint"
+    >
+      <AppIcon name="hint" />
+      <span>Hint</span>
     </button>
     <button
       type="button"

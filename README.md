@@ -9,8 +9,9 @@ Install it from the browser and it keeps working with no connection at all.
 ## Features
 
 - Classic Klondike rules, playable by click/tap or drag-and-drop
+- Hint — shows a next move that leads to a win; when none is found, how many moves to undo to get back to one. It costs no points, and can be turned off
 - Undo, pause/resume (it also pauses by itself when you leave the game or open Settings and the like), and auto-complete once the board is fully revealed
-- Optional move-navigation hints highlighting legal destinations for the current selection
+- Optional move navigation highlighting legal destinations for the current selection
 - One-Tap Move — a card with only one place to go moves there at the first tap; off until you turn it on
 - Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; a calendar shows the days you cleared, lets you play the ones you missed, and puts a trophy on a month with every day cleared; works offline
 - Winnable Deals — New Game only deals what is known to be winnable, from a list of about 16,000 deals checked in advance; turn it off in Settings for any deal at all
@@ -24,7 +25,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Deck on the left or the right, whichever hand you play with
 - Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic, all previewed in Settings
 - Five backgrounds to choose from
-- Keyboard shortcuts for undo, redo, the deck, pause, and auto-complete, listed in How to Play; they can be turned off
+- Keyboard shortcuts for undo, redo, the deck, pause, hints, and auto-complete, listed in How to Play; they can be turned off
 - Optional sound effects with their own volume, off until you turn them on
 - Installable, fully offline via a PWA service worker; progress is saved locally between sessions
 

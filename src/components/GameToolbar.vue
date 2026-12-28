@@ -3,12 +3,14 @@ import { ref, watch } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { formatElapsed } from '../formatElapsed'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ sidebarOpen: boolean }>()
 defineEmits<{ 'open-sidebar': [] }>()
 
 const store = useGameStore()
+const settings = useSettingsStore()
 
 // The other half of Sidebar.vue's focus handling: closing the panel removes
 // whatever had focus inside it, so take it back here — unless the player
@@ -71,6 +73,11 @@ function handleRedo() {
   store.redo()
 }
 
+function handleHint() {
+  if (store.isAnimating) return
+  void store.showHint()
+}
+
 function handleAutoComplete() {
   if (store.isAnimating) return
   store.autoComplete()
@@ -111,9 +118,14 @@ function handleAutoComplete() {
       </div>
     </div>
 
-    <!-- On a phone, Undo/Pause/Redo are in MobilePlayBar.vue instead, and
-         Auto is AutoFinishButton.vue, shown only once it can be used. -->
-    <div class="header-dock dock glass glass--deep" role="group" aria-label="Play controls">
+    <!-- On a phone, all but the last are in MobilePlayBar.vue instead, and
+         that one is AutoFinishButton.vue, shown only once it can be used. -->
+    <div
+      class="header-dock dock glass glass--deep"
+      :class="{ 'header-dock--short': !settings.hints }"
+      role="group"
+      aria-label="Play controls"
+    >
       <button
         type="button"
         class="dock-btn"
@@ -143,6 +155,17 @@ function handleAutoComplete() {
       >
         <AppIcon :name="store.state.status === 'paused' ? 'play' : 'pause'" />
         <span>{{ store.state.status === 'paused' ? 'Resume' : 'Pause' }}</span>
+      </button>
+      <button
+        v-if="settings.hints"
+        type="button"
+        class="dock-btn"
+        aria-label="Hint"
+        :disabled="!store.isPlayable || store.isAnimating"
+        @click="handleHint"
+      >
+        <AppIcon name="hint" />
+        <span>Hint</span>
       </button>
       <button
         type="button"
@@ -294,8 +317,13 @@ dd {
   bottom: calc(var(--dock-offset) + var(--safe-bottom));
   left: 50%;
   display: flex;
-  width: 340px;
+  width: 422px;
   transform: translateX(-50%);
+}
+
+/* One button less. */
+.header-dock--short {
+  width: 340px;
 }
 
 /* Between a phone and a full window. */
@@ -340,8 +368,12 @@ dd {
     left: auto;
     flex-direction: column;
     width: 68px;
-    height: 240px;
+    height: min(298px, 100% - 68px);
     transform: translateY(-50%);
+  }
+
+  .header-dock--short {
+    height: 240px;
   }
 }
 

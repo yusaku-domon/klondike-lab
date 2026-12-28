@@ -14,6 +14,7 @@ interface GuideText {
     redo: string
     draw: string
     pause: string
+    hint: string
     auto: string
     deselect: string
     note: string
@@ -61,6 +62,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'Tap a card, then tap where it should go, or drag it there.',
         'Turn on One-Tap Move in Settings, and a card that has only one place to go moves there at the first tap.',
         'The places a selected card can go light up. You can turn this off in Settings.',
+        'Hint shows a next move that leads to a win. If none is found, it tells you how many moves to undo. It costs no points, and you can turn it off in Settings.',
         'Once every card in the columns is face up, Auto can finish the game for you. With Draw 3 Cards, it can do so once it finds a way to win.',
       ],
     },
@@ -70,6 +72,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       redo: 'Redo',
       draw: 'Turn over a card, or turn the deck back over',
       pause: 'Pause or resume',
+      hint: 'Hint',
       auto: 'Auto',
       deselect: 'Clear the selection',
       note: 'The usual Ctrl or ⌘ keys for Undo and Redo work too. You can turn all of these off in Settings.',
@@ -124,6 +127,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
         'カードをタップしてから、置きたい場所をタップします。ドラッグでも動かせます。',
         'SettingsでOne-Tap Moveをオンにすると、置ける場所が1つだけのカードは、1回のタップで動きます。',
         'カードを選ぶと、置ける場所が光ります。この表示はSettingsでオフにできます。',
+        'Hintを押すと、クリアにつながる次の手を示します。見つからないときは、何手戻ればよいかを示します。得点は減りません。Settingsでオフにできます。',
         '場札がすべて表向きになると、Autoで最後まで自動で進められます。Draw 3 Cardsでは、クリアまでの手順が見つかったときに使えます。',
       ],
     },
@@ -133,6 +137,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       redo: 'Redo（やり直す）',
       draw: '山札をめくる、山札に戻す',
       pause: '一時停止、再開',
+      hint: 'Hint（次の手を示す）',
       auto: 'Auto（自動で進める）',
       deselect: '選択をやめる',
       note: 'UndoとRedoは、CtrlキーやCommandキーを使ういつもの操作でもできます。すべてSettingsでオフにできます。',

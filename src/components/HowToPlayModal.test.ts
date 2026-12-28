@@ -40,7 +40,7 @@ describe('HowToPlayModal', () => {
     const keys = mountModal()
       .findAll('.key-row')
       .map((row) => row.get('kbd').text())
-    expect(keys).toEqual(['Z', 'Y', 'D', 'P', 'A', 'Esc'])
+    expect(keys).toEqual(['Z', 'Y', 'D', 'P', 'H', 'A', 'Esc'])
     const shortcuts = keys.map((key) =>
       shortcutFor({
         key: key === 'Esc' ? 'Escape' : key.toLowerCase(),
@@ -51,7 +51,7 @@ describe('HowToPlayModal', () => {
         shiftKey: false,
       }),
     )
-    expect(shortcuts).toEqual(['undo', 'redo', 'draw', 'pause', 'auto', 'deselect'])
+    expect(shortcuts).toEqual(['undo', 'redo', 'draw', 'pause', 'hint', 'auto', 'deselect'])
   })
 
   it('keeps the example cards from being read out as if they were on the board', () => {

@@ -31,6 +31,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 移動先のハイライト（Move Navigation） | 3.7 |
 | 1回のクリックでの移動（One-Tap Move） | 3.5 |
 | 自動完了（Auto Complete / Auto Finish） | 3.8 |
+| 次の一手の案内（Hint） | 3.9 |
 | スコア、経過時間、手数、一時停止（画面を離れたときとモーダルを開いている間は自動） | 4、5 |
 | シード指定、同じ配札のやり直し（Restart）、直近5件の勝敗履歴、通算の成績と過去のゲームの一覧（Statistics） | 8 |
 | Undo / Redo | 9 |
@@ -50,7 +51,9 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 
 - オンライン対戦、ランキング、アカウント、サーバー同期
 - 課金、広告
-- 最善手の提案、解答の探索、端末での必ず解ける盤面の生成（場札がすべて表になった後の自動完了を除く。クリアできる配札の一覧は、開発時に作っておく）
+- 端末での必ず解ける盤面の生成（クリアできる配札の一覧は、開発時に作っておく）
+- 最短手数や最高得点の手順の提案（Hintが示すのは、クリアにつながる手順の1つ）
+- 行き詰まりの自動判定とお知らせ（Hintを押したときだけ伝える）
 - 時間によるスコアの増減
 - Undo / Redo履歴の永続化
 - ダブルクリックによる組札への自動移動（近いものに、設定で選べるOne-Tap Moveがある）
@@ -176,7 +179,7 @@ playing以外の状態、およびカード移動のアニメーション中は�
 - 選択中のカードを置ける場所をすべて強調表示する。候補が1つなら強く、複数なら弱く表示する
 - カードがある山では一番上のカード、空の山では枠を強調する
 - 合法手の判定は`getLegalDestinations()`が行い、実際の移動と同じルール関数を使う
-- どの手がよいかは示さない
+- どの手がよいかは示さない。それは3.9のHintで行う
 - 設定（Move Navigation）でオフにできる。ドラッグ中は設定にかかわらず表示する
 
 ### 3.8 自動完了
@@ -197,6 +200,24 @@ playing以外の状態、およびカード移動のアニメーション中は�
 - 実行中に新しいゲームを開始するか、同じ配札をやり直すと、残りの手順を破棄する
 
 使用条件を満たした時点で、実行するかを確認するダイアログ（YES / NO）を1度表示する。すでに条件を満たしたゲームを復元したときも表示する。NOを選んでも、ボタンからいつでも実行できる。3枚めくりで条件を満たしたり外れたりしても、場札がすべて表のままなら、もう一度は聞かない。
+
+### 3.9 ヒント
+
+ドックのHintか`H`を押すと、クリアにつながる次の1手を示す。示すだけで、カードは動かさない。
+
+- 使用条件: 状態がplayingで、アニメーション中でないこと。練習の盤面にはない。設定（Hints）でオフにすると、ボタンもなくなる
+- 見せ方: 動かすカードと置き場所を枠で囲み、半透明のカードが移動先まで1回動く。山札をめくる手では、山札だけを囲む。`prefers-reduced-motion`が有効なときは枠だけにする
+- カードが動く、カードを選ぶ、ドラッグを始める、盤面の空白を押す、`Esc`を押す、一時停止する、のどれかで消える。経過時間の更新では消えない
+- スコア、手数、Undoの履歴、成績、保存データには影響しない
+- 裏向きのカードと山札の中身も使って調べる。中身そのものは表示しない
+- クリアまでの手順を探し（`domain/solver.ts`）、無駄な手を省き、山札をめくる回数が減る順に並べ替えて（`domain/tidySteps.ts`）、その最初の1手を示す。並べ替えがないと、1枚めくりで山札を約9周する手順になる（並べ替えた後は約4周。どちらも中央値）
+- 見つけた手順はゲームが変わるまで覚えておく。手順のとおりに進む間と、Undoで戻ったときは、調べ直さずに続きを示す
+- 調べる局面は1つの盤面につき50,000までとする。見つからないときは、履歴をさかのぼり、手順が見つかる所までの手数を示す
+  - 「Undo 6 moves to find a way to win」: 6回Undoすると、クリアにつながる手順がある。クリアできなくなった盤面が、その先でまたクリアできるようになることはないため、最も少ない手数を二分探索で求める
+  - 「No sure way found from here」: 戻っても見つからない、または再読込などで履歴がない。上限まで調べて見つからないだけのこともあるため、「クリアできない」とは書かない
+  - どちらも約6秒で消える。ゲームはそのまま続けられる
+- 計算は押したときだけ行い、約10ミリ秒ごとに区切って、画面を止めない（`runInSlices.ts`）。0.4秒を超えると「Looking for a move…」と表示する。途中でカードを動かすと取りやめる
+- 探索の手の順序を変えると、今日の配札とNew Gameの一覧の作り直しが必要になる（8章）。ヒントだけの調整は`tidySteps.ts`で行う
 
 ## 4. スコア仕様
 
@@ -287,6 +308,7 @@ interface GameState {
 | `isAnimating` | アニメーション中の入力を防ぐUI向けの信号。storeのUndo、Redo、移動のactionはこれを確認しないため、UI側で確認する |
 | `isAutoCompleting` | 自動完了の実行中かどうか |
 | `saveFailed` | 直近のゲームの保存に失敗したかどうか |
+| `hint` / `isFindingHint` | 表示中のヒントと、その計算中かどうか（3.9） |
 | `isFinishable` | 自動完了でクリアまで進められる盤面かどうか。一時停止中も変わらない |
 | `restoreFailed` | 起動時に保存データが壊れていて、新しいゲームに置き換えたかどうか。新しいゲームの開始とやり直しで解除する |
 | `hasUnfinishedProgress` | 1手以上動かした未クリアのゲームかどうか。破棄前の確認を出す判断に使う |
@@ -311,12 +333,15 @@ src/
     scoring.ts         配点、勝利判定
     autoComplete.ts    自動完了の条件と手順生成
     autoCompletePlan.ts  最小手数の手順の探索
+    solver.ts          クリアまでの手順の探索と、ゲームのルールでの再生。配札の一覧の作成にも使う
+    tidySteps.ts       見つけた手順から無駄な手を省き、並べ替える
+    hint.ts            次の一手と、戻る手数
     statistics.ts      通算の成績の集計
     gameHistory.ts     過去のゲームの一覧と自己ベストの順位
     invariants.ts      52枚の一意性と、各山の並び・表裏の検証
     practice.ts        練習の配札と、5つの手順の正しい手
   stores/
-    game.ts            ゲーム状態、Undo / Redo、タイマー、自動完了の進行
+    game.ts            ゲーム状態、Undo / Redo、タイマー、自動完了の進行、ヒント
     settings.ts        表示設定
   persistence/
     gameStorage.ts     ゲームの保存、検証、復元
@@ -354,7 +379,11 @@ src/
     GuideDialog.vue        How to PlayとAboutの枠
     ChoiceSwitch.vue       並んだ選択肢から1つを選ぶ切り替え
     LanguageSwitch.vue     英語と日本語の切り替え
-    PracticeView.vue       練習の画面、枠と札、動かし方を見せるカード
+    HintMarks.vue          ヒントの枠と動きを盤面の上に示す
+    HintMessage.vue        ヒントの文と、読み上げ
+    CardRing.vue           カードを囲む白い枠（ヒントと練習で共通）
+    MoveDemo.vue           動かし方を見せる半透明のカード（ヒントと練習で共通）
+    PracticeView.vue       練習の画面と札
     PracticePrompt.vue     練習の前の案内と、終わりの画面
     boardGame.ts           盤面がゲームに求めるもの（本来のゲームと練習で共通）の型
     GameList.vue           Statisticsから開くゲームの一覧
@@ -364,6 +393,7 @@ src/
     GameView.vue       全体の配置、サイドバーとモーダルの開閉状態
   style.css            色、寸法、重なり順の変数と、複数の部品で共有する見た目
   animationTiming.ts   アニメーション時間の定数
+  runInSlices.ts       長い計算を、画面を止めずに少しずつ進める
   formatElapsed.ts     経過時間の表示形式
   formatDay.ts         日付の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
@@ -379,7 +409,7 @@ src/
   soundCues.ts         盤面の変化から、鳴らす音を決める
   soundPlayer.ts       効果音の読み込みと再生（Web Audio）
 scripts/               開発時だけ使い、公開版には入らない
-  solver.ts            配札を解き、ゲームのルールで再生して確かめる
+  solver.ts            配札がクリアできることを、探索と再生で確かめる
   findDailyDeals.ts    今日の配札の一覧の作成
   findWinnableDeals.ts  New Gameで配る配札の一覧の作成
 privacy.html           プライバシーポリシー（英語と日本語）
@@ -550,7 +580,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statisticsDraw3`、`klondike-lab.gameHistoryDraw3` | 3枚めくりの成績とゲームの一覧。形は上の2つと同じ |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
 | `klondike-lab.lateDailyDeal` | `{ wonDays: string[] }`。日が過ぎてから始めたゲームでクリアした日付。上のキーと分けるのは、更新前の版を開いたままのタブが上のキーを書き直しても、消えないようにするため |
-| `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
+| `klondike-lab.settings` | `{ winnableDeals: boolean, drawThree: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, hints: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -630,7 +660,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | 操作 | PC（601px以上） | スマートフォン（600px以下） |
 | --- | --- | --- |
 | New | ヘッダー左のNew game | ヘッダー右上の「＋」 |
-| Undo / Pause / Redo | 画面下部のドック | 画面下部のドック |
+| Undo / Pause / Hint / Redo | 画面下部のドック | 画面下部のドック |
 | 自動完了 | ドックのAuto。使用不可のときはdisabled | ドックの上のAuto Finish。使用可能なときだけ表示 |
 | Daily Deal / Restart / Statistics / Settings / Seed / How to Play / About | 左から開くサイドバー | 左上のハンバーガーメニュー |
 
@@ -662,6 +692,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 ### 表示と確認
 
 - 選択中のカードは枠線と浮き上がりで示す。移動先のハイライトとは色も表現も変える
+- ヒントの枠は、練習と同じ白にする。スマートフォンでは列の間が4pxほどしかないため、練習より細くして、隣のカードの数字を隠さないようにする
 - 1手以上動かした未クリアのゲームを破棄する前に、確認を表示する。New、Restart、Seedモーダルのすべてで行う
 - Restartを実行すると、PC用サイドバーを閉じて盤面を見せる。確認でNOを選んだときは開いたままにする
 - クリア時は「You Win!」、紙吹雪、最終スコア、時間、手数、seedを表示する。新記録の項目には「New record」と表示する
@@ -681,6 +712,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - Draw 3 Cards: 次のNew Gameから、山札を3枚ずつめくるかどうか（3.2）。既定はオフ。盤面のゲームと設定が違う間は、「From the next New Game」と添える。切り替えても盤面が変わらず、効いていないように見えるため
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - One-Tap Move: 置ける場所が1つだけのカードを、1回のクリックで動かすかどうか（3.5）。既定はオフ
+- Hints: ドックのHintを使うかどうか（3.9）。既定はオン
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
 - Sound: 効果音のオン・オフ。既定はオフ。スイッチの切り替え自体では音を鳴らさない
   - オンの間だけ、スイッチの左に音量のバーを表示する。10〜100%の10%刻みで、既定は100%（音源そのままの大きさ）。0%はオフと重複するため設けない。オフにしても、選んだ音量は保存しておく
@@ -711,8 +743,9 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | Redo | `Y`、`Ctrl+Y`、`Ctrl+Shift+Z`、`⇧⌘Z` |
 | 山札をめくる、捨て札を山札に戻す | `D` |
 | 一時停止、再開 | `P` |
+| ヒント | `H` |
 | 自動完了 | `A` |
-| 選択の解除 | `Esc` |
+| 選択の解除、ヒントを消す | `Esc` |
 
 - 条件は対応するボタンと同じ。アニメーション中は一時停止以外を、一時停止中は再開以外を無視する
 - 文字の入力中、ダイアログの表示中、ドラッグ中は無視する。キーを押し続けても1回だけ実行する
@@ -769,6 +802,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - `aria-label`でカード、山、列、操作内容を識別できる。記号だけのボタンにも操作名を付ける
 - カードの選択状態を`aria-pressed`とラベルで通知する
 - 移動後は、移動したカードへフォーカスを戻す
+- ヒントは、枠と同じ内容を文でも読み上げる（例: 「Move 7 of Spades to 8 of Diamonds」）
 - モーダルと確認ダイアログ（New GameとRestartの破棄確認、自動完了の確認）は、開いたときにダイアログ自体へフォーカスを移す。誤ってEnterで実行しないよう、ボタンには移さない（How to PlayとAboutは、スクロールする本文へ移す）。Tabは内部で循環し、閉じると元の場所へフォーカスを戻す
 - クリア画面はモーダルではない。ヘッダーを操作でき、その上にメニューも開けるため、Tabは内部に留めず、`Esc`も開いているメニューやダイアログを先に閉じる。表示したときは、メニューやダイアログを開いていなければフォーカスを移す。閉じるか次のゲームを始めると、山札へ移す
 - Escapeは一番手前のものだけを閉じる。確認ダイアログではNOと同じ扱いとし、Seedモーダル内の確認では入力画面に戻る。サイドバーから開いたモーダルは、1回目でモーダル、2回目でサイドバーを閉じる
@@ -777,16 +811,16 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 続けて2回タップしても画面を拡大しない。2本の指での拡大は妨げない。Safariは、`touch-action: manipulation`を指定していても、2回目のタップをclickとして受け取る要素がないと拡大し、再読込しても戻らないことがある（disabledのUndoや、1回目のタップでinertになるサイドバーを開くボタンなど）。そのため`doubleTapZoom.ts`で、アプリ全体が何もせずにclickを受け取る
 - 長押しやマウスのドラッグで文字を選択できないようにする（カードのマークやスコアが選択されるのを防ぐため）。コピーしたい人がいるseedの番号、How to PlayとAboutの本文、入力欄は選択できる。ほかにも選択できるようにする文字には、`selectable`クラスを付ける
 - PC用サイドバーを開くと、フォーカスをパネル内の閉じるボタンへ移す。閉じるとヘッダーの開くボタンへ戻す。ただし、すでに別の場所へフォーカスが移っていれば動かさない。サイドバーはモーダルではないため、Tabは内部に留めない
-- `prefers-reduced-motion`が有効なときは、カードの移動、サイドバーとスマートフォンのメニューの開閉、紙吹雪、Auto Finishボタン、設定のスイッチ、練習の案内の動きを止める。カードは移動先へ直接切り替わる。入力制限の時間と、自動完了で1枚ずつ進む間隔は変わらない
+- `prefers-reduced-motion`が有効なときは、カードの移動、サイドバーとスマートフォンのメニューの開閉、紙吹雪、Auto Finishボタン、設定のスイッチ、練習の案内とヒントの動きを止める。カードは移動先へ直接切り替わる。入力制限の時間と、自動完了で1枚ずつ進む間隔は変わらない
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で63ファイル、1137件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で69ファイル、1208件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
-| domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、選択、成績の集計、自己ベストの順位 |
-| stores | Undo / Redo、履歴の上限と破棄、タイマー、pause / resume、画面を離れたときとモーダルを開いたときの自動pause、自動完了の中断と再開、保存と復元、シード履歴、成績 |
+| domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、ヒント（クリアまで導くこと、戻る手数が最小であること）、選択、成績の集計、自己ベストの順位 |
+| stores | Undo / Redo、履歴の上限と破棄、タイマー、pause / resume、画面を離れたときとモーダルを開いたときの自動pause、自動完了の中断と再開、ヒントが消える条件、保存と復元、シード履歴、成績 |
 | persistence | 保存と読込の往復、破損データ、未知のversion |
 | components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、ショートカット、各ダイアログ、練習の進み方と本来のゲームへの影響がないこと、PCとスマートフォンの操作部品 |
 

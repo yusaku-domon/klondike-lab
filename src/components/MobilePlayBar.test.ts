@@ -6,6 +6,7 @@ import { CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { emptyState } from '../testFixtures'
 import { createCard } from '../domain/cards'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import MobilePlayBar from './MobilePlayBar.vue'
 
 function mountBar(sidebarOpen = false) {
@@ -30,11 +31,11 @@ afterEach(() => {
 })
 
 describe('MobilePlayBar', () => {
-  it('renders exactly Undo, Pause, and Redo, in that order', () => {
+  it('renders exactly Undo, Pause, Hint, and Redo, in that order', () => {
     const { wrapper } = mountBar()
     const labels = wrapper.findAll('.play-bar-btn').map((btn) => btn.attributes('aria-label'))
 
-    expect(labels).toEqual(['Undo', 'Pause', 'Redo'])
+    expect(labels).toEqual(['Undo', 'Pause', 'Hint', 'Redo'])
   })
 
   it('relabels Pause to Resume once the game is paused', async () => {
@@ -63,6 +64,33 @@ describe('MobilePlayBar', () => {
     vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[aria-label="Redo"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows a hint, which is only offered while it can be used', async () => {
+    const { wrapper, store } = mountBar()
+    const button = () => wrapper.get('[aria-label="Hint"]')
+    await button().trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(store.hint).not.toBeNull()
+
+    store.clickStock()
+    await wrapper.vm.$nextTick()
+    expect(button().attributes('disabled')).toBeDefined() // the card is still moving
+    vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+    await wrapper.vm.$nextTick()
+    expect(button().attributes('disabled')).toBeUndefined()
+
+    store.pause()
+    await wrapper.vm.$nextTick()
+    expect(button().attributes('disabled')).toBeDefined()
+  })
+
+  it('has no Hint button once hints are turned off', async () => {
+    const { wrapper } = mountBar()
+    useSettingsStore().setHints(false)
+    await wrapper.vm.$nextTick()
+    const labels = wrapper.findAll('.play-bar-btn').map((btn) => btn.attributes('aria-label'))
+    expect(labels).toEqual(['Undo', 'Pause', 'Redo'])
   })
 
   it('disables Pause once the game is won', async () => {

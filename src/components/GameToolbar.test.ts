@@ -6,6 +6,7 @@ import { CARD_MOVE_ANIMATION_MS } from '../animationTiming'
 import { emptyState } from '../testFixtures'
 import { createCard } from '../domain/cards'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import GameToolbar from './GameToolbar.vue'
 
 function mountToolbar(sidebarOpen = false) {
@@ -188,14 +189,38 @@ describe('GameToolbar', () => {
   })
 
   describe('dock', () => {
-    it('groups Undo, Redo, Pause and Auto, the controls a phone shows elsewhere', () => {
+    it('groups Undo, Redo, Pause, Hint and Auto, the controls a phone shows elsewhere', () => {
       const { wrapper } = mountToolbar()
       const labels = wrapper
         .get('.header-dock[role="group"]')
         .findAll('button')
         .map((button) => button.attributes('aria-label'))
 
-      expect(labels).toEqual(['Undo', 'Redo', 'Pause', 'Auto Complete'])
+      expect(labels).toEqual(['Undo', 'Redo', 'Pause', 'Hint', 'Auto Complete'])
+    })
+
+    it('shows a hint, which is only offered while it can be used', async () => {
+      const { wrapper, store } = mountToolbar()
+      const button = () => wrapper.get('[aria-label="Hint"]')
+      await button().trigger('click')
+      await vi.waitFor(() => expect(store.hint).not.toBeNull())
+
+      store.clickStock()
+      await wrapper.vm.$nextTick()
+      expect(button().attributes('disabled')).toBeDefined() // the card is still moving
+      store.pause()
+      await vi.waitFor(() => expect(store.isAnimating).toBe(false))
+      await wrapper.vm.$nextTick()
+      expect(button().attributes('disabled')).toBeDefined()
+    })
+
+    it('has no Hint button, and is smaller, once hints are turned off', async () => {
+      const { wrapper } = mountToolbar()
+      expect(wrapper.find('.header-dock--short').exists()).toBe(false)
+      useSettingsStore().setHints(false)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[aria-label="Hint"]').exists()).toBe(false)
+      expect(wrapper.find('.header-dock--short').exists()).toBe(true)
     })
   })
 
