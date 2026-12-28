@@ -9,7 +9,7 @@ import type { Hint } from '../domain/hint'
 import { usePracticeGame } from '../composables/usePracticeGame'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
-import { emptyState } from '../testFixtures'
+import { emptyState, QUICK_HINT_SEED } from '../testFixtures'
 import { FACE_UP_GAP } from './boardLayout'
 import GameBoard from './GameBoard.vue'
 import HintMarks from './HintMarks.vue'
@@ -209,7 +209,7 @@ describe('the H key', () => {
 
   it('asks for a hint', async () => {
     const { store } = await show({ type: 'none' })
-    store.newGame(2_000_011)
+    store.newGame(QUICK_HINT_SEED)
     press()
     await vi.advanceTimersByTimeAsync(1000)
     expect(['stock', 'move']).toContain(store.hint?.type)
@@ -217,7 +217,7 @@ describe('the H key', () => {
 
   it('does nothing while a card is moving, or with hints turned off', async () => {
     const { store } = await show({ type: 'none' })
-    store.newGame(2_000_011)
+    store.newGame(QUICK_HINT_SEED)
     store.clickStock()
     press()
     await nextTick()
