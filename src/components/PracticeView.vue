@@ -284,18 +284,26 @@ function handleResize() {
   placeHintsSoon()
 }
 
+// The board rather than the window: turning a phone also changes the margins
+// that keep clear of the notch, and in the app those arrive after the
+// window's own event.
+let resizeObserver: ResizeObserver | null = null
+
 onMounted(() => {
   placeHintsSoon()
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(handleResize)
+    resizeObserver.observe(board.value!.$el)
+  }
   window.addEventListener('pointerup', handleRelease)
   window.addEventListener('pointercancel', handleRelease)
-  window.addEventListener('resize', handleResize)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   stopDemo()
   window.removeEventListener('pointerup', handleRelease)
   window.removeEventListener('pointercancel', handleRelease)
-  window.removeEventListener('resize', handleResize)
+  resizeObserver?.disconnect()
 })
 
 const px = (value: number) => `${value}px`
