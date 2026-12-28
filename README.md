@@ -12,6 +12,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Undo, pause/resume (it also pauses by itself when you leave the game or open Settings and the like), and auto-complete once the board is fully revealed
 - Optional move-navigation hints highlighting legal destinations for the current selection
 - Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; works offline
+- Winnable Deals — New Game only deals what is known to be winnable, from a list of about 16,000 deals checked in advance; turn it off in Settings for any deal at all
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)
 - Restart — play the same deal again from the beginning, without counting it as a loss
 - Statistics — win rate, streaks, best time, high score, and fewest moves, kept on your device; a new record is marked when you win, and each result opens its last 10 games or your 10 best
@@ -43,6 +44,7 @@ npm run preview    # serve the production build locally
 npm run build:app  # build the web part of the iPhone and iPad app
 npm run ios        # build it and open the app in Xcode (needs a Mac with Xcode)
 npm run daily-deals  # find the daily deals again, after a change of the shuffle or the rules
+npm run winnable-deals  # the same for the deals of New Game (about 40 minutes)
 ```
 
 ## Credits

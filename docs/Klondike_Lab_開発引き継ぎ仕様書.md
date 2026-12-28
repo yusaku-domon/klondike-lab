@@ -39,6 +39,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 山札の左右の入れ替え（Deck on Right）、カード裏面の柄の選択（Card Back）、背景の選択（Background） | 12 |
 | 効果音（Sound） | 12 |
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
+| クリアできる配札だけを配る設定（Winnable Deals） | 8、12 |
 | 今日の配札（Daily Deal） | 8 |
 | 遊び方の説明（How to Play）、はじめての人向けの練習（Practice） | 12 |
 | プライバシーとライセンスの表示（About） | 12 |
@@ -48,7 +49,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 - 3枚めくり
 - オンライン対戦、ランキング、アカウント、サーバー同期
 - 課金、広告
-- 最善手の提案、解答の探索、必ず解ける盤面の生成（場札がすべて表になった後の自動完了と、開発時に確かめておく今日の配札を除く）
+- 最善手の提案、解答の探索、端末での必ず解ける盤面の生成（場札がすべて表になった後の自動完了を除く。クリアできる配札の一覧は、開発時に作っておく）
 - 時間によるスコアの増減
 - Undo / Redo履歴の永続化
 - ダブルクリックによる組札への自動移動
@@ -269,7 +270,9 @@ src/
     shuffle.ts         シード固定シャッフル
     deal.ts            GameStateと初期配置
     dailyDeal.ts       今日の配札のseed、日付、連続日数
-    dailyDealOffsets.ts  クリアできると確かめた配札の一覧（自動生成）
+    dailyDealOffsets.ts  今日の配札に使う、クリアできると確かめた配札の一覧（自動生成）
+    winnableDeals.ts   New Gameで配る、クリアできる配札の選び方
+    winnableDealsList.ts  クリアできると確かめた配札の一覧（自動生成）
     rules.ts           合法手の判定
     moves.ts           状態遷移、合法な移動先の列挙
     selection.ts       クリック操作の解釈
@@ -344,6 +347,7 @@ src/
 scripts/               開発時だけ使い、公開版には入らない
   solver.ts            配札を解き、ゲームのルールで再生して確かめる
   findDailyDeals.ts    今日の配札の一覧の作成
+  findWinnableDeals.ts  New Gameで配る配札の一覧の作成
 privacy.html           プライバシーポリシー（英語と日本語）
 capacitor.config.ts    アプリ版の名前、ID、画面の設定
 ios/                   アプリ版のXcodeプロジェクト
@@ -388,7 +392,7 @@ interface MoveCommand {
 - 同じ初期デッキ、seed、shuffleVersionなら常に同じ並びを返す
 - シャッフルを変更する場合は、`SHUFFLE_VERSION`を更新する。保存データへの影響は、`SCORING_VERSION`（4章）と同じ
 - 入力配列を変更しない
-- `Math.random()`は新しいseedの生成だけに使い、シャッフルには使わない
+- `Math.random()`は新しいseedを選ぶことだけに使い、シャッフルには使わない
 - 乱数アルゴリズムを変更する場合は既存versionを残し、新versionを追加する
 
 ```ts
@@ -399,6 +403,18 @@ function shuffleDeck(deck: readonly Card[], seed: ShuffleSeed): Card[]
 
 Seedモーダルにseedを入力して開始する。空欄、整数以外、範囲外の値では開始しない。
 
+### クリアできる配札（Winnable Deals）
+
+New Gameは、クリアできると確かめた配札だけを配る。設定のWinnable Dealsをオフにすると、32ビットのseed全体からランダムに選び、クリアできない配札（1枚めくりでは約1割）も出る。既定はオン。
+
+- 端末では解かない。電池と待ち時間を使わないよう、開発時に確かめた一覧（`winnableDealsList.ts`）から選ぶ。手で書き換えないこと
+- seed 2,000,000から20,000個を調べ、クリアできると分かった16,006個を配る。どれも同じ確率で選ぶ。今日の配札とは番号の範囲を分け、その日より先に出ないようにしている
+- 一覧は`scripts/findWinnableDeals.ts`で作る。確かめ方は今日の配札と同じで、1つの配札につき10万局面まで探す。短く打ち切ると、簡単に解ける配札ばかりが残るため。`npm run winnable-deals`で作り直せる（約40分）
+- シャッフルかルールを変えたときは作り直す。`winnableDeals.test.ts`が50個を抜き出して解き、一覧と違えば失敗する
+- 「クリアできる」は、正しい手を選べばクリアできるという意味で、途中の手によっては行き詰まる
+- 切り替えは次のNew Gameから効き、進行中のゲームは変わらない。Seedからの開始、Restart、今日の配札には影響しない
+- 盤面のseedと、勝敗履歴かゲームの一覧に残っているseedは、選び直して避ける。新しいゲームのつもりが、一度遊んだ配札（下記）として扱われるのを防ぐため
+
 ### 同じ配札のやり直し（Restart）
 
 メニューのRestartで、同じseedの配札を最初からやり直す。スコア、経過時間、手数も0に戻る。pause中とクリア後にも使える。
@@ -407,7 +423,7 @@ Seedモーダルにseedを入力して開始する。空欄、整数以外、範
 
 メニューの一番上のDaily Dealで、日付ごとに決まった配札を遊ぶ。サーバーも通信も使わず、日付だけで決まるため、同じ日付ならだれでも同じ配札になる。
 
-- すべて、クリアできることを確かめた配札とする。普段のNew Gameの配札は、これまでどおりランダムで、クリアできないものもある
+- すべて、クリアできることを確かめた配札とする。Winnable Dealsの設定は関係しない
   - 3650日分（10年分）のseedの番号を`dailyDealOffsets.ts`に持ち、使い切ったら最初に戻る。手で書き換えないこと
   - 一覧は`scripts/findDailyDeals.ts`で作る。解く手順を探し、見つけた手順をゲームと同じルール（`applyMove`と`clickStock`）で最後まで再生して、クリアになったものだけを選ぶ。`npm run daily-deals`で作り直せる（約1〜2分）
   - シャッフルかルールを変えたときは作り直す。`dailyDeal.test.ts`が50日分を抜き出して解き、解けなければ失敗する
@@ -483,7 +499,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
+| `klondike-lab.settings` | `{ winnableDeals: boolean, moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -608,6 +624,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ### 設定
 
+- Winnable Deals: New Gameで、クリアできると確かめた配札だけを配るかどうか（8章）。既定はオン
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
 - Sound: 効果音のオン・オフ。既定はオフ。スイッチの切り替え自体では音を鳴らさない
@@ -709,7 +726,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で61ファイル、999件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1012件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
@@ -738,6 +755,7 @@ npm test           # テスト
 npm run build      # 本番ビルド
 npm run preview    # 本番ビルドの確認
 npm run daily-deals  # 今日の配札の一覧の作り直し（8章。通常は不要）
+npm run winnable-deals  # クリアできる配札の一覧の作り直し（8章。通常は不要）
 npm run build:app  # アプリ版のビルド（dist-app）
 npm run ios        # アプリ版をビルドしてiosへ写し、Xcodeを開く
 ```

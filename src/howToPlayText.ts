@@ -85,7 +85,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       items: [
         'Turn up face-down cards early. They open new moves.',
         'Empty a column when you have a King to put there.',
-        'Not every deal can be won, but the Daily Deal always can. Restart plays the same deal again and is not a loss.',
+        'New Game only deals what can be won, unless you turn off Winnable Deals in Settings. Restart plays the same deal again and is not a loss.',
       ],
     },
   },
@@ -144,7 +144,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       items: [
         '裏向きのカードは早めに表にしましょう。動かせるカードが増えます。',
         '列を空けるのは、そこに置けるKがあるときにしましょう。',
-        'クリアできない配札もありますが、Daily Dealは必ずクリアできます。Restartで同じ配札をやり直せます。やり直しても負けにはなりません。',
+        'New Gameは、クリアできる配札だけを配ります（SettingsのWinnable Dealsをオフにすると、クリアできない配札も混ざります）。Restartで同じ配札をやり直せます。やり直しても負けにはなりません。',
       ],
     },
   },

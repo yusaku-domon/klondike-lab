@@ -69,6 +69,17 @@ const samplePicture = createCard('spades', 12, true)
       </div>
 
       <div class="modal-body">
+        <!-- From the next new game on: the one on the board stays. -->
+        <label class="setting-row">
+          Winnable Deals
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.winnableDeals"
+            @change="settings.setWinnableDeals(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+
         <label class="setting-row">
           Move Navigation
           <input

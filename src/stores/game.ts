@@ -16,6 +16,7 @@ import { createInitialGameState, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
 import { addGame, hasPlayed, type GameHistory } from '../domain/gameHistory'
+import { randomWinnableSeed } from '../domain/winnableDeals'
 import { addLoss, addWin, newRecords as recordsBeatenBy, type RecordName, type Statistics } from '../domain/statistics'
 import { DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from '../persistence/dailyDealStorage'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
@@ -32,11 +33,12 @@ import {
   saveStatistics,
   STATISTICS_STORAGE_KEY,
 } from '../persistence/statisticsStorage'
+import { useSettingsStore } from './settings'
 
 export const MAX_UNDO_HISTORY = 100
 const ELAPSED_SECONDS_SAVE_INTERVAL_TICKS = 10
 
-function generateSeed(): ShuffleSeed {
+function randomSeed(): ShuffleSeed {
   return Math.floor(Math.random() * 0x100000000)
 }
 
@@ -49,10 +51,15 @@ function isSameBoard(a: GameState, b: GameState): boolean {
 }
 
 export const useGameStore = defineStore('game', () => {
+  const settings = useSettingsStore()
+  const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
+  const statistics = shallowRef<Statistics>(loadStatistics())
+  const gameHistory = shallowRef<GameHistory>(loadGameHistory(statistics.value))
+
   let lastSeenSave = readRawSave()
   const loaded = loadGame()
   const state = shallowRef<GameState>(
-    loaded.status === 'restored' ? loaded.state : createInitialGameState(generateSeed()),
+    loaded.status === 'restored' ? loaded.state : createInitialGameState(unplayedSeed()),
   )
   // A save existed but was unusable, so the game on screen is a fresh one
   // the player didn't ask for; RestoreErrorNotice.vue explains that.
@@ -65,9 +72,6 @@ export const useGameStore = defineStore('game', () => {
   // applies to. Not persisted, same as `history` — a reload always starts
   // both stacks empty.
   const redoHistory = shallowRef<GameState[]>([])
-  const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
-  const statistics = shallowRef<Statistics>(loadStatistics())
-  const gameHistory = shallowRef<GameHistory>(loadGameHistory(statistics.value))
   /** The records that the win on the board has beaten. */
   const newRecords = shallowRef<readonly RecordName[]>([])
 
@@ -355,7 +359,23 @@ export const useGameStore = defineStore('game', () => {
     gameEpoch.value += 1
   }
 
-  function newGame(seed: ShuffleSeed = generateSeed()) {
+  function newSeed(): ShuffleSeed {
+    return settings.winnableDeals ? randomWinnableSeed() : randomSeed()
+  }
+
+  /** The winnable deals are few enough for one to come up again. */
+  function unplayedSeed(current?: ShuffleSeed): ShuffleSeed {
+    let seed = newSeed()
+    while (seed === current || isInLists(seed)) seed = newSeed()
+    return seed
+  }
+
+  /** Whether this deal is in one of the lists of games played. */
+  function isInLists(seed: ShuffleSeed): boolean {
+    return seedHistory.value.some((entry) => entry.seed === seed) || hasPlayed(gameHistory.value, seed)
+  }
+
+  function newGame(seed: ShuffleSeed = unplayedSeed(state.value.seed)) {
     leaveFor(seed)
   }
 
@@ -373,9 +393,7 @@ export const useGameStore = defineStore('game', () => {
     // picking a different deal.
     if (hasUnfinishedProgress.value) recordResult('lose')
     // Copied from one of the lists, most likely: a deal the player has seen.
-    const replayed =
-      seedHistory.value.some((entry) => entry.seed === seed) || hasPlayed(gameHistory.value, seed)
-    deal(seed, replayed, daily)
+    deal(seed, isInLists(seed), daily)
   }
 
   /** The same deal from the beginning. Not a loss: the player is still
