@@ -16,7 +16,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const en = PRACTICE_TEXT.en
 const ja = PRACTICE_TEXT.ja
@@ -213,6 +217,35 @@ describe('PracticeView', () => {
     await goToStep(wrapper, 5)
     await wrapper.get('[aria-label="Practice finished"] button').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  // In the app, the margins that keep clear of the notch arrive a moment
+  // after the turned screen: the board changes once more, without the window.
+  it('keeps the ring around the card when the board changes its size', async () => {
+    const observers = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: () => void) {}
+        observe = (el: Element) => observers.set(el, this.callback)
+        disconnect = () => observers.forEach((callback, el) => callback === this.callback && observers.delete(el))
+      },
+    )
+    let left = 10
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(left, 20, 50, 70))
+    const wrapper = await open()
+    await goToStep(wrapper, 1)
+    await wait(1000)
+    const ring = () => wrapper.get<HTMLElement>('.ring:not(.ring--target)').element.style.left
+    expect([ring(), demo(wrapper).exists()]).toEqual(['10px', true])
+
+    left = 65
+    observers.get(wrapper.get('.game-board').element)?.()
+    await wait(100)
+    expect([ring(), demo(wrapper).exists()]).toEqual(['65px', false])
+
+    wrapper.unmount()
+    expect(observers.size).toBe(0)
   })
 
   it('sounds like the game, if sound is on', async () => {
