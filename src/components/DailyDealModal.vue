@@ -53,22 +53,24 @@ function play() {
     aria-label="Daily Deal"
     tabindex="-1"
   >
-    <div class="modal-card glass glass--deep">
+    <div class="modal-card modal-card--scroll glass glass--deep">
       <button type="button" class="icon-btn modal-close" aria-label="Close" @click="emit('close')">
         <AppIcon name="close" />
       </button>
 
-      <template v-if="pendingConfirm">
-        <h2 class="modal-title">Start a new game?</h2>
+      <div class="modal-header">
+        <h2 class="modal-title">{{ pendingConfirm ? 'Start a new game?' : 'Daily Deal' }}</h2>
+      </div>
+
+      <div v-if="pendingConfirm" class="modal-body">
         <p>Your current progress will be lost.</p>
         <div class="prompt-actions">
           <button type="button" class="btn" @click="emit('play')">YES</button>
           <button type="button" class="btn btn--quiet" @click="pendingConfirm = false">NO</button>
         </div>
-      </template>
+      </div>
 
-      <template v-else>
-        <h2 class="modal-title">Daily Deal</h2>
+      <div v-else class="modal-body">
         <p class="today">
           <time :datetime="store.today">{{ date }}</time>
           <span class="status" :class="{ 'status--cleared': store.isDailyWon }">
@@ -86,7 +88,7 @@ function play() {
         </dl>
 
         <button type="button" class="btn play" @click="play">{{ playLabel }}</button>
-      </template>
+      </div>
     </div>
   </div>
 </template>
