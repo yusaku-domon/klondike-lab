@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { STORAGE_KEY } from '../persistence/gameStorage'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../persistence/settingsStorage'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import GameView from './GameView.vue'
@@ -40,8 +41,11 @@ function mobileMenuToggle(wrapper: ReturnType<typeof mount>) {
   return wrapper.get('[aria-controls="mobile-sidebar-menu-panel"]')
 }
 
+// Someone who has been here before: a new player is asked about the practice
+// first (see the last tests).
 beforeEach(() => {
   localStorage.clear()
+  saveSettings({ ...DEFAULT_SETTINGS, practiceOffered: true })
 })
 
 // A modal left open would keep catching Escape in every later test.
@@ -571,5 +575,96 @@ describe('GameView daily deal', () => {
     store.wonDays = [store.today]
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.pending-mark').exists()).toBe(false)
+  })
+})
+
+describe('GameView practice', () => {
+  const invitation = (wrapper: ReturnType<typeof mountView>) => wrapper.find('[aria-label="Practice"] .prompt-title')
+  const practice = (wrapper: ReturnType<typeof mountView>) => wrapper.find('.practice')
+  const button = (wrapper: ReturnType<typeof mountView>, text: string) =>
+    wrapper.findAll('button').find((candidate) => candidate.text() === text)!
+
+  describe('for a new player', () => {
+    beforeEach(() => localStorage.clear())
+
+    it('is offered once, and starts at a tap', async () => {
+      const wrapper = mountView(document.body)
+      expect(invitation(wrapper).text()).toBe('New to Klondike?')
+      await button(wrapper, 'Practice').trigger('click')
+      expect(invitation(wrapper).exists()).toBe(false)
+      expect(practice(wrapper).exists()).toBe(true)
+      await button(wrapper, 'Skip').trigger('click')
+      expect(practice(wrapper).exists()).toBe(false)
+      wrapper.unmount()
+
+      expect(invitation(mountView()).exists()).toBe(false)
+    })
+
+    it.each(['Not Now', 'Escape'])('is not offered again after %s', async (answer) => {
+      const wrapper = mountView(document.body)
+      await nextTick()
+      if (answer === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      else await button(wrapper, answer).trigger('click')
+      await nextTick()
+      expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false)
+      expect(loadSettings().practiceOffered).toBe(true)
+      expect(useGameStore().state.status).not.toBe('paused')
+      wrapper.unmount()
+
+      expect(invitation(mountView()).exists()).toBe(false)
+    })
+  })
+
+  it('is not offered to someone who has played before there was a practice', async () => {
+    localStorage.clear()
+    const wrapper = mountView()
+    useGameStore().clickStock()
+    wrapper.unmount()
+    expect(loadSettings().practiceOffered).toBe(false)
+
+    expect(invitation(mountView()).exists()).toBe(false)
+  })
+
+  it('is not offered on top of the notice about a broken save', () => {
+    localStorage.clear()
+    localStorage.setItem(STORAGE_KEY, '{')
+    expect(invitation(mountView()).exists()).toBe(false)
+  })
+
+  it('opens from How to Play, and leaves the game and everything saved as it was', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountView(document.body)
+      const store = useGameStore()
+      store.newGame(7)
+      store.clickStock()
+      vi.advanceTimersByTime(3000)
+      await headerToggle(wrapper).trigger('click')
+      await wrapper.get('aside [aria-label="How to Play"]').trigger('click')
+      const before = store.state
+      const saved = { ...localStorage }
+
+      await button(wrapper, 'Start Practice').trigger('click')
+      expect(wrapper.find('[aria-label="How to Play"][role="dialog"]').exists()).toBe(false)
+      const practiceButton = (name: string) => practice(wrapper).get(`[data-testid="${name}"]`)
+      await practiceButton('stock-pile').trigger('click')
+      await vi.advanceTimersByTimeAsync(60_000)
+      await practice(wrapper).get('.next').trigger('click')
+      await practiceButton('card-hearts-5').trigger('click')
+      await practiceButton('card-clubs-6').trigger('click')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(practice(wrapper).get('.message').text()).toContain('alternating colors')
+
+      expect(store.state).toEqual(before)
+      expect({ ...localStorage }).toEqual(saved)
+
+      await button(wrapper, 'Skip').trigger('click')
+      expect(aside(wrapper).classes()).not.toContain('sidebar--open')
+      expect(store.state).toEqual({ ...before, status: 'playing' })
+      vi.advanceTimersByTime(2000)
+      expect(store.state.elapsedSeconds).toBe(before.elapsedSeconds + 2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

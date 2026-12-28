@@ -5,7 +5,7 @@ import type { MoveCommand } from '../domain/moves'
 // How much of each covered tableau card shows, in card heights, so stacking
 // keeps the same look at every --card-height in style.css. There is nothing
 // to read on a face-down card, so less of it shows.
-const FACE_UP_GAP = 0.31
+export const FACE_UP_GAP = 0.31
 const FACE_DOWN_GAP = 0.135
 // The least that may show once a column has to be closed up to fit. For a
 // face-up card that is only just enough to tell its suit in every card

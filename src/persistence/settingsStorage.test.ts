@@ -90,7 +90,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled and soundVolume existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled, soundVolume and practiceOffered existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -105,6 +105,7 @@ describe('loadSettings', () => {
       background: 'aurora',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
+      practiceOffered: false,
     })
   })
 
@@ -120,6 +121,7 @@ describe('loadSettings', () => {
         background: 'beach',
         guideLanguage: 'xx',
         keyboardShortcutsEnabled: 1,
+        practiceOffered: 'yes',
       }),
     )
     expect(loadSettings()).toEqual({
@@ -132,6 +134,7 @@ describe('loadSettings', () => {
       background: 'aurora',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
+      practiceOffered: false,
     })
   })
 

@@ -96,6 +96,16 @@ describe('useSettingsStore', () => {
     expect(loadSettings().guideLanguage).toBe('ja')
   })
 
+  it('setPracticeOffered updates state and persists', () => {
+    const store = useSettingsStore()
+    expect(store.practiceOffered).toBe(false)
+
+    store.setPracticeOffered(true)
+
+    expect(store.practiceOffered).toBe(true)
+    expect(loadSettings().practiceOffered).toBe(true)
+  })
+
   it('setKeyboardShortcutsEnabled updates state and persists', () => {
     const store = useSettingsStore()
     expect(store.keyboardShortcutsEnabled).toBe(true)
@@ -149,6 +159,7 @@ describe('useSettingsStore', () => {
       background: 'green',
       guideLanguage: null,
       keyboardShortcutsEnabled: true,
+      practiceOffered: false,
     })
   })
 

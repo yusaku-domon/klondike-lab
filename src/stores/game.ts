@@ -112,6 +112,15 @@ export const useGameStore = defineStore('game', () => {
    * moveCount back to 0, but not the time. */
   const hasStarted = computed(() => state.value.moveCount > 0 || state.value.elapsedSeconds > 0)
 
+  /** Nobody has played here yet, as far as anyone can tell. */
+  const isNewPlayer = computed(
+    () =>
+      !hasStarted.value &&
+      !restoreFailed.value &&
+      seedHistory.value.length === 0 &&
+      statistics.value.wins + statistics.value.losses === 0,
+  )
+
   const canUndo = computed(() => history.value.length > 0 && state.value.status === 'playing')
   const canRedo = computed(() => redoHistory.value.length > 0 && state.value.status === 'playing')
   const isWon = computed(() => state.value.status === 'won')
@@ -632,6 +641,7 @@ export const useGameStore = defineStore('game', () => {
     saveFailed,
     restoreFailed,
     hasUnfinishedProgress,
+    isNewPlayer,
     canUndo,
     canRedo,
     isWon,

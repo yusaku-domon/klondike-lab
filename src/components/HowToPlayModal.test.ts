@@ -63,6 +63,15 @@ describe('HowToPlayModal', () => {
     expect(wrapper.find('[data-testid^="card-"]').exists()).toBe(false)
   })
 
+  it('offers the practice before anything else', async () => {
+    const wrapper = mountModal()
+    const start = wrapper.get('.guide button')
+    expect(start.text()).toBe('Start Practice')
+    expect(start.element.compareDocumentPosition(wrapper.get('h3').element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await start.trigger('click')
+    expect(wrapper.emitted('practice')).toHaveLength(1)
+  })
+
   it('focuses the text on open, so that the arrow keys scroll it', async () => {
     const wrapper = mountModal()
     await wrapper.vm.$nextTick()
