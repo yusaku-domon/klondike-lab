@@ -119,6 +119,16 @@ const samplePicture = createCard('spades', 12, true)
         </label>
 
         <label class="setting-row">
+          Hints
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.hints"
+            @change="settings.setHints(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+
+        <label class="setting-row">
           Deck on Right
           <input
             type="checkbox"

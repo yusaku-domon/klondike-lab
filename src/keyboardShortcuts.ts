@@ -1,4 +1,4 @@
-export type Shortcut = 'undo' | 'redo' | 'draw' | 'pause' | 'auto' | 'deselect'
+export type Shortcut = 'undo' | 'redo' | 'draw' | 'pause' | 'hint' | 'auto' | 'deselect'
 
 type PressedKeys = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
 
@@ -10,6 +10,7 @@ const LETTERS: Partial<Record<string, Shortcut>> = {
   y: 'redo',
   d: 'draw',
   p: 'pause',
+  h: 'hint',
   a: 'auto',
 }
 

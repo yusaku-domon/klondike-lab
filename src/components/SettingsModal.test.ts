@@ -83,6 +83,17 @@ describe('SettingsModal', () => {
     expect(settings.moveNavigationEnabled).toBe(true)
   })
 
+  it('toggles hints via its own checkbox, on at first', async () => {
+    const { wrapper, settings } = mountModal()
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'Hints')!
+    expect(row.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true)
+    await row.get('input[type="checkbox"]').setValue(false)
+
+    expect(settings.hints).toBe(false)
+    expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
   it('toggles deckOnRight via its own checkbox', async () => {
     const { wrapper, settings } = mountModal()
     expect(settings.deckOnRight).toBe(false)

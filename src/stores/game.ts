@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, shallowRef } from 'vue'
+import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, stepAnimationMs } from '../animationTiming'
 import { autoCompleteSteps, createFinishCheck } from '../domain/autoComplete'
 import { SUITS } from '../domain/cards'
@@ -16,6 +16,7 @@ import {
   type Month,
 } from '../domain/dailyDeal'
 import { createInitialGameState, DRAW_COUNTS, drawCountOf, type DrawCount, type GameState } from '../domain/deal'
+import { createHintFinder, type Hint } from '../domain/hint'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
 import { addGame, hasPlayed, type GameHistory } from '../domain/gameHistory'
@@ -41,10 +42,13 @@ import {
   saveStatistics,
   STATISTICS_STORAGE_KEYS,
 } from '../persistence/statisticsStorage'
+import { runInSlices } from '../runInSlices'
 import { useSettingsStore } from './settings'
 
 export const MAX_UNDO_HISTORY = 100
 const ELAPSED_SECONDS_SAVE_INTERVAL_TICKS = 10
+/** A hint that shows no move is only something to read. */
+export const HINT_MESSAGE_MS = 6000
 
 function randomSeed(): ShuffleSeed {
   return Math.floor(Math.random() * 0x100000000)
@@ -589,6 +593,51 @@ export const useGameStore = defineStore('game', () => {
     triggerMoveAnimation(previous)
   }
 
+  /** Shown until the player does something. */
+  const hint = shallowRef<Hint | null>(null)
+  const isFindingHint = shallowRef(false)
+  let findHint = createHintFinder()
+  let hintRequest = 0
+  let hintTimer: ReturnType<typeof setTimeout> | undefined
+
+  function clearHint() {
+    hintRequest += 1
+    clearTimeout(hintTimer)
+    hint.value = null
+    isFindingHint.value = false
+  }
+
+  // Not the clock, which makes a new state every second.
+  watch(
+    [
+      () => state.value.stock,
+      () => state.value.waste,
+      () => state.value.tableau,
+      () => state.value.foundations,
+      () => state.value.status,
+      () => settings.hints,
+    ],
+    clearHint,
+    { flush: 'sync' },
+  )
+  watch(gameEpoch, () => (findHint = createHintFinder()), { flush: 'sync' })
+
+  /** Costs nothing and isn't recorded, like Undo. */
+  async function showHint() {
+    if (!settings.hints || !isPlayable.value || isFindingHint.value) return
+    clearHint()
+    const request = hintRequest
+    const isGivenUp = () => request !== hintRequest
+    isFindingHint.value = true
+    await nextTick() // so that the same hint, asked for again, is shown again
+    if (isGivenUp()) return
+    const found = await runInSlices(findHint(state.value, history.value), isGivenUp)
+    if (!found) return // given up
+    isFindingHint.value = false
+    hint.value = found
+    if (found.type === 'undo' || found.type === 'none') hintTimer = setTimeout(clearHint, HINT_MESSAGE_MS)
+  }
+
   function pause() {
     if (state.value.status !== 'playing') return
     state.value = { ...state.value, status: 'paused' }
@@ -694,6 +743,7 @@ export const useGameStore = defineStore('game', () => {
   onScopeDispose(() => {
     if (timerHandle !== null) clearInterval(timerHandle)
     if (animationTimer !== null) clearTimeout(animationTimer)
+    clearHint()
     // Named handlers (rather than inline closures) so this instance's
     // listeners can actually be removed — without this, every store
     // re-instantiation (dev HMR, multiple test/store instances) would pile
@@ -749,6 +799,10 @@ export const useGameStore = defineStore('game', () => {
     move,
     undo,
     redo,
+    hint,
+    isFindingHint,
+    showHint,
+    clearHint,
     pause,
     resume,
     pauseForDialog,

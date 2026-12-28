@@ -18,6 +18,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const drawThree = ref(initial.drawThree)
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
   const oneTapMove = ref(initial.oneTapMove)
+  const hints = ref(initial.hints)
   const deckOnRight = ref(initial.deckOnRight)
   const soundEnabled = ref(initial.soundEnabled)
   const soundVolume = ref(initial.soundVolume)
@@ -34,6 +35,7 @@ export const useSettingsStore = defineStore('settings', () => {
       drawThree: drawThree.value,
       moveNavigationEnabled: moveNavigationEnabled.value,
       oneTapMove: oneTapMove.value,
+      hints: hints.value,
       deckOnRight: deckOnRight.value,
       soundEnabled: soundEnabled.value,
       soundVolume: soundVolume.value,
@@ -57,6 +59,7 @@ export const useSettingsStore = defineStore('settings', () => {
     drawThree.value = saved.drawThree
     moveNavigationEnabled.value = saved.moveNavigationEnabled
     oneTapMove.value = saved.oneTapMove
+    hints.value = saved.hints
     deckOnRight.value = saved.deckOnRight
     soundEnabled.value = saved.soundEnabled
     soundVolume.value = saved.soundVolume
@@ -100,6 +103,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setOneTapMove(value: boolean) {
     change(() => (oneTapMove.value = value))
+  }
+
+  function setHints(value: boolean) {
+    change(() => (hints.value = value))
   }
 
   function setDeckOnRight(value: boolean) {
@@ -147,6 +154,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setMoveNavigationEnabled,
     oneTapMove,
     setOneTapMove,
+    hints,
+    setHints,
     deckOnRight,
     setDeckOnRight,
     soundEnabled,

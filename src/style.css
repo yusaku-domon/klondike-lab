@@ -51,8 +51,8 @@
   --board-margin: calc(var(--card-width) * 0.33);
   --board-row-gap: 1.75rem;
 
-  /* The dock: Undo, Pause, Redo (and Auto on a wide screen). It floats over
-     the board, which keeps its last card clear of it by leaving
+  /* The dock: Undo, Pause, Hint, Redo (and Auto on a wide screen). It floats
+     over the board, which keeps its last card clear of it by leaving
      --board-bottom-space free. */
   --dock-height: 68px;
   --dock-offset: 16px;
