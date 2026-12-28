@@ -55,7 +55,7 @@ const samplePicture = createCard('spades', 12, true)
 
 <template>
   <div ref="dialogEl" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1">
-    <div class="modal-card glass glass--deep">
+    <div class="modal-card modal-card--scroll glass glass--deep">
       <button
         type="button"
         class="icon-btn modal-close"
@@ -64,158 +64,162 @@ const samplePicture = createCard('spades', 12, true)
       >
         <AppIcon name="close" />
       </button>
-      <h2 class="modal-title">Settings</h2>
-
-      <label class="setting-row">
-        Move Navigation
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="settings.moveNavigationEnabled"
-          @change="settings.setMoveNavigationEnabled(($event.target as HTMLInputElement).checked)"
-        />
-      </label>
-
-      <label class="setting-row">
-        Deck on Right
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="settings.deckOnRight"
-          @change="settings.setDeckOnRight(($event.target as HTMLInputElement).checked)"
-        />
-      </label>
-
-      <!-- Not one big label like the others, or a tap beside the slider
-           would turn the sound off. -->
-      <div class="setting-row sound-row">
-        <label class="sound-name" for="sound-toggle">Sound</label>
-        <!-- A volume can't be chosen in silence, so letting go plays a card.
-             The switch itself stays silent. -->
-        <input
-          v-if="settings.soundEnabled"
-          type="range"
-          class="volume"
-          aria-label="Sound volume"
-          v-bind="SOUND_VOLUME"
-          :value="settings.soundVolume"
-          :aria-valuetext="`${settings.soundVolume}%`"
-          :style="{ '--fill': volumeFill }"
-          @input="settings.setSoundVolume(($event.target as HTMLInputElement).valueAsNumber)"
-          @change="playSound('move', 0, settings.soundVolume)"
-        />
-        <input
-          id="sound-toggle"
-          type="checkbox"
-          class="toggle"
-          :checked="settings.soundEnabled"
-          @change="settings.setSoundEnabled(($event.target as HTMLInputElement).checked)"
-        />
+      <div class="modal-header">
+        <h2 class="modal-title">Settings</h2>
       </div>
 
-      <label class="setting-row">
-        Keyboard Shortcuts
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="settings.keyboardShortcutsEnabled"
-          @change="settings.setKeyboardShortcutsEnabled(($event.target as HTMLInputElement).checked)"
-        />
-      </label>
+      <div class="modal-body">
+        <label class="setting-row">
+          Move Navigation
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.moveNavigationEnabled"
+            @change="settings.setMoveNavigationEnabled(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
 
-      <!-- Everything chosen below, together and larger. -->
-      <div class="preview" :class="`background-${settings.background}`" aria-hidden="true">
-        <PlayingCard
-          v-for="card in [faceDownCard, sampleCard, samplePicture]"
-          :key="card.id"
-          :card="card"
-          :card-design="settings.cardDesign"
-          :card-back="settings.cardBack"
-          decorative
-        />
-      </div>
+        <label class="setting-row">
+          Deck on Right
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.deckOnRight"
+            @change="settings.setDeckOnRight(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
 
-      <!-- Shown rather than named: a look is quicker to see than to read. -->
-      <fieldset class="setting-row choice-row choice-row--stacked design-row">
-        <legend class="visually-hidden">Card Design</legend>
-        <span class="choice-label" aria-hidden="true">Card Design</span>
-        <span class="choices cards designs">
-          <label v-for="design in CARD_DESIGNS" :key="design" class="option">
-            <span class="choice">
-              <input
-                type="radio"
-                name="card-design"
-                class="visually-hidden"
-                :aria-label="DESIGN_NAMES[design]"
-                :checked="settings.cardDesign === design"
-                @change="settings.setCardDesign(design)"
-              />
-              <span class="pair" aria-hidden="true">
-                <PlayingCard
-                  v-for="card in [faceDownCard, sampleCard]"
-                  :key="card.id"
-                  :card="card"
-                  :card-design="design"
-                  :card-back="settings.cardBack"
-                  decorative
+        <!-- Not one big label like the others, or a tap beside the slider
+             would turn the sound off. -->
+        <div class="setting-row sound-row">
+          <label class="sound-name" for="sound-toggle">Sound</label>
+          <!-- A volume can't be chosen in silence, so letting go plays a card.
+               The switch itself stays silent. -->
+          <input
+            v-if="settings.soundEnabled"
+            type="range"
+            class="volume"
+            aria-label="Sound volume"
+            v-bind="SOUND_VOLUME"
+            :value="settings.soundVolume"
+            :aria-valuetext="`${settings.soundVolume}%`"
+            :style="{ '--fill': volumeFill }"
+            @input="settings.setSoundVolume(($event.target as HTMLInputElement).valueAsNumber)"
+            @change="playSound('move', 0, settings.soundVolume)"
+          />
+          <input
+            id="sound-toggle"
+            type="checkbox"
+            class="toggle"
+            :checked="settings.soundEnabled"
+            @change="settings.setSoundEnabled(($event.target as HTMLInputElement).checked)"
+          />
+        </div>
+
+        <label class="setting-row">
+          Keyboard Shortcuts
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.keyboardShortcutsEnabled"
+            @change="settings.setKeyboardShortcutsEnabled(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+
+        <!-- Everything chosen below, together and larger. -->
+        <div class="preview" :class="`background-${settings.background}`" aria-hidden="true">
+          <PlayingCard
+            v-for="card in [faceDownCard, sampleCard, samplePicture]"
+            :key="card.id"
+            :card="card"
+            :card-design="settings.cardDesign"
+            :card-back="settings.cardBack"
+            decorative
+          />
+        </div>
+
+        <!-- Shown rather than named: a look is quicker to see than to read. -->
+        <fieldset class="setting-row choice-row choice-row--stacked design-row">
+          <legend class="visually-hidden">Card Design</legend>
+          <span class="choice-label" aria-hidden="true">Card Design</span>
+          <span class="choices cards designs">
+            <label v-for="design in CARD_DESIGNS" :key="design" class="option">
+              <span class="choice">
+                <input
+                  type="radio"
+                  name="card-design"
+                  class="visually-hidden"
+                  :aria-label="DESIGN_NAMES[design]"
+                  :checked="settings.cardDesign === design"
+                  @change="settings.setCardDesign(design)"
                 />
+                <span class="pair" aria-hidden="true">
+                  <PlayingCard
+                    v-for="card in [faceDownCard, sampleCard]"
+                    :key="card.id"
+                    :card="card"
+                    :card-design="design"
+                    :card-back="settings.cardBack"
+                    decorative
+                  />
+                </span>
+                <span v-if="settings.cardDesign === design" class="choice-check">
+                  <AppIcon name="check" />
+                </span>
               </span>
-              <span v-if="settings.cardDesign === design" class="choice-check">
-                <AppIcon name="check" />
-              </span>
-            </span>
-            <span class="option-name" aria-hidden="true">{{ DESIGN_NAMES[design] }}</span>
-          </label>
-        </span>
-      </fieldset>
+              <span class="option-name" aria-hidden="true">{{ DESIGN_NAMES[design] }}</span>
+            </label>
+          </span>
+        </fieldset>
 
-      <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row choice-row--stacked back-row">
-        <legend class="visually-hidden">Card Back</legend>
-        <span class="choice-label" aria-hidden="true">Card Back</span>
-        <span class="choices cards backs">
-          <label v-for="back in CARD_BACKS" :key="back" class="option">
-            <span class="choice">
+        <fieldset v-if="settings.cardDesign !== 'saulspatz'" class="setting-row choice-row choice-row--stacked back-row">
+          <legend class="visually-hidden">Card Back</legend>
+          <span class="choice-label" aria-hidden="true">Card Back</span>
+          <span class="choices cards backs">
+            <label v-for="back in CARD_BACKS" :key="back" class="option">
+              <span class="choice">
+                <input
+                  type="radio"
+                  name="card-back"
+                  class="visually-hidden"
+                  :aria-label="BACK_NAMES[back]"
+                  :checked="settings.cardBack === back"
+                  @change="settings.setCardBack(back)"
+                />
+                <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
+                <span v-if="settings.cardBack === back" class="choice-check">
+                  <AppIcon name="check" />
+                </span>
+              </span>
+              <span class="option-name" aria-hidden="true">{{ BACK_NAMES[back] }}</span>
+            </label>
+          </span>
+        </fieldset>
+
+        <fieldset class="setting-row choice-row choice-row--stacked background-row">
+          <legend class="visually-hidden">Background</legend>
+          <span class="choice-label" aria-hidden="true">
+            Background
+            <span class="choice-name">{{ BACKGROUND_NAMES[settings.background] }}</span>
+          </span>
+          <span class="choices">
+            <label v-for="background in BACKGROUNDS" :key="background" class="choice">
               <input
                 type="radio"
-                name="card-back"
+                name="background"
                 class="visually-hidden"
-                :aria-label="BACK_NAMES[back]"
-                :checked="settings.cardBack === back"
-                @change="settings.setCardBack(back)"
+                :aria-label="BACKGROUND_NAMES[background]"
+                :checked="settings.background === background"
+                @change="settings.setBackground(background)"
               />
-              <PlayingCard :card="faceDownCard" :card-back="back" decorative aria-hidden="true" />
-              <span v-if="settings.cardBack === back" class="choice-check">
+              <span class="background-sample" :class="`background-${background}`" />
+              <span v-if="settings.background === background" class="choice-check">
                 <AppIcon name="check" />
               </span>
-            </span>
-            <span class="option-name" aria-hidden="true">{{ BACK_NAMES[back] }}</span>
-          </label>
-        </span>
-      </fieldset>
-
-      <fieldset class="setting-row choice-row choice-row--stacked background-row">
-        <legend class="visually-hidden">Background</legend>
-        <span class="choice-label" aria-hidden="true">
-          Background
-          <span class="choice-name">{{ BACKGROUND_NAMES[settings.background] }}</span>
-        </span>
-        <span class="choices">
-          <label v-for="background in BACKGROUNDS" :key="background" class="choice">
-            <input
-              type="radio"
-              name="background"
-              class="visually-hidden"
-              :aria-label="BACKGROUND_NAMES[background]"
-              :checked="settings.background === background"
-              @change="settings.setBackground(background)"
-            />
-            <span class="background-sample" :class="`background-${background}`" />
-            <span v-if="settings.background === background" class="choice-check">
-              <AppIcon name="check" />
-            </span>
-          </label>
-        </span>
-      </fieldset>
+            </label>
+          </span>
+        </fieldset>
+      </div>
     </div>
   </div>
 </template>
@@ -223,6 +227,11 @@ const samplePicture = createCard('spades', 12, true)
 <style scoped>
 .modal-card {
   width: 21rem;
+}
+
+/* The rows bring space of their own. */
+.modal-body {
+  padding-top: 0.25rem;
 }
 
 .setting-row {
@@ -362,6 +371,14 @@ const samplePicture = createCard('spades', 12, true)
   position: relative;
   border-radius: var(--card-radius);
   cursor: pointer;
+}
+
+/* As large as the sample it stands for, still clipped: Tab then brings the
+   whole sample into view, not just a corner. */
+.choice > input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .choice:has(:checked) {

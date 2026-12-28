@@ -30,11 +30,11 @@ useDialogFocus(dialogEl, () => emit('close'), guideEl)
     :aria-label="label"
     tabindex="-1"
   >
-    <div class="modal-card glass glass--deep">
+    <div class="modal-card modal-card--scroll glass glass--deep">
       <button type="button" class="icon-btn modal-close" aria-label="Close" @click="emit('close')">
         <AppIcon name="close" />
       </button>
-      <div class="guide-header">
+      <div class="modal-header guide-header">
         <h2 class="modal-title" :lang="language">{{ title }}</h2>
         <fieldset class="languages">
           <legend class="visually-hidden">Language</legend>
@@ -52,7 +52,7 @@ useDialogFocus(dialogEl, () => emit('close'), guideEl)
       </div>
 
       <!-- Focusable, so that the arrow keys can scroll it. -->
-      <div ref="guideEl" class="guide selectable" tabindex="0" :lang="language">
+      <div ref="guideEl" class="modal-body guide selectable" tabindex="0" :lang="language">
         <slot />
       </div>
     </div>
@@ -60,29 +60,16 @@ useDialogFocus(dialogEl, () => emit('close'), guideEl)
 </template>
 
 <style scoped>
-/* The title and the close button stay in place; only the text scrolls. */
 .modal-card {
-  display: flex;
-  flex-direction: column;
   width: 32rem;
   max-height: min(100%, 44rem);
-  padding: 0;
-  overflow: hidden;
 }
 
 /* The languages go under the title where there is no room beside it. */
 .guide-header {
-  flex: none;
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  padding: 0.875rem 4.25rem 0.875rem 1.5rem;
-}
-
-.modal-title {
-  margin: 0;
 }
 
 .languages {
@@ -119,23 +106,8 @@ useDialogFocus(dialogEl, () => emit('close'), guideEl)
 }
 
 .guide {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.25rem 1.5rem 1.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  padding-top: 0.25rem;
   line-height: 1.5;
-}
-
-.guide:focus {
-  outline: none;
-}
-
-/* Inside the card, which cuts off anything drawn outside it. */
-.guide:focus-visible {
-  border-radius: 0 0 1.75rem 1.75rem;
-  outline: 2px solid var(--color-text-on-dark);
-  outline-offset: -3px;
 }
 
 /* The choice is shown by a background, which forced colors remove. */

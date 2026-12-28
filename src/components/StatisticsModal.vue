@@ -99,20 +99,20 @@ const list = computed(() => {
     aria-label="Statistics"
     tabindex="-1"
   >
-    <div class="modal-card glass glass--deep" :class="{ 'modal-card--list': list }">
+    <div class="modal-card modal-card--scroll glass glass--deep" :class="{ 'modal-card--list': list }">
       <button type="button" class="icon-btn modal-close" aria-label="Close" @click="emit('close')">
         <AppIcon name="close" />
       </button>
 
       <template v-if="list">
-        <div class="list-header">
+        <div class="modal-header list-header">
           <button type="button" class="icon-btn" aria-label="Back" @click="closeList">
             <AppIcon name="back" />
           </button>
           <h2 class="modal-title">{{ list.title }}</h2>
         </div>
         <!-- Focusable, so that the arrow keys can scroll it. -->
-        <div ref="listEl" class="list" tabindex="0">
+        <div ref="listEl" class="modal-body list" tabindex="0">
           <GameList v-if="list.rows.length > 0" :rows="list.rows" :ranked-by="list.rankedBy" />
           <p v-else class="note">No games yet.</p>
           <p v-if="list.note" class="note">{{ list.note }}</p>
@@ -120,22 +120,25 @@ const list = computed(() => {
       </template>
 
       <template v-else>
-        <h2 class="modal-title">Statistics</h2>
+        <div class="modal-header">
+          <h2 class="modal-title">Statistics</h2>
+        </div>
+        <div class="modal-body">
+          <dl class="statistics">
+            <div v-for="{ label, value, list: name } in results" :key="label" class="statistic">
+              <dt>
+                <button v-if="name" type="button" class="open-list" :data-list="name" @click="showList(name)">
+                  {{ label }}
+                  <AppIcon name="forward" />
+                </button>
+                <template v-else>{{ label }}</template>
+              </dt>
+              <dd>{{ value }}</dd>
+            </div>
+          </dl>
 
-        <dl class="statistics">
-          <div v-for="{ label, value, list: name } in results" :key="label" class="statistic">
-            <dt>
-              <button v-if="name" type="button" class="open-list" :data-list="name" @click="showList(name)">
-                {{ label }}
-                <AppIcon name="forward" />
-              </button>
-              <template v-else>{{ label }}</template>
-            </dt>
-            <dd>{{ value }}</dd>
-          </div>
-        </dl>
-
-        <p class="note">Best time, high score and fewest moves count only the first try at a deal.</p>
+          <p class="note">Best time, high score and fewest moves count only the first try at a deal.</p>
+        </div>
       </template>
     </div>
   </div>
@@ -209,44 +212,17 @@ const list = computed(() => {
   margin-block: -0.25rem;
 }
 
-/* The title and the buttons stay in place; only the games scroll. */
 .modal-card--list {
-  display: flex;
-  flex-direction: column;
   max-height: min(100%, 44rem);
-  padding: 0;
-  overflow: hidden;
 }
 
 .list-header {
-  flex: none;
-  display: flex;
-  align-items: center;
   gap: 0.25rem;
-  padding: 0.75rem 4rem 0.75rem 0.75rem;
-}
-
-.list-header .modal-title {
-  margin: 0;
+  padding-left: 0.75rem;
 }
 
 .list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.25rem 1.5rem 1.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.list:focus {
-  outline: none;
-}
-
-/* Inside the card, which cuts off anything drawn outside it. */
-.list:focus-visible {
-  border-radius: 0 0 1.75rem 1.75rem;
-  outline: 2px solid var(--color-text-on-dark);
-  outline-offset: -3px;
+  padding-top: 0.25rem;
 }
 
 /* Nine boxes: the first one takes the odd place. */

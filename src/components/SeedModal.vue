@@ -65,7 +65,7 @@ function cancelDiscard() {
 
 <template>
   <div ref="dialogEl" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Seed" tabindex="-1">
-    <div class="modal-card glass glass--deep">
+    <div class="modal-card modal-card--scroll glass glass--deep">
       <button
         type="button"
         class="icon-btn modal-close"
@@ -75,17 +75,19 @@ function cancelDiscard() {
         <AppIcon name="close" />
       </button>
 
-      <template v-if="pendingConfirm">
-        <h2 class="modal-title">Start a new game?</h2>
+      <div class="modal-header">
+        <h2 class="modal-title">{{ pendingConfirm ? 'Start a new game?' : 'Seed' }}</h2>
+      </div>
+
+      <div v-if="pendingConfirm" class="modal-body">
         <p>Your current progress will be lost.</p>
         <div class="prompt-actions">
           <button type="button" class="btn" @click="confirmDiscard">YES</button>
           <button type="button" class="btn btn--quiet" @click="cancelDiscard">NO</button>
         </div>
-      </template>
+      </div>
 
-      <template v-else>
-        <h2 class="modal-title">Seed</h2>
+      <div v-else class="modal-body">
         <p class="current-seed">
           <span>This game</span>
           <strong class="selectable">{{ store.state.seed }}</strong>
@@ -111,7 +113,7 @@ function cancelDiscard() {
           </li>
         </ul>
         <p v-else class="history-empty">No finished games yet.</p>
-      </template>
+      </div>
     </div>
   </div>
 </template>
@@ -119,6 +121,10 @@ function cancelDiscard() {
 <style scoped>
 .modal-card {
   width: 24rem;
+}
+
+.modal-body > p {
+  margin-top: 0;
 }
 
 .current-seed,
