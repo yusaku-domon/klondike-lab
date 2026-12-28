@@ -763,6 +763,131 @@ describe('GameBoard', () => {
     })
   })
 
+  // The card that is seen takes a moment to get there, while the pile holds it
+  // at once: without its frame, the place would be gone until the card lands.
+  describe('the frame of a place while a card is on its way to it', () => {
+    const PLACES = '.top-row > .pile-slot, .tableau-row > .pile-slot'
+    const WASTE = 1
+    const CLUBS = 2
+    const COLUMN_1 = 6
+
+    it.each([
+      {
+        name: 'the waste, for the first card drawn',
+        state: { stock: [createCard('clubs', 5), createCard('hearts', 9)] },
+        act: (store: ReturnType<typeof useGameStore>) => store.clickStock(),
+        place: WASTE,
+        card: 'hearts-9',
+      },
+      {
+        name: 'a foundation, for an ace',
+        state: { waste: [createCard('clubs', 1, true)] },
+        act: (store: ReturnType<typeof useGameStore>) =>
+          store.move({ from: { type: 'waste' }, to: { type: 'foundation', suit: 'clubs' } }),
+        place: CLUBS,
+        card: 'clubs-1',
+      },
+      {
+        name: 'a column, for a king',
+        state: { waste: [createCard('spades', 13, true)] },
+        act: (store: ReturnType<typeof useGameStore>) =>
+          store.move({ from: { type: 'waste' }, to: { type: 'tableau', column: 0 } }),
+        place: COLUMN_1,
+        card: 'spades-13',
+      },
+    ])('stays in $name', async ({ state, act, place, card }) => {
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState(state)
+      await wrapper.vm.$nextTick()
+      const slot = () => wrapper.findAll(PLACES)[place]!
+      const looks = () => slot().get('.empty-slot').element.innerHTML
+      const before = looks()
+
+      act(store)
+      await wrapper.vm.$nextTick()
+
+      expect(slot().find(`[data-testid="card-${card}"]`).exists()).toBe(true)
+      expect(slot().findAll('.empty-slot')).toHaveLength(1)
+      expect(looks()).toBe(before)
+      // It is only a picture now: the card is what can be used.
+      expect(slot().get('.empty-slot').element.tagName).toBe('DIV')
+      expect(slot().get('.empty-slot').attributes('aria-hidden')).toBe('true')
+      expect(slot().findAll('button')).toHaveLength(1)
+
+      // Once there, the card is all there is to see: it doesn't quite hide a
+      // frame below it, least of all when it is selected or an image.
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      expect(slot().find('.empty-slot').exists()).toBe(false)
+    })
+
+    // The first move after the start can take a while to get going. jsdom knows
+    // nothing of transitions, so this one is made up.
+    it('waits for a card that set off late', async () => {
+      class CSSTransition {}
+      vi.stubGlobal('CSSTransition', CSSTransition)
+      let running: unknown[] = [new CSSTransition()]
+      HTMLElement.prototype.getAnimations = () => running as Animation[]
+      try {
+        const { wrapper, store } = mountBoard()
+        store.state = emptyState({ stock: [createCard('clubs', 5), createCard('hearts', 9)] })
+        await wrapper.vm.$nextTick()
+        store.clickStock()
+        await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS + 200)
+        expect(wrapper.findAll(PLACES)[WASTE]!.find('.occupied').exists()).toBe(true)
+
+        // Something else that moves, like a hint, is no reason to wait.
+        running = [{}]
+        await vi.advanceTimersByTimeAsync(50)
+        expect(wrapper.find('.occupied').exists()).toBe(false)
+      } finally {
+        Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('is not there below a card that stays', async () => {
+      const { wrapper, store } = mountBoard()
+      store.state = emptyState({
+        stock: [createCard('clubs', 5), createCard('hearts', 9)],
+        tableau: [[createCard('spades', 4), createCard('spades', 13, true)], [], [], [], [], [], []],
+      })
+      store.clickStock()
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      const frames = () =>
+        wrapper.findAll(PLACES).flatMap((slot, i) => (slot.find('.empty-slot').exists() ? [i] : []))
+      const [stock, ...foundationsAndColumns] = [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
+      expect(frames()).toEqual([stock, ...foundationsAndColumns])
+
+      // Neither the first card of the waste nor the back in the column leaves.
+      store.clickStock()
+      await wrapper.vm.$nextTick()
+      expect(frames()).toEqual([stock, ...foundationsAndColumns])
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      store.move({ from: { type: 'tableau', column: 0, cardIndex: 1 }, to: { type: 'tableau', column: 1 } })
+      await wrapper.vm.$nextTick()
+      expect(frames()).toEqual([stock, ...foundationsAndColumns])
+      expect(wrapper.findAll(PLACES)[7]!.find('.occupied').exists()).toBe(true)
+      expect(wrapper.findAll(PLACES)[COLUMN_1]!.find('.occupied').exists()).toBe(false)
+    })
+
+    it('is there while a new game is dealt, except where a card happens to stay', async () => {
+      const { wrapper, store } = mountBoard()
+      expect(wrapper.findAll('.occupied')).toHaveLength(0)
+      store.newGame(4)
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      const before = store.state.tableau
+      store.newGame(5)
+      await wrapper.vm.$nextTick()
+      const stays = store.state.tableau.map((column, c) => column.some(({ id }, i) => before[c]![i]?.id === id))
+      expect(stays.filter((stay) => !stay).length).toBeGreaterThan(3)
+      expect(wrapper.findAll('.tableau-row > .pile-slot').map((slot) => slot.find('.occupied').exists())).toEqual(
+        stays.map((stay) => !stay),
+      )
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      expect(wrapper.findAll('.occupied')).toHaveLength(0)
+    })
+  })
+
   describe('putting the waste back', () => {
     // The layer draws the cards in suit and rank order, clubs first.
     const styleOf = (wrapper: ReturnType<typeof mount>, clubsRank: number) =>
@@ -1757,6 +1882,46 @@ describe('GameBoard', () => {
 
       expect(store.state.tableau[0]).toEqual([])
       expect(store.state.tableau[1]).toEqual([createCard('clubs', 13, true)])
+    })
+
+    it('shows the place a card was dragged from, until the card is back', async () => {
+      const { wrapper, store } = mountAttachedBoard()
+      store.state = emptyState({
+        waste: [createCard('clubs', 9, true), createCard('hearts', 5, true)],
+        tableau: [[createCard('spades', 13, true)], [], [], [], [], [], []],
+      })
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      const occupied = () => wrapper.findAll('.occupied').map((e) => e.element.closest('.pile-slot'))
+      const [column] = wrapper.findAll('.tableau-row > .pile-slot').map((slot) => slot.element)
+
+      const king = wrapper.get('[data-testid="card-spades-13"]').element
+      firePointerEvent(king, 'pointerdown', { x: 10, y: 210 })
+      await wrapper.vm.$nextTick()
+      expect(occupied()).toEqual([])
+      // Just a tap.
+      firePointerEvent(king, 'pointerup', { x: 10, y: 210 })
+      await wrapper.vm.$nextTick()
+      expect(occupied()).toEqual([])
+      firePointerEvent(king, 'pointerdown', { x: 10, y: 210 })
+      firePointerEvent(king, 'pointermove', { x: 10, y: 400 })
+      await wrapper.vm.$nextTick()
+      expect(occupied()).toEqual([column])
+      firePointerEvent(king, 'pointerup', { x: 890, y: 590 })
+      await wrapper.vm.$nextTick()
+      expect(store.state.moveCount).toBe(0)
+      expect(occupied()).toEqual([column])
+      // On its way back it stays above the piles it passes, like any move.
+      expect([...wrapper.getComponent(CardAnimationLayer).props('animatingCardIds')]).toEqual(['spades-13'])
+      await vi.advanceTimersByTimeAsync(CARD_MOVE_ANIMATION_MS)
+      expect(occupied()).toEqual([])
+
+      // Another card lies below this one.
+      const five = wrapper.get('[data-testid="card-hearts-5"]').element
+      firePointerEvent(five, 'pointerdown', { x: WASTE_X + 10, y: 10 })
+      firePointerEvent(five, 'pointermove', { x: WASTE_X + 10, y: 400 })
+      await wrapper.vm.$nextTick()
+      expect(occupied()).toEqual([])
+      firePointerEvent(five, 'pointerup', { x: 890, y: 590 })
     })
 
     it('drops anywhere in a column below its slot, not just on its top card', async () => {

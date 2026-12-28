@@ -12,6 +12,8 @@ const props = withDefaults(
      * the slot: see wasteOffsets in boardLayout.ts. */
     fanSize?: number
     offset?: number
+    /** Its cards aren't there yet, or not any more: see isVacant in GameBoard. */
+    vacant?: boolean
     cardDesign?: CardDesign
   }>(),
   { fanSize: 1, offset: 0, cardDesign: 'classic' },
@@ -24,17 +26,19 @@ const besideIt = computed(() => props.waste.slice(-props.fanSize, -1).reverse().
 </script>
 
 <template>
-  <PlayingCard
-    v-if="topCard"
-    :card="topCard"
-    :selected="selected"
-    :card-design="cardDesign"
-    interactive
-    ghost
-    :style="offset ? { translate: `calc(var(--card-width) * ${offset})` } : undefined"
-    @select="$emit('click')"
-    @pointerdown="$emit('dragstart', $event)"
-  />
+  <template v-if="topCard">
+    <div v-if="vacant" class="empty-slot occupied" aria-hidden="true" />
+    <PlayingCard
+      :card="topCard"
+      :selected="selected"
+      :card-design="cardDesign"
+      interactive
+      ghost
+      :style="offset ? { translate: `calc(var(--card-width) * ${offset})` } : undefined"
+      @select="$emit('click')"
+      @pointerdown="$emit('dragstart', $event)"
+    />
+  </template>
   <button
     v-else
     type="button"

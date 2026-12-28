@@ -6,7 +6,7 @@ import {
   RECYCLE_STAGGER_MS,
   stepAnimationMs,
 } from '../animationTiming'
-import type { Suit } from '../domain/cards'
+import type { Card, Suit } from '../domain/cards'
 import { isFullyRevealed } from '../domain/autoComplete'
 import { getLegalDestinations, getMovingCards, recycledCardCount, type MoveCommand, type PileRef } from '../domain/moves'
 import { isSamePileTarget, isSelectable, resolveClick, type ClickTarget } from '../domain/selection'
@@ -119,7 +119,11 @@ const dragState = ref<DragState | null>(null)
 const DRAGGING_Z_OFFSET = 2000
 
 function endDrag() {
+  const drag = dragState.value
   dragState.value = null
+  // Dropped where it can't go, a card takes as long to get back as any other
+  // move. A drop that is a move replaces this with the move's own cards.
+  if (drag?.startedDrag) markAnimating(new Set(drag.cardIds), CARD_MOVE_ANIMATION_MS)
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
   window.removeEventListener('pointercancel', handlePointerCancel)
@@ -355,6 +359,37 @@ const animatingCardIds = ref<ReadonlySet<string>>(new Set())
 const animationDelays = ref<ReadonlyMap<string, number>>(new Map())
 let animatingCardsTimer: ReturnType<typeof setTimeout> | null = null
 
+function markAnimating(cardIds: ReadonlySet<string>, durationMs: number) {
+  animatingCardIds.value = cardIds
+  if (animatingCardsTimer !== null) clearTimeout(animatingCardsTimer)
+  animatingCardsTimer = setTimeout(endAnimating, durationMs)
+}
+
+// The browser may set the cards off late, above all at the first move after
+// the start, so the time alone doesn't tell that they have landed.
+const LANDING_CHECK_MS = 30
+
+function endAnimating() {
+  const running = boardEl.value?.getAnimations?.({ subtree: true }) ?? []
+  if (running.some((animation) => animation instanceof CSSTransition)) {
+    animatingCardsTimer = setTimeout(endAnimating, LANDING_CHECK_MS)
+    return
+  }
+  animatingCardsTimer = null
+  animatingCardIds.value = new Set()
+  animationDelays.value = new Map()
+}
+
+/** Whether a pile that holds cards has none in its place at the moment, as
+ * all of them are on their way or held by the pointer. Its empty frame is
+ * drawn as long as that lasts, or there would be nothing at all to see. */
+function isVacant(pile: readonly Card[]): boolean {
+  return (
+    pile.length > 0 &&
+    pile.every(({ id }) => animatingCardIds.value.has(id) || draggingCardIds.value.has(id))
+  )
+}
+
 watch(
   () => store.state,
   (next, previous) => {
@@ -371,17 +406,11 @@ watch(
     // Undo button meanwhile, and the drop would move that different card.
     endDrag()
 
-    animatingCardIds.value = moved
     const isStaggered = !store.isAutoCompleting && recycledCardCount(previous, next) > 0
     animationDelays.value = new Map(
       isStaggered ? next.stock.map((card, index) => [card.id, index * RECYCLE_STAGGER_MS]) : [],
     )
-    if (animatingCardsTimer !== null) clearTimeout(animatingCardsTimer)
-    animatingCardsTimer = setTimeout(() => {
-      animatingCardsTimer = null
-      animatingCardIds.value = new Set()
-      animationDelays.value = new Map()
-    }, stepAnimationMs(previous, next, store.isAutoCompleting))
+    markAnimating(moved, stepAnimationMs(previous, next, store.isAutoCompleting))
   },
 )
 
@@ -780,6 +809,7 @@ defineExpose({ held })
               :fan-size="wasteFanSize(store.state)"
               :offset="wasteCardOffsets.at(-1)"
               :selected="isSelected({ type: 'waste' })"
+              :vacant="isVacant(store.state.waste)"
               :card-design="settings.cardDesign"
               @click="handleClick({ type: 'waste' })"
               @dragstart="(event) => handleDragStart({ type: 'waste' }, event)"
@@ -797,6 +827,7 @@ defineExpose({ held })
               :pile="store.state.foundations[suit]"
               :selected="isSelected({ type: 'foundation', suit })"
               :highlight="foundationHighlight(suit)"
+              :vacant="isVacant(store.state.foundations[suit])"
               :card-design="settings.cardDesign"
               @click="handleClick({ type: 'foundation', suit })"
               @dragstart="(event) => handleDragStart({ type: 'foundation', suit }, event)"
@@ -817,6 +848,7 @@ defineExpose({ held })
               :selected-from-index="tableauSelectedFromIndex(columnIndex)"
               :offsets="columnOffsets[columnIndex]"
               :highlight="tableauHighlight(columnIndex)"
+              :vacant="isVacant(column)"
               :card-design="settings.cardDesign"
               @select="(cardIndex) => handleClick({ type: 'tableau', column: columnIndex, cardIndex })"
               @dragstart="
@@ -989,6 +1021,7 @@ defineExpose({ held })
 }
 
 .pile-slot {
+  position: relative;
   display: flex;
 }
 

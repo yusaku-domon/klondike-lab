@@ -17,6 +17,8 @@ const props = withDefaults(
      * directly on CardAnimationLayer instead (the ghost card here is
      * invisible, so highlighting it wouldn't be seen). */
     highlight?: HighlightLevel
+    /** Its cards aren't there yet, or not any more: see isVacant in GameBoard. */
+    vacant?: boolean
     cardDesign?: CardDesign
   }>(),
   { highlight: 'none', cardDesign: 'classic' },
@@ -28,16 +30,20 @@ const highlightClass = computed(() => (props.highlight !== 'none' ? `nav-${props
 </script>
 
 <template>
-  <PlayingCard
-    v-if="topCard"
-    :card="topCard"
-    :selected="selected"
-    :card-design="cardDesign"
-    interactive
-    ghost
-    @select="$emit('click')"
-    @pointerdown="$emit('dragstart', $event)"
-  />
+  <template v-if="topCard">
+    <div v-if="vacant" class="empty-slot occupied" aria-hidden="true">
+      <SuitIcon class="suit" :suit="suit" />
+    </div>
+    <PlayingCard
+      :card="topCard"
+      :selected="selected"
+      :card-design="cardDesign"
+      interactive
+      ghost
+      @select="$emit('click')"
+      @pointerdown="$emit('dragstart', $event)"
+    />
+  </template>
   <button
     v-else
     type="button"
