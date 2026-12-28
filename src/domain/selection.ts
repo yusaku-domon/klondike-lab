@@ -1,6 +1,6 @@
 import type { Suit } from './cards'
 import type { GameState } from './deal'
-import type { MoveCommand, PileRef } from './moves'
+import { getDistinctDestinations, type MoveCommand, type PileRef } from './moves'
 
 export type ClickTarget =
   | { type: 'stock' }
@@ -31,7 +31,7 @@ function toPileRef(target: ClickTarget): PileRef {
   return target
 }
 
-function isSamePileTarget(selection: PileRef, target: ClickTarget): boolean {
+export function isSamePileTarget(selection: PileRef, target: ClickTarget): boolean {
   if (selection.type !== target.type) return false
   if (selection.type === 'tableau' && target.type === 'tableau') {
     return selection.column === target.column && (selection.cardIndex ?? null) === target.cardIndex
@@ -47,13 +47,27 @@ function isSamePileTarget(selection: PileRef, target: ClickTarget): boolean {
  * destination" flow. `attemptMove` is called (and its result trusted) only
  * when `target` is a legal destination shape (tableau/foundation); a return
  * of `true` means the move was applied and the selection should clear.
+ *
+ * With `isOneTap`, a card that has a single place to go is moved there right
+ * away, and one that has none isn't selected. Not from a foundation: that
+ * costs points, so it takes a second click.
  */
 export function resolveClick(
   state: GameState,
   selection: PileRef | null,
   target: ClickTarget,
   attemptMove: (command: MoveCommand) => boolean,
+  isOneTap = false,
 ): PileRef | null {
+  const pick = (): PileRef | null => {
+    const from = toPileRef(target)
+    if (!isOneTap || from.type === 'foundation') return from
+    const [to, ...others] = getDistinctDestinations(state, from)
+    if (others.length > 0) return from
+    if (to) attemptMove({ from, to })
+    return null
+  }
+
   if (target.type === 'stock') return selection
 
   if (selection) {
@@ -68,9 +82,9 @@ export function resolveClick(
     }
 
     if (isSamePileTarget(selection, target)) return null
-    if (isSelectable(state, target)) return toPileRef(target)
+    if (isSelectable(state, target)) return pick()
     return isDestinationType ? selection : null
   }
 
-  return isSelectable(state, target) ? toPileRef(target) : null
+  return isSelectable(state, target) ? pick() : null
 }

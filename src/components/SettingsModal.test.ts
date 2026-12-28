@@ -53,6 +53,17 @@ describe('SettingsModal', () => {
     expect(settings.winnableDeals).toBe(true)
   })
 
+  it('toggles oneTapMove via its own checkbox, off at first', async () => {
+    const { wrapper, settings } = mountModal()
+
+    const row = wrapper.findAll('.setting-row').find((label) => label.text() === 'One-Tap Move')!
+    expect(row.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
+    await row.get('input[type="checkbox"]').setValue(true)
+
+    expect(settings.oneTapMove).toBe(true)
+    expect(settings.moveNavigationEnabled).toBe(true)
+  })
+
   it('toggles deckOnRight via its own checkbox', async () => {
     const { wrapper, settings } = mountModal()
     expect(settings.deckOnRight).toBe(false)

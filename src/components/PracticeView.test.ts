@@ -100,6 +100,21 @@ describe('PracticeView', () => {
     expect(label(wrapper)).toBe(en.thisCard)
   })
 
+  it('teaches the two taps even with One-Tap Move on', async () => {
+    useSettingsStore().setOneTapMove(true)
+    const wrapper = await open()
+    await goToStep(wrapper, 1)
+
+    await tap(wrapper, 'card-hearts-5')
+    await wait(400)
+
+    expect(next(wrapper).element.disabled).toBe(true)
+    expect(wrapper.get('[data-testid="card-hearts-5"]').attributes('aria-pressed')).toBe('true')
+    await tap(wrapper, 'card-clubs-6')
+    await wait(400)
+    expect(next(wrapper).element.disabled).toBe(false)
+  })
+
   it('explains what to do instead of another card, and forgets about it afterwards', async () => {
     const wrapper = await open()
     await goToStep(wrapper, 1)

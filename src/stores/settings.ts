@@ -16,6 +16,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const initial = loadSettings()
   const winnableDeals = ref(initial.winnableDeals)
   const moveNavigationEnabled = ref(initial.moveNavigationEnabled)
+  const oneTapMove = ref(initial.oneTapMove)
   const deckOnRight = ref(initial.deckOnRight)
   const soundEnabled = ref(initial.soundEnabled)
   const soundVolume = ref(initial.soundVolume)
@@ -30,6 +31,7 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSettings({
       winnableDeals: winnableDeals.value,
       moveNavigationEnabled: moveNavigationEnabled.value,
+      oneTapMove: oneTapMove.value,
       deckOnRight: deckOnRight.value,
       soundEnabled: soundEnabled.value,
       soundVolume: soundVolume.value,
@@ -51,6 +53,7 @@ export const useSettingsStore = defineStore('settings', () => {
     const saved = loadSettings()
     winnableDeals.value = saved.winnableDeals
     moveNavigationEnabled.value = saved.moveNavigationEnabled
+    oneTapMove.value = saved.oneTapMove
     deckOnRight.value = saved.deckOnRight
     soundEnabled.value = saved.soundEnabled
     soundVolume.value = saved.soundVolume
@@ -86,6 +89,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setMoveNavigationEnabled(value: boolean) {
     change(() => (moveNavigationEnabled.value = value))
+  }
+
+  function setOneTapMove(value: boolean) {
+    change(() => (oneTapMove.value = value))
   }
 
   function setDeckOnRight(value: boolean) {
@@ -129,6 +136,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setWinnableDeals,
     moveNavigationEnabled,
     setMoveNavigationEnabled,
+    oneTapMove,
+    setOneTapMove,
     deckOnRight,
     setDeckOnRight,
     soundEnabled,

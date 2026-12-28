@@ -57,6 +57,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       heading: 'Controls',
       items: [
         'Tap a card, then tap where it should go, or drag it there.',
+        'Turn on One-Tap Move in Settings, and a card that has only one place to go moves there at the first tap.',
         'The places a selected card can go light up. You can turn this off in Settings.',
         'Once every card in the columns is face up, Auto can finish the game for you.',
       ],
@@ -116,6 +117,7 @@ export const GUIDE_TEXT: Record<GuideLanguage, GuideText> = {
       heading: '操作',
       items: [
         'カードをタップしてから、置きたい場所をタップします。ドラッグでも動かせます。',
+        'SettingsでOne-Tap Moveをオンにすると、置ける場所が1つだけのカードは、1回のタップで動きます。',
         'カードを選ぶと、置ける場所が光ります。この表示はSettingsでオフにできます。',
         '場札がすべて表向きになると、Autoで最後まで自動で進められます。',
       ],

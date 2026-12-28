@@ -30,6 +30,8 @@ export interface Settings {
   winnableDeals: boolean
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
+  /** Moves a card at the first tap when it has a single place to go. */
+  oneTapMove: boolean
   /** Puts the deck in the top right corner instead of the top left. */
   deckOnRight: boolean
   /** Plays a sound for each move. Off until asked for: a page that makes
@@ -55,6 +57,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   winnableDeals: true,
   moveNavigationEnabled: true,
+  oneTapMove: false,
   deckOnRight: false,
   soundEnabled: false,
   soundVolume: SOUND_VOLUME.max,
@@ -121,6 +124,7 @@ export function loadSettings(): Settings {
       key:
         | 'winnableDeals'
         | 'moveNavigationEnabled'
+        | 'oneTapMove'
         | 'deckOnRight'
         | 'soundEnabled'
         | 'keyboardShortcutsEnabled'
@@ -132,6 +136,7 @@ export function loadSettings(): Settings {
     return {
       winnableDeals: flag('winnableDeals'),
       moveNavigationEnabled: flag('moveNavigationEnabled'),
+      oneTapMove: flag('oneTapMove'),
       deckOnRight: flag('deckOnRight'),
       soundEnabled: flag('soundEnabled'),
       soundVolume: isSoundVolume(saved.soundVolume) ? saved.soundVolume : DEFAULT_SETTINGS.soundVolume,

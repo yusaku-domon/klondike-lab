@@ -11,6 +11,8 @@ const props = withDefaults(
     state: GameState
     positions: Map<string, CardPosition>
     selectedCardIds: ReadonlySet<string>
+    /** Cards that were asked to move, but have nowhere to go. */
+    refusedCardIds?: ReadonlySet<string>
     /** Card whose interactive (invisible) copy has keyboard focus: the ring
      * is drawn here, on the copy the player can actually see. */
     focusedCardId?: string | null
@@ -43,6 +45,7 @@ const props = withDefaults(
     cardBack: 'dotted-lattice',
     animationDelays: () => new Map(),
     draggingCardIds: () => new Set(),
+    refusedCardIds: () => new Set(),
     focusedCardId: null,
   },
 )
@@ -110,7 +113,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         :card="cardsById.get(id)!"
         :selected="selectedCardIds.has(id)"
         :focused="focusedCardId === id"
-        :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id) }]"
+        :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id), refused: refusedCardIds.has(id) }]"
         :card-design="cardDesign"
         :card-back="cardBack"
         decorative
@@ -152,12 +155,31 @@ const cardsById = computed<Map<string, Card>>(() => {
   --card-shadow: 0 0 #0000;
 }
 
+/* `translate` rather than `transform`, which a selected card uses already. */
+.playing-card.refused {
+  animation: refuse 0.3s;
+}
+
+@keyframes refuse {
+  25% {
+    translate: -4px;
+  }
+  75% {
+    translate: 4px;
+  }
+}
+
 /* Cards jump straight to their new place. The store's input lock and
    auto-complete pacing still use the same durations, so auto-complete stays
    easy to follow: one card at a time, just without the slide. */
 @media (prefers-reduced-motion: reduce) {
   .card-wrapper {
     transition-property: none;
+  }
+
+  .playing-card.refused {
+    animation: none;
+    filter: brightness(0.8);
   }
 }
 </style>
