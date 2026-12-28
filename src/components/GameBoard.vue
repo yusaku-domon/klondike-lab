@@ -8,8 +8,8 @@ import {
 } from '../animationTiming'
 import type { Suit } from '../domain/cards'
 import { isFullyRevealed } from '../domain/autoComplete'
-import { getLegalDestinations, getMovingCards, recycledCardCount, type PileRef } from '../domain/moves'
-import { resolveClick, type ClickTarget } from '../domain/selection'
+import { getLegalDestinations, getMovingCards, recycledCardCount, type MoveCommand, type PileRef } from '../domain/moves'
+import { isSamePileTarget, isSelectable, resolveClick, type ClickTarget } from '../domain/selection'
 import { isDialogOpen, useDialogFocus } from '../composables/useDialogFocus'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 import { formatElapsed } from '../formatElapsed'
@@ -119,10 +119,17 @@ function endDrag() {
   window.removeEventListener('pointercancel', handlePointerCancel)
 }
 
+// A drag that ends on the card it began on is followed by a click. The player
+// may have thought better of it, so that click doesn't move the card by
+// itself. The browser may not send one, hence a time rather than a flag.
+const CLICK_AFTER_DRAG_MS = 300
+let draggedUntil = -Infinity
+
 function handleDragStart(from: PileRef, event: PointerEvent) {
   // event.button is 0 for touch/pen contact and a primary-button mouse
   // press; a right- or middle-click shouldn't start a drag (or fight the
   // browser's own context menu on release).
+  draggedUntil = -Infinity
   if (!store.isPlayable || store.isAnimating || dragState.value || event.button !== 0) return
   const movingCards = getMovingCards(store.state, from)
   if (!movingCards) return
@@ -169,6 +176,7 @@ function handlePointerUp(event: PointerEvent) {
   // a drag released over the card it began on, and is left to select the
   // card there too: it may well be a tap that slipped.
   if (!drag.startedDrag) return
+  draggedUntil = performance.now()
 
   const boardRect = boardEl.value?.getBoundingClientRect()
   const to =
@@ -568,6 +576,7 @@ watch(() => store.state, syncFocusedCard, { flush: 'post' })
 
 function handleClick(target: ClickTarget) {
   if (!store.isPlayable || store.isAnimating) return
+  refusedCardIds.value = new Set()
 
   if (target.type === 'stock') {
     store.clickStock()
@@ -578,14 +587,36 @@ function handleClick(target: ClickTarget) {
   // returns, the moving cards' pile has already changed, so command.from no
   // longer resolves to them.
   let movedAnchorCardId: string | null = null
-  selection.value = resolveClick(store.state, selection.value, target, (command) => {
+  const isDeselecting = selection.value !== null && isSamePileTarget(selection.value, target)
+  const isOneTap = isOneTapMove.value && performance.now() - draggedUntil > CLICK_AFTER_DRAG_MS
+  const attemptMove = (command: MoveCommand) => {
     const anchor = getMovingCards(store.state, command.from)?.[0]?.id ?? null
     const applied = store.move(command)
     if (applied) movedAnchorCardId = anchor
     return applied
-  })
+  }
+  selection.value = resolveClick(store.state, selection.value, target, attemptMove, isOneTap)
 
   if (movedAnchorCardId) focusCardById(movedAnchorCardId)
+  else if (isOneTap && !isDeselecting && !selection.value) void refuse(target)
+}
+
+// The practice teaches the two steps, so there it always takes both.
+const isOneTapMove = computed(() => settings.oneTapMove && !props.game)
+
+// Shaken for a moment: a tap that did nothing would look as if it missed.
+const REFUSAL_MS = 300
+const refusedCardIds = ref<ReadonlySet<string>>(new Set())
+let refusalTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(refusalTimer))
+
+async function refuse(target: ClickTarget) {
+  const cards = isSelectable(store.state, target) ? getMovingCards(store.state, target as PileRef) : null
+  if (!cards) return
+  clearTimeout(refusalTimer)
+  await nextTick() // so that the same card starts over
+  refusedCardIds.value = new Set(cards.map((card) => card.id))
+  refusalTimer = setTimeout(() => (refusedCardIds.value = new Set()), REFUSAL_MS)
 }
 
 // Catches every click that bubbles up to the board. Buttons (piles, cards,
@@ -776,6 +807,7 @@ defineExpose({ held })
           :state="store.state"
           :positions="displayedCardPositions"
           :selected-card-ids="selectedCardIds"
+          :refused-card-ids="refusedCardIds"
           :focused-card-id="focusedCardId"
           :animating-card-ids="animatingCardIds"
           :dragging-card-ids="draggingCardIds"

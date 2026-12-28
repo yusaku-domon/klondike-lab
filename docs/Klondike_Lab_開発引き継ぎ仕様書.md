@@ -29,6 +29,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | --- | --- |
 | クリック操作、ドラッグ操作 | 3.5、3.6 |
 | 移動先のハイライト（Move Navigation） | 3.7 |
+| 1回のクリックでの移動（One-Tap Move） | 3.5 |
 | 自動完了（Auto Complete / Auto Finish） | 3.8 |
 | スコア、経過時間、手数、一時停止（画面を離れたときとモーダルを開いている間は自動） | 4、5 |
 | シード指定、同じ配札のやり直し（Restart）、直近5件の勝敗履歴、通算の成績と過去のゲームの一覧（Statistics） | 8 |
@@ -52,7 +53,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 - 最善手の提案、解答の探索、端末での必ず解ける盤面の生成（場札がすべて表になった後の自動完了を除く。クリアできる配札の一覧は、開発時に作っておく）
 - 時間によるスコアの増減
 - Undo / Redo履歴の永続化
-- ダブルクリックによる組札への自動移動
+- ダブルクリックによる組札への自動移動（近いものに、設定で選べるOne-Tap Moveがある）
 
 ## 2. 採用技術
 
@@ -129,6 +130,18 @@ Vueコンポーネントは`<script setup lang="ts">`とComposition APIを基本
 7. 山札操作、Undo、Redo、自動完了でカードが動いたとき、新しいゲームを開始したとき、および同じ配札をやり直したときは、選択を解除する。経過時間の更新やpause / resumeでは解除しない
 
 playing以外の状態、およびカード移動のアニメーション中は、盤面への入力を無視する。
+
+#### 1回のクリックでの移動（One-Tap Move）
+
+設定のOne-Tap Moveをオンにすると、新しくカードを選ぶクリック（上の1と、5のうち選択の切り替え）が次のように変わる。既定はオフ。
+
+- 置ける場所が1つだけなら、選択せずにそこへ移動する。1手と数え、スコアもUndoも通常の移動と同じ
+- 2つ以上なら、これまでどおり選択し、もう1回のクリックで場所を選ぶ。アプリが場所を選ぶことはない。望まない場所に置かれるのを防ぐため
+- 置ける場所がなければ選択せず、カードを短く揺らす（`prefers-reduced-motion`が有効なときは、代わりに少し暗くする）
+- 空の列はいくつあっても1か所と数え、一番左に置く。列の一番下にあるKを、ほかの空の列へは動かさない。数え方は`getDistinctDestinations()`が決める
+- 組札のカードは減点になるため、1回では動かさず、これまでどおり選択する
+- ドラッグして元の場所で離した直後のクリックでは動かさない。動かすのをやめた可能性があるため
+- 練習（How to Play）では、設定にかかわらず2回のクリックで進む。2段階の操作を教えるため
 
 ### 3.6 ドラッグ操作
 
@@ -499,7 +512,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
-| `klondike-lab.settings` | `{ winnableDeals: boolean, moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
+| `klondike-lab.settings` | `{ winnableDeals: boolean, moveNavigationEnabled: boolean, oneTapMove: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -626,6 +639,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 - Winnable Deals: New Gameで、クリアできると確かめた配札だけを配るかどうか（8章）。既定はオン
 - Move Navigation: 移動先のハイライトのオン・オフ。既定はオン
+- One-Tap Move: 置ける場所が1つだけのカードを、1回のクリックで動かすかどうか（3.5）。既定はオフ
 - Deck on Right: 山札を右上に置くかどうか。スマートフォンを右手だけで持つ人などに向ける。既定はオフ（左上）。切り替えるとすぐに反映し、進行中のゲームはそのまま続けられる
 - Sound: 効果音のオン・オフ。既定はオフ。スイッチの切り替え自体では音を鳴らさない
   - オンの間だけ、スイッチの左に音量のバーを表示する。10〜100%の10%刻みで、既定は100%（音源そのままの大きさ）。0%はオフと重複するため設けない。オフにしても、選んだ音量は保存しておく
@@ -726,7 +740,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1012件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で62ファイル、1027件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |

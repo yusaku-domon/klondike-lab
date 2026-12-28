@@ -18,6 +18,7 @@ import { saveGame } from '../persistence/gameStorage'
 import { saveStatistics } from '../persistence/statisticsStorage'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
+import CardAnimationLayer from './CardAnimationLayer.vue'
 import GameBoard from './GameBoard.vue'
 
 // A board left behind would go on listening to the keyboard, and its prompt
@@ -1353,6 +1354,96 @@ describe('GameBoard', () => {
     expect(drawn('diamonds')).toBe(45)
   })
 
+  describe('One-Tap Move', () => {
+    async function mountOneTap(state: GameState) {
+      const board = mountBoard({ attachTo: document.body })
+      useSettingsStore().setOneTapMove(true)
+      board.store.state = state
+      await board.wrapper.vm.$nextTick()
+      return board
+    }
+    const click = (wrapper: ReturnType<typeof mountBoard>['wrapper'], name: string) =>
+      wrapper.get(`[data-testid="${name}"]`).trigger('click')
+    const pressed = (wrapper: ReturnType<typeof mountBoard>['wrapper']) => wrapper.find('[aria-pressed="true"]').exists()
+    const aTwoWithAChoice = () =>
+      emptyState({
+        waste: [createCard('hearts', 2, true)],
+        foundations: { clubs: [], diamonds: [], hearts: [createCard('hearts', 1, true)], spades: [] },
+        tableau: [[createCard('spades', 3, true)], [createCard('clubs', 9, true)], [], [], [], [], []],
+      })
+
+    it('moves a card that has a single place at the first click, and undoes it as one move', async () => {
+      // Something face down keeps the auto-complete prompt away.
+      const { wrapper, store } = await mountOneTap(
+        emptyState({
+          waste: [createCard('spades', 13, true)],
+          tableau: [[], [createCard('clubs', 9, false), createCard('clubs', 4, true)], [], [], [], [], []],
+        }),
+      )
+
+      await click(wrapper, 'card-spades-13')
+      await vi.advanceTimersByTimeAsync(10)
+
+      expect(store.state.tableau[0]).toEqual([createCard('spades', 13, true)])
+      expect(store.state.moveCount).toBe(1)
+      expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-spades-13')
+      store.undo()
+      expect(store.state.waste).toHaveLength(1)
+    })
+
+    it('selects a card that has a choice, for a second click', async () => {
+      const { wrapper, store } = await mountOneTap(aTwoWithAChoice())
+
+      await click(wrapper, 'card-hearts-2')
+      expect(store.state.moveCount).toBe(0)
+      expect(pressed(wrapper)).toBe(true)
+
+      await click(wrapper, 'card-spades-3')
+      expect(store.state.tableau[0]).toHaveLength(2)
+    })
+
+    it('shakes a card that has no place to go, for a moment', async () => {
+      const { wrapper, store } = await mountOneTap(aTwoWithAChoice())
+      const shaken = () => [...wrapper.getComponent(CardAnimationLayer).props('refusedCardIds')!]
+
+      await click(wrapper, 'card-hearts-2')
+      expect(shaken()).toEqual([])
+      await click(wrapper, 'card-clubs-9')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(shaken()).toEqual(['clubs-9'])
+      expect(pressed(wrapper)).toBe(false)
+      expect(store.state.moveCount).toBe(0)
+
+      await vi.advanceTimersByTimeAsync(400)
+      expect(shaken()).toEqual([])
+
+      // Another click ends it early.
+      await click(wrapper, 'card-clubs-9')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(shaken()).toEqual(['clubs-9'])
+      await click(wrapper, 'card-hearts-2')
+      expect(shaken()).toEqual([])
+      await click(wrapper, 'card-hearts-2')
+
+      // Not when a second click clears the selection, nor for an empty pile.
+      for (const clicks of [['card-hearts-2', 'card-hearts-2'], ['tableau-empty-4']]) {
+        for (const name of clicks) await click(wrapper, name)
+        await vi.advanceTimersByTimeAsync(10)
+        expect(shaken()).toEqual([])
+      }
+    })
+
+    it('takes two clicks while it is off', async () => {
+      const { wrapper, store } = await mountOneTap(emptyState({ waste: [createCard('spades', 13, true)] }))
+      useSettingsStore().setOneTapMove(false)
+
+      await click(wrapper, 'card-spades-13')
+
+      expect(store.state.moveCount).toBe(0)
+      expect(pressed(wrapper)).toBe(true)
+    })
+  })
+
   describe('drag-to-move', () => {
     const CARD_W = 72
     const CARD_H = 104
@@ -1515,6 +1606,34 @@ describe('GameBoard', () => {
 
       expect(store.state.foundations.hearts).toEqual([createCard('hearts', 1, true)])
       expect(store.state.waste).toEqual([])
+    })
+
+    it('with One-Tap Move, leaves a card that was dragged and put back where it is', async () => {
+      const { wrapper, store } = mountAttachedBoard()
+      useSettingsStore().setOneTapMove(true)
+      store.state = emptyState({ waste: [createCard('spades', 13, true)] })
+      await wrapper.vm.$nextTick()
+      const card = wrapper.get('[data-testid="card-spades-13"]')
+      const point = { x: WASTE_X + 10, y: 10 }
+      const dragAndPutBack = async () => {
+        firePointerEvent(card.element, 'pointerdown', point)
+        firePointerEvent(card.element, 'pointermove', { x: point.x + 40, y: 10 })
+        firePointerEvent(card.element, 'pointerup', { x: point.x + 1, y: 10 })
+        await wrapper.vm.$nextTick()
+      }
+
+      await dragAndPutBack()
+      await card.trigger('click')
+      expect(store.state.moveCount).toBe(0)
+      expect(card.attributes('aria-pressed')).toBe('true')
+      await card.trigger('click')
+
+      // The next tap counts again, however soon it comes.
+      await dragAndPutBack()
+      firePointerEvent(card.element, 'pointerdown', point)
+      firePointerEvent(card.element, 'pointerup', point)
+      await card.trigger('click')
+      expect(store.state.moveCount).toBe(1)
     })
 
     it('leaves the board unchanged when dropped on an illegal destination', async () => {

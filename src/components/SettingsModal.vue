@@ -91,6 +91,16 @@ const samplePicture = createCard('spades', 12, true)
         </label>
 
         <label class="setting-row">
+          One-Tap Move
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.oneTapMove"
+            @change="settings.setOneTapMove(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+
+        <label class="setting-row">
           Deck on Right
           <input
             type="checkbox"

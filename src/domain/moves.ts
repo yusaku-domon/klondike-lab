@@ -168,6 +168,19 @@ export function getLegalDestinations(state: GameState, from: PileRef): PileRef[]
   return destinations
 }
 
+/** getLegalDestinations without those that come to the same: any one empty
+ * column is as good as another, and no use to a run that has a column to
+ * itself already. */
+export function getDistinctDestinations(state: GameState, from: PileRef): MoveCommand['to'][] {
+  const fillsItsColumn = from.type === 'tableau' && from.cardIndex === 0
+  const firstEmpty = state.tableau.findIndex((column) => column.length === 0)
+
+  return getLegalDestinations(state, from).filter((to): to is MoveCommand['to'] => {
+    const isEmptyColumn = to.type === 'tableau' && state.tableau[to.column]!.length === 0
+    return !isEmptyColumn || (!fillsItsColumn && to.column === firstEmpty)
+  })
+}
+
 function placeMovingCards(
   state: GameState,
   to: MoveCommand['to'],

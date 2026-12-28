@@ -148,11 +148,13 @@ describe('useSettingsStore', () => {
     store.setCardDesign('saulspatz')
     store.setMoveNavigationEnabled(false)
     store.setWinnableDeals(false)
+    store.setOneTapMove(true)
 
     expect(store.deckOnRight).toBe(true)
     expect(loadSettings()).toEqual({
       winnableDeals: false,
       moveNavigationEnabled: false,
+      oneTapMove: true,
       deckOnRight: true,
       soundEnabled: false,
       soundVolume: 100,
@@ -166,7 +168,7 @@ describe('useSettingsStore', () => {
   })
 
   describe('with another tab open', () => {
-    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false })
+    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false, oneTapMove: true })
 
     it('shows what was changed there', () => {
       const store = useSettingsStore()
@@ -176,6 +178,7 @@ describe('useSettingsStore', () => {
 
       expect(store.soundEnabled).toBe(true)
       expect(store.winnableDeals).toBe(false)
+      expect(store.oneTapMove).toBe(true)
       expect(store.deckOnRight).toBe(true)
     })
 

@@ -90,7 +90,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled, soundVolume, practiceOffered and winnableDeals existed', () => {
+  it('keeps the settings saved before deckOnRight, cardBack, soundEnabled, background, guideLanguage, keyboardShortcutsEnabled, soundVolume, practiceOffered, winnableDeals and oneTapMove existed', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ moveNavigationEnabled: false, cardDesign: 'saulspatz' }),
@@ -98,6 +98,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual({
       winnableDeals: true,
       moveNavigationEnabled: false,
+      oneTapMove: false,
       deckOnRight: false,
       soundEnabled: false,
       soundVolume: 100,
@@ -116,6 +117,7 @@ describe('loadSettings', () => {
       JSON.stringify({
         winnableDeals: 'no',
         moveNavigationEnabled: false,
+        oneTapMove: 'maybe',
         deckOnRight: 'left',
         soundEnabled: 'loud',
         cardDesign: 'saulspatz',
@@ -129,6 +131,7 @@ describe('loadSettings', () => {
     expect(loadSettings()).toEqual({
       winnableDeals: true,
       moveNavigationEnabled: false,
+      oneTapMove: false,
       deckOnRight: false,
       soundEnabled: false,
       soundVolume: 100,
