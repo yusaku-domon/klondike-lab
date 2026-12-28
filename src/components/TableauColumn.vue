@@ -18,6 +18,8 @@ const props = withDefaults(
      * directly on CardAnimationLayer instead, so the whole column no
      * longer lights up as a destination. */
     highlight?: HighlightLevel
+    /** Its cards aren't there yet, or not any more: see isVacant in GameBoard. */
+    vacant?: boolean
     cardDesign?: CardDesign
   }>(),
   { highlight: 'none', cardDesign: 'classic' },
@@ -57,6 +59,7 @@ function isSelected(index: number): boolean {
       :aria-label="`Empty tableau column (column ${columnIndex + 1})`"
       @click="emit('select', null)"
     />
+    <div v-else-if="vacant" class="empty-slot occupied" aria-hidden="true" />
     <div
       v-for="(card, index) in column"
       :key="card.id"

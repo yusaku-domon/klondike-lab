@@ -343,6 +343,15 @@ input {
   cursor: pointer;
 }
 
+/* The same place below a pile whose cards are all on their way, or being
+   dragged: see isVacant in GameBoard.vue. */
+.empty-slot.occupied {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
 .empty-slot:focus-visible {
   outline: 3px solid var(--color-text-on-dark);
   outline-offset: 2px;
