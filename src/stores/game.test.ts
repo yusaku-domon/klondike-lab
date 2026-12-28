@@ -1235,7 +1235,7 @@ describe('useGameStore', () => {
       expect(readPersistedState()?.elapsedSeconds).toBe(10)
     })
 
-    it('freezes the elapsed-time clock for the whole auto-complete cascade, then resumes afterward', async () => {
+    it('keeps the clock going through auto-complete, at its usual pace', async () => {
       const store = useGameStore()
       store.state = emptyState({
         foundations: {
@@ -1266,25 +1266,21 @@ describe('useGameStore', () => {
       expect(elapsedBefore).toBe(3)
 
       const done = store.autoComplete()
-      // 4 steps at the cascade's own (faster) pace — comfortably past a
-      // real 1-second tick boundary, so if the clock weren't actually
-      // stopped it would have ticked at least once during this window.
-      await vi.advanceTimersByTimeAsync(4 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      // Four cards take less than a second. That is not a second yet, but
+      // the next one comes when it would have come anyway.
+      const cascadeMs = 4 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS
+      await vi.advanceTimersByTimeAsync(cascadeMs)
       await done
-
-      // Scoring is untouched by the timer change: all 4 moves still score
-      // normally (tableau → foundation, +10 each) even while the clock is
-      // frozen.
       expect(store.state.score).toBe(40)
       expect(store.state.elapsedSeconds).toBe(elapsedBefore)
 
-      // Resumes ticking at the normal pace afterward, with no catch-up for
-      // the frozen duration.
-      vi.advanceTimersByTime(2000)
-      expect(store.state.elapsedSeconds).toBe(elapsedBefore + 2)
+      vi.advanceTimersByTime(999 - cascadeMs)
+      expect(store.state.elapsedSeconds).toBe(elapsedBefore)
+      vi.advanceTimersByTime(1)
+      expect(store.state.elapsedSeconds).toBe(elapsedBefore + 1)
     })
 
-    it('keeps the elapsed-time clock stopped for good if the cascade wins the game', async () => {
+    it('counts every second of auto-complete, and stops at the last card', async () => {
       const descendingRanks = [...RANKS].reverse()
       const store = useGameStore()
       store.state = emptyState({
@@ -1306,18 +1302,26 @@ describe('useGameStore', () => {
       expect(elapsedBefore).toBe(5)
 
       const done = store.autoComplete()
-      await vi.advanceTimersByTimeAsync(52 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      // Never faster than real time, and never set back by the next card.
+      for (let ms = 100; ms < 51 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS; ms += 100) {
+        await vi.advanceTimersByTimeAsync(100)
+        expect(store.state.elapsedSeconds).toBe(elapsedBefore + Math.floor(ms / 1000))
+      }
+      expect(store.isWon).toBe(false)
+      await vi.advanceTimersByTimeAsync(2 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
       await done
 
+      const seconds = elapsedBefore + Math.floor((51 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS) / 1000)
       expect(store.isWon).toBe(true)
-      expect(store.state.elapsedSeconds).toBe(elapsedBefore)
+      expect(store.state.elapsedSeconds).toBe(seconds)
+      expect(store.statistics.bestSeconds).toBe(seconds)
 
       // Stays stopped after a win, same as a manual winning move already does.
       vi.advanceTimersByTime(5000)
-      expect(store.state.elapsedSeconds).toBe(elapsedBefore)
+      expect(store.state.elapsedSeconds).toBe(seconds)
     })
 
-    it('does not resume the elapsed-time clock if the player pauses and resumes mid-cascade', async () => {
+    it('does not count a pause in the middle of auto-complete', async () => {
       const store = useGameStore()
       store.state = emptyState({
         foundations: { clubs: [createCard('clubs', 4, true)], diamonds: [], hearts: [], spades: [] },
@@ -1341,26 +1345,18 @@ describe('useGameStore', () => {
       const done = store.autoComplete()
       await vi.advanceTimersByTimeAsync(1) // let step 1 (clubs-5) land
 
-      // Pausing mid-cascade, then immediately resuming, must not let
-      // resume()'s own syncTimer() call restart the clock while the
-      // cascade still has steps left to play — only the cascade's own
-      // final syncTimer() call, once it's genuinely finished, may do that.
       store.pause()
-      await vi.advanceTimersByTimeAsync(2 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
-      store.resume()
-      await vi.advanceTimersByTimeAsync(1)
+      await vi.advanceTimersByTimeAsync(60_000)
       expect(store.state.elapsedSeconds).toBe(elapsedBefore)
 
+      store.resume()
       await vi.advanceTimersByTimeAsync(2 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
       await done
-
       expect(store.state.foundations.hearts).toEqual([createCard('hearts', 1, true)])
       expect(store.state.elapsedSeconds).toBe(elapsedBefore)
 
-      // Resumes ticking at the normal pace now that the cascade is
-      // genuinely done, with no catch-up for the paused duration.
-      vi.advanceTimersByTime(2000)
-      expect(store.state.elapsedSeconds).toBe(elapsedBefore + 2)
+      vi.advanceTimersByTime(1000 - 2 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      expect(store.state.elapsedSeconds).toBe(elapsedBefore + 1)
     })
   })
 
@@ -1441,7 +1437,7 @@ describe('useGameStore', () => {
       expect(store.state.status).toBe('playing')
     })
 
-    it.each(ways)('lets auto-complete finish, since its time is not counted (%s)', async (_, leave) => {
+    it.each(ways)('holds auto-complete for %s, and finishes it when the player resumes', async (_, leave) => {
       store.state = emptyState({
         foundations: {
           clubs: RANKS.map((rank) => createCard('clubs', rank, true)),
@@ -1457,6 +1453,12 @@ describe('useGameStore', () => {
       await vi.advanceTimersByTimeAsync(1)
 
       leave()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(store.state).toMatchObject({ status: 'paused', elapsedSeconds: 60 })
+      expect(store.state.foundations.hearts).toHaveLength(12)
+
+      comeBack()
+      store.resume()
       await vi.advanceTimersByTimeAsync(3 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
       await done
       expect(store.state).toMatchObject({ status: 'won', elapsedSeconds: 60 })
@@ -1516,9 +1518,11 @@ describe('useGameStore', () => {
       expect(store.isWon).toBe(true)
       expect(store.state.foundations.hearts).toHaveLength(13)
 
+      const seconds = store.state.elapsedSeconds
+      expect(seconds).toBeGreaterThan(0)
       store.undo()
 
-      expect(store.state).toEqual(original)
+      expect(store.state).toEqual({ ...original, elapsedSeconds: seconds })
       expect(store.canUndo).toBe(false)
     })
 
@@ -2059,6 +2063,44 @@ describe('useGameStore', () => {
         expect(a.state.status).toBe('won')
         expect(b.state.status).toBe('won')
         expect(readPersistedState()?.status).toBe('won')
+      })
+
+      /** A is left in the middle of it for B, which saves the same board. */
+      async function lookAtTheOtherTab() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: almostWon(), savedAt: 0 }))
+        const a = openTab()
+        const b = openTab()
+        const done = a.autoComplete()
+        await vi.advanceTimersByTimeAsync(1)
+        a.pause()
+        notify()
+        await vi.advanceTimersByTimeAsync(5000)
+        window.dispatchEvent(new Event('focus'))
+        notify()
+        expect(b.state).toEqual(a.state)
+        return { a, b, done }
+      }
+
+      it('goes on after a look at the other tab', async () => {
+        const { a, done } = await lookAtTheOtherTab()
+        expect(a.state).toMatchObject({ status: 'paused', moveCount: 91 })
+
+        a.resume()
+        await vi.advanceTimersByTimeAsync(5 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+        await done
+        expect(a.state.status).toBe('won')
+      })
+
+      it('leaves the rest to the other tab if the player resumes there', async () => {
+        const { a, b, done } = await lookAtTheOtherTab()
+
+        b.resume()
+        notify()
+        await vi.advanceTimersByTimeAsync(5 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+        await done
+        expect(a.state).toMatchObject({ status: 'playing', moveCount: 91 })
+        expect(a.isAnimating).toBe(false)
+        expect(a.isAutoCompleting).toBe(false)
       })
 
       it('stops for good if the other tab starts a new game', async () => {
