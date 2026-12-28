@@ -38,7 +38,13 @@ const BACK_NAMES: Record<CardBack, string> = {
   'dotted-lattice': 'Dotted lattice',
   chevrons: 'Chevrons',
 }
-const BACKGROUND_NAMES: Record<Background, string> = { aurora: 'Aurora', green: 'Green' }
+const BACKGROUND_NAMES: Record<Background, string> = {
+  aurora: 'Aurora',
+  green: 'Green',
+  navy: 'Navy',
+  burgundy: 'Burgundy',
+  charcoal: 'Charcoal',
+}
 // Any card will do: only its back shows.
 const faceDownCard = createCard('spades', 1, false)
 // The Saul Spatz images of this card and the back are in the offline files
@@ -187,7 +193,7 @@ const samplePicture = createCard('spades', 12, true)
         </span>
       </fieldset>
 
-      <fieldset class="setting-row choice-row background-row">
+      <fieldset class="setting-row choice-row choice-row--stacked background-row">
         <legend class="visually-hidden">Background</legend>
         <span class="choice-label" aria-hidden="true">
           Background
@@ -250,11 +256,20 @@ const samplePicture = createCard('spades', 12, true)
 
 .background-row {
   --card-radius: 0.5rem;
-  padding-top: 1.125rem;
 }
 
-.background-row .choice-name {
-  display: block;
+/* There is no room for a name below each sample. */
+.background-row .choice-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.background-row .choices {
+  gap: 0.5rem;
+}
+
+.background-row .choice {
+  flex: 0 1 3.25rem;
 }
 
 .choices {
@@ -334,10 +349,9 @@ const samplePicture = createCard('spades', 12, true)
 }
 
 .background-sample {
-  --view-max: 0.04rem;
+  --view-max: 0.0325rem;
   display: block;
   box-sizing: border-box;
-  width: 4rem;
   height: 2.75rem;
   border: 2px solid #eef5f1;
   border-radius: inherit;

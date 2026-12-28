@@ -18,10 +18,12 @@ import Sidebar from '../components/Sidebar.vue'
 import StatisticsModal from '../components/StatisticsModal.vue'
 import UpdateNotice from '../components/UpdateNotice.vue'
 import { useGameSounds } from '../composables/useGameSounds'
+import { usePageColor } from '../composables/usePageColor'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 
+usePageColor()
 useStoredCardImages()
 useGameSounds()
 

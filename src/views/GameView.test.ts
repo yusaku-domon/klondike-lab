@@ -2,6 +2,7 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { STORAGE_KEY } from '../persistence/gameStorage'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
@@ -451,6 +452,28 @@ describe('GameView background', () => {
 
     expect(wrapper.get('.game-view').classes()).toContain('background-green')
     expect(wrapper.get('.game-view').classes()).not.toContain('background-aurora')
+  })
+
+  it('reaches what lies outside the page: behind it, and the browser around it', async () => {
+    const themeColor = document.createElement('meta')
+    themeColor.name = 'theme-color'
+    document.head.append(themeColor)
+    try {
+      mountView()
+      const behind = () => document.documentElement.style.getPropertyValue('--color-background')
+      expect([behind(), themeColor.content]).toEqual(['#0d5444', '#10604b'])
+
+      useSettingsStore().setBackground('burgundy')
+      await nextTick()
+      expect([behind(), themeColor.content]).toEqual(['#541a2c', '#652033'])
+
+      useSettingsStore().setBackground('green')
+      await nextTick()
+      expect([behind(), themeColor.content]).toEqual(['#0d5444', '#10604b'])
+    } finally {
+      themeColor.remove()
+      document.documentElement.removeAttribute('style')
+    }
   })
 })
 

@@ -11,8 +11,9 @@ export const CARD_BACKS = ['lattice', 'diamonds', 'dotted-lattice', 'chevrons'] 
 
 export type CardBack = (typeof CARD_BACKS)[number]
 
-/** Drawn in style.css, one .background-* rule each. */
-export const BACKGROUNDS = ['aurora', 'green'] as const
+/** Drawn in style.css, one .background-* rule each; see usePageColor.ts as
+ * well. */
+export const BACKGROUNDS = ['aurora', 'green', 'navy', 'burgundy', 'charcoal'] as const
 
 export type Background = (typeof BACKGROUNDS)[number]
 

@@ -291,6 +291,7 @@ src/
     useGuideLanguage.ts    How to PlayとAboutの言語
     useGameSounds.ts       盤面の変化に合わせた効果音の再生
     useKeyboardShortcuts.ts  ショートカットを受け付ける条件の判定
+    usePageColor.ts        選択中の背景に合わせた、画面の外側の色
     useStoredCardImages.ts 選択中のデザインの画像を保存するきっかけの管理
   components/
     GameBoard.vue          盤面、クリックとドラッグ、各種オーバーレイ
@@ -470,7 +471,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
 
 ### アプリ版の保存先
 
@@ -570,10 +571,12 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ### 見た目
 
-- 緑の背景に、半透明の「ガラス」の部品を浮かせる。文字はFigtree、アイコンは線のSVG（`AppIcon`）に統一し、記号や絵文字をアイコンに使わない（クリア時の🎉を除く）
+- 緑を基本とする背景（12章のBackgroundで変えられる）に、半透明の「ガラス」の部品を浮かせる。文字はFigtree、アイコンは線のSVG（`AppIcon`）に統一し、記号や絵文字をアイコンに使わない（クリア時の🎉を除く）
 - ガラスは`src/style.css`の`.glass`と`.glass--deep`を使う。背景をぼかすのは、カードの上に重なることがある`.glass--deep`（ドック、メニュー、ダイアログ）だけとする。ヘッダーの後ろには無地の背景しかなく、ぼかしても見た目が変わらないため
 - `.glass--deep`の色は、白いカードの上に重なっても白い文字を読める（コントラスト比4.5以上）濃さにしている。薄くするときは確かめること
-- ヘッダーの`.glass`は、背景を白で少し明るくする。背景がGreenのときは、上側が明るく白い文字が読みにくくなるため、暗い色に変える。背景を増やすときは、ヘッダーの文字のコントラスト比（4.5以上）を確かめること
+- ヘッダーの`.glass`は、背景を白で少し明るくする。背景がGreenのときは、上側が明るく白い文字が読みにくくなるため、暗い色に変える
+- 緑以外の背景では、`.glass--deep`と、画面を暗くする`--scrim`の色も背景に合わせる。緑のままだと、ドックやダイアログだけが浮いて見えるため
+- 背景を増やすときは、白い文字（ヘッダー、ドック、ダイアログ）のコントラスト比が4.5以上、選択中の黄色い枠と移動先の緑の枠が3以上あることを確かめる。明るい黄色など、白い文字を読めない色は使わない
 - `prefers-reduced-transparency`が有効なときと、ぼかしに対応しないブラウザでは、不透明な色にする
 - 山札、捨て札、組札のカードは同じ位置に重なるため、影を一番下と一番上のカードだけに付ける。すべてに付けると影が重なって黒くなる
 
@@ -608,8 +611,11 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
   - Simpleの数字とマークは、Zen Kaku Gothic Newから必要な18文字だけを抜き出したフォントで描く。約2KBなので、ビルド時にCSSへ埋め込まれる
 - Card Back: ClassicとSimpleに共通の裏面の柄。緑の斜め格子（Lattice）、ひし形（Diamonds）、格子と小さなひし形（Dotted lattice）と、青緑の山形（Chevrons）の4種類で、既定はDotted lattice。見本と名前の見せ方はCard Designと同じ。Saul Spatzは専用の裏面を使うため、選んでいる間はこの項目を表示しない
   - 柄を増やすときは、`settingsStorage.ts`の`CARD_BACKS`、`PlayingCard.vue`の`.back-*`、`SettingsModal.vue`の名前をそろえて追加する
-- Background: 背景。深い緑に緑と青緑の光を重ねたAuroraと、明るい緑から深い緑へ変わるGreenの2種類で、既定はAurora。ほかの見本と同じように並べて見せ、選ぶとすぐに反映する
-  - 背景を増やすときは、`settingsStorage.ts`の`BACKGROUNDS`、`style.css`の`.background-*`、`SettingsModal.vue`の名前をそろえて追加する
+- Background: 背景。次の5種類で、既定はAurora。選ぶとすぐに反映する
+  - Aurora（深い緑に緑と青緑の光を重ねたもの）、Green（明るい緑から深い緑へ変わるもの）、Navy（紺）、Burgundy（ワインレッド）、Charcoal（濃いグレー）。Auroraとあとの3つは、同じ形のグラデーションの色違い
+  - 見本を1列に並べる。それぞれの下に名前を置く幅がないため、選択中の名前だけを見出しの右に表示する
+  - 画面の外側の色も背景に合わせる。ページの後ろの色と、ブラウザやスマートフォンが画面の上に使う色（`theme-color`）で、`usePageColor.ts`が設定する。起動した瞬間と、ホーム画面から開いたときの起動画面は、背景の設定を読む前なので緑のままになる
+  - 背景を増やすときは、`settingsStorage.ts`の`BACKGROUNDS`、`style.css`の`.background-*`、`SettingsModal.vue`の名前、`usePageColor.ts`の色をそろえて追加する。文字の読みやすさは「見た目」を参照
 
 ### キーボードショートカット
 
@@ -672,7 +678,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で56ファイル、916件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で57ファイル、930件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
