@@ -1617,29 +1617,123 @@ describe('GameBoard', () => {
       expect(wrapper.get('[data-testid="foundation-empty-hearts"]').classes()).toContain('nav-strong')
     })
 
-    it('does not suppress a later, unrelated click after a drag is dropped on background with no click handler', async () => {
+    it('leaves the click that follows a drag to work as usual', async () => {
       const { wrapper, store } = mountAttachedBoard()
-      store.state = emptyState({
-        waste: [createCard('hearts', 5, true)],
-        tableau: [[createCard('clubs', 8, true)], [], [], [], [], [], []],
-      })
+      store.state = emptyState({ waste: [createCard('hearts', 5, true)] })
       await wrapper.vm.$nextTick()
 
-      // Dropped between the waste slot and the first foundation slot — the
-      // spacer has no click handler and isn't a valid drop target, so
-      // nothing here would naturally consume the suppression flag.
-      await drag(
-        wrapper,
-        'card-hearts-5',
-        { x: WASTE_X + 10, y: 10 },
-        { x: WASTE_X + PITCH - 4, y: 10 },
-      )
+      // Far enough to be a drag, but released over the same card: the
+      // browser sends a click there, and a slipped tap should still select.
+      const card = wrapper.get('[data-testid="card-hearts-5"]')
+      firePointerEvent(card.element, 'pointerdown', { x: WASTE_X + 10, y: 10 })
+      firePointerEvent(card.element, 'pointermove', { x: WASTE_X + 22, y: 10 })
+      firePointerEvent(card.element, 'pointerup', { x: WASTE_X + 22, y: 10 })
+      card.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await wrapper.vm.$nextTick()
+
+      expect(card.attributes('aria-pressed')).toBe('true')
       expect(store.state.waste).toEqual([createCard('hearts', 5, true)])
+    })
 
-      const unrelatedCard = wrapper.get('[data-testid="card-clubs-8"]')
-      await unrelatedCard.trigger('click')
+    // Another finger, or a finger beside a mouse, can reach the buttons
+    // while a card is held.
+    describe('when cards move during a drag', () => {
+      const ON_FIRST_COLUMN = { x: 10, y: TABLEAU_Y + 10 }
 
-      expect(unrelatedCard.attributes('aria-pressed')).toBe('true')
+      async function mountEights() {
+        const { wrapper, store } = mountAttachedBoard()
+        // Either eight could go on the nine.
+        store.state = emptyState({
+          stock: [createCard('clubs', 8, false)],
+          waste: [createCard('spades', 8, true)],
+          tableau: [
+            [createCard('hearts', 9, true)],
+            // One card face down, or the board would offer to finish itself.
+            [createCard('clubs', 2, false), createCard('diamonds', 3, true)],
+            [],
+            [],
+            [],
+            [],
+            [],
+          ],
+        })
+        await wrapper.vm.$nextTick()
+
+        const hold = async (cardId: string, to = { x: WASTE_X + 40, y: 60 }) => {
+          const card = wrapper.get(`[data-testid="card-${cardId}"]`).element
+          firePointerEvent(card, 'pointerdown', { x: WASTE_X + 10, y: 10 })
+          firePointerEvent(card, 'pointermove', to)
+          await wrapper.vm.$nextTick()
+        }
+        const drop = async () => {
+          firePointerEvent(document.body, 'pointermove', ON_FIRST_COLUMN)
+          firePointerEvent(document.body, 'pointerup', ON_FIRST_COLUMN)
+          await wrapper.vm.$nextTick()
+        }
+        // The board takes no move until the cards have landed.
+        const land = async () => {
+          vi.advanceTimersByTime(CARD_MOVE_ANIMATION_MS)
+          await wrapper.vm.$nextTick()
+        }
+        const tapDeck = async () => {
+          await wrapper.get('[data-testid="stock-pile"]').trigger('click')
+          await land()
+        }
+        return { wrapper, store, hold, drop, land, tapDeck }
+      }
+
+      it('moves nothing on the drop after the deck was tapped', async () => {
+        const { store, hold, drop, tapDeck } = await mountEights()
+        await hold('spades-8')
+        await tapDeck()
+        await drop()
+
+        expect(store.state.tableau[0]).toEqual([createCard('hearts', 9, true)])
+        expect(store.state.waste).toEqual([createCard('spades', 8, true), createCard('clubs', 8, true)])
+      })
+
+      it('does the same when the held card has not been moved yet', async () => {
+        const { store, hold, drop, tapDeck } = await mountEights()
+        await hold('spades-8', { x: WASTE_X + 12, y: 10 })
+        await tapDeck()
+        await drop()
+
+        expect(store.state.tableau[0]).toEqual([createCard('hearts', 9, true)])
+      })
+
+      it('moves nothing on the drop after an undo', async () => {
+        const { store, hold, drop, land, tapDeck } = await mountEights()
+        await tapDeck()
+        await hold('clubs-8')
+        store.undo()
+        await land()
+        await drop()
+
+        expect(store.state.tableau[0]).toEqual([createCard('hearts', 9, true)])
+        expect(store.state.waste).toEqual([createCard('spades', 8, true)])
+      })
+
+      it('puts the held card back at once, and lets the next drag start', async () => {
+        const { wrapper, store, hold, drop, tapDeck } = await mountEights()
+        await hold('spades-8')
+        expect(wrapper.findAll('.nav-strong')).toHaveLength(1)
+        await tapDeck()
+        expect(wrapper.findAll('.nav-strong')).toHaveLength(0)
+
+        await hold('clubs-8')
+        await drop()
+
+        expect(store.state.tableau[0]).toEqual([createCard('hearts', 9, true), createCard('clubs', 8, true)])
+      })
+
+      it('goes on with the drag when only the clock has moved', async () => {
+        const { store, hold, drop } = await mountEights()
+        await hold('spades-8')
+        store.state = { ...store.state, elapsedSeconds: store.state.elapsedSeconds + 1 }
+        await drop()
+
+        expect(store.state.tableau[0]).toEqual([createCard('hearts', 9, true), createCard('spades', 8, true)])
+      })
     })
   })
 })
