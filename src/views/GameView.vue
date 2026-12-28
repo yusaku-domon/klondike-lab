@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AboutModal from '../components/AboutModal.vue'
 import AutoFinishButton from '../components/AutoFinishButton.vue'
 import GameBoard from '../components/GameBoard.vue'
@@ -9,6 +9,8 @@ import MobileSidebarMenu from '../components/MobileSidebarMenu.vue'
 import HowToPlayModal from '../components/HowToPlayModal.vue'
 import DailyDealModal from '../components/DailyDealModal.vue'
 import type { MenuItem } from '../components/menuItem'
+import PracticePrompt from '../components/PracticePrompt.vue'
+import PracticeView from '../components/PracticeView.vue'
 import RestartConfirm from '../components/RestartConfirm.vue'
 import RestoreErrorNotice from '../components/RestoreErrorNotice.vue'
 import SaveErrorNotice from '../components/SaveErrorNotice.vue'
@@ -18,8 +20,10 @@ import Sidebar from '../components/Sidebar.vue'
 import StatisticsModal from '../components/StatisticsModal.vue'
 import UpdateNotice from '../components/UpdateNotice.vue'
 import { useGameSounds } from '../composables/useGameSounds'
+import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { usePageColor } from '../composables/usePageColor'
 import { useStoredCardImages } from '../composables/useStoredCardImages'
+import { PRACTICE_TEXT } from '../practiceText'
 import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 
@@ -35,7 +39,12 @@ const sidebarOpen = ref(false)
 // MobileSidebarMenu.vue's own mobile capsule can open the same
 // dialogs through the same code path — see each component's own @select
 // handler below.
-const activeModal = ref<MenuItem | null>(null)
+const activeModal = ref<MenuItem | 'invitation' | 'practice' | null>(null)
+
+// Asked once, and only of someone who hasn't played here before.
+if (store.isNewPlayer && !settings.practiceOffered) activeModal.value = 'invitation'
+const language = useGuideLanguage()
+const invitation = computed(() => PRACTICE_TEXT[language.value].invitation)
 
 // Not for the question before a restart: it is about the cards on the board.
 watch(activeModal, (item) => {
@@ -75,6 +84,11 @@ function playDailyDeal() {
   closeSidebar()
 }
 
+function answerInvitation(isAccepted: boolean) {
+  settings.setPracticeOffered(true)
+  activeModal.value = isAccepted ? 'practice' : null
+}
+
 function closeModal() {
   activeModal.value = null
 }
@@ -106,8 +120,20 @@ function closeModal() {
     <StatisticsModal v-if="activeModal === 'statistics'" @close="closeModal" />
     <SettingsModal v-if="activeModal === 'settings'" @close="closeModal" />
     <SeedModal v-if="activeModal === 'seed'" @close="closeModal" />
-    <HowToPlayModal v-if="activeModal === 'how-to-play'" @close="closeModal" />
+    <HowToPlayModal v-if="activeModal === 'how-to-play'" @practice="activeModal = 'practice'" @close="closeModal" />
     <AboutModal v-if="activeModal === 'about'" @close="closeModal" />
+    <PracticePrompt
+      v-if="activeModal === 'invitation'"
+      label="Practice"
+      :title="invitation.title"
+      :text="invitation.text"
+      :accept-label="invitation.accept"
+      :decline-label="invitation.decline"
+      @accept="answerInvitation(true)"
+      @decline="answerInvitation(false)"
+      @close="answerInvitation(false)"
+    />
+    <PracticeView v-if="activeModal === 'practice'" :has-game="store.hasUnfinishedProgress" @close="closeSidebar" />
   </div>
 </template>
 

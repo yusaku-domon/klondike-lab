@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { stepAnimationMs } from '../animationTiming'
+import type { BoardGame } from '../components/boardGame'
 import { soundCues } from '../soundCues'
 import { playSound, preloadSounds, wakeSound } from '../soundPlayer'
 import { useGameStore } from '../stores/game'
@@ -7,8 +8,9 @@ import { useSettingsStore } from '../stores/settings'
 
 /** Plays the sound of whatever happens on the board, if the player has
  * turned sound on. */
-export function useGameSounds() {
-  const store = useGameStore()
+export function useGameSounds(
+  store: Pick<BoardGame, 'state' | 'gameEpoch' | 'isAutoCompleting'> = useGameStore(),
+) {
   const settings = useSettingsStore()
 
   watch(

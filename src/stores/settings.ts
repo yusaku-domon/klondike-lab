@@ -23,6 +23,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const cardBack = ref<CardBack>(initial.cardBack)
   const background = ref<Background>(initial.background)
   const guideLanguage = ref<GuideLanguage | null>(initial.guideLanguage)
+  const practiceOffered = ref(initial.practiceOffered)
 
   function save() {
     saveSettings({
@@ -35,6 +36,7 @@ export const useSettingsStore = defineStore('settings', () => {
       cardBack: cardBack.value,
       background: background.value,
       guideLanguage: guideLanguage.value,
+      practiceOffered: practiceOffered.value,
     })
     lastSeen = readRawSettings()
   }
@@ -54,6 +56,7 @@ export const useSettingsStore = defineStore('settings', () => {
     cardBack.value = saved.cardBack
     background.value = saved.background
     guideLanguage.value = saved.guideLanguage
+    practiceOffered.value = saved.practiceOffered
   }
 
   /** All settings are saved together, so one changed here must not take the
@@ -110,6 +113,10 @@ export const useSettingsStore = defineStore('settings', () => {
     change(() => (guideLanguage.value = value))
   }
 
+  function setPracticeOffered(value: boolean) {
+    change(() => (practiceOffered.value = value))
+  }
+
   return {
     moveNavigationEnabled,
     setMoveNavigationEnabled,
@@ -129,5 +136,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setBackground,
     guideLanguage,
     setGuideLanguage,
+    practiceOffered,
+    setPracticeOffered,
   }
 })

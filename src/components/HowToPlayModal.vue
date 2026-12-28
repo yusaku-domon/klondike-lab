@@ -4,10 +4,11 @@ import { useGuideLanguage } from '../composables/useGuideLanguage'
 import { createCard } from '../domain/cards'
 import { RECYCLE_WASTE_PENALTY, scoreForMove, TABLEAU_FLIP_BONUS } from '../domain/scoring'
 import { GUIDE_TEXT } from '../howToPlayText'
+import { PRACTICE_TEXT } from '../practiceText'
 import GuideDialog from './GuideDialog.vue'
 import PlayingCard from './PlayingCard.vue'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; practice: [] }>()
 
 const language = useGuideLanguage()
 const text = computed(() => GUIDE_TEXT[language.value])
@@ -49,6 +50,8 @@ function signed(points: number): string {
 
 <template>
   <GuideDialog label="How to Play" :title="text.title" @close="emit('close')">
+    <button type="button" class="btn practice-btn" @click="emit('practice')">{{ PRACTICE_TEXT[language].start }}</button>
+
     <section>
       <div class="example example--pile" aria-hidden="true">
         <PlayingCard v-for="card in suitPileExample" :key="card.id" :card="card" decorative />
@@ -113,6 +116,11 @@ function signed(points: number): string {
 </template>
 
 <style scoped>
+.practice-btn {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
 /* Miniature cards: the sizes derived from the width have to be repeated,
    because style.css works them out once, for the board. */
 .example {

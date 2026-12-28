@@ -27,6 +27,7 @@ import {
   type HighlightLevel,
   type SlotLayout,
 } from './boardLayout'
+import type { BoardGame } from './boardGame'
 import CardAnimationLayer from './CardAnimationLayer.vue'
 import FoundationPile from './FoundationPile.vue'
 import StockPile from './StockPile.vue'
@@ -65,7 +66,12 @@ const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => {
   }
 })
 
-const store = useGameStore()
+const props = defineProps<{
+  /** Shown instead of the player's own game (see PracticeView.vue). */
+  game?: BoardGame
+}>()
+
+const store: BoardGame = props.game ?? useGameStore()
 const settings = useSettingsStore()
 const selection = ref<PileRef | null>(null)
 const showAutoCompletePrompt = ref(false)
@@ -690,6 +696,10 @@ const selectedCardIds = computed<ReadonlySet<string>>(() => {
 
   return new Set()
 })
+
+/** What the player has taken hold of, by a tap or by dragging it. */
+const held = computed(() => (dragState.value?.startedDrag ? dragState.value.from : selection.value))
+defineExpose({ held })
 </script>
 
 <template>

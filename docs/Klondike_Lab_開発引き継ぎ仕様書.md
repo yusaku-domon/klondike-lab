@@ -1,6 +1,6 @@
 # Klondike Lab 開発引き継ぎ仕様書
 
-更新日: 2026-12-27  
+更新日: 2026-12-28  
 対象: 別のAIエージェントおよび実装担当者  
 位置づけ: 現在の実装（`main`）の仕様。実装が満たしていない要件は、本文に混ぜず17章にまとめる
 
@@ -40,7 +40,7 @@ Klondike Labは、ブラウザ上で動作するオフラインファースト�
 | 効果音（Sound） | 12 |
 | キーボードショートカット（Keyboard Shortcuts） | 12 |
 | 今日の配札（Daily Deal） | 8 |
-| 遊び方の説明（How to Play） | 12 |
+| 遊び方の説明（How to Play）、はじめての人向けの練習（Practice） | 12 |
 | プライバシーとライセンスの表示（About） | 12 |
 
 ### 対象外
@@ -198,7 +198,7 @@ Windows版に近い通常の加減算方式とする。
   - 離れたとみなすのは、ページが非表示になったとき（別のタブ、スマートフォンでのアプリの切り替え、再読込、ページを閉じる操作）と、ウィンドウがフォーカスを失ったとき（PCで別のアプリへ移ったときなど。ページが見えたままでも止める）
   - Tabキーでフォーカスがページの端を越え、ブラウザのアドレス欄などへ移っただけなら、離れたとみなさない。キーボードで遊んでいると頻繁に起こるため
   - 時計が動いていないとき（最初の1手の前、クリア後）は何もしない
-- メニューからモーダル（Daily Deal、Statistics、Settings、Seed、How to Play、About）を開いている間も、同じ仕組みでpauseし、カードを隠す。閉じると自動で再開する
+- メニューからモーダル（Daily Deal、Statistics、Settings、Seed、How to Play、About）を開いている間と、練習（12章）の間も、同じ仕組みでpauseし、カードを隠す。閉じると自動で再開する
   - メニューを開いただけでは止めない。カードが見えたまま止まると、時間をかけずに考えられてしまうため
   - Restart、New Game、自動完了の確認は、盤面を見て決める短い質問なので、止めない
   - 開く前からpauseしていたゲームは、閉じてもpauseのままにする。時計が動いていないときは、上と同じく何もしない
@@ -279,6 +279,7 @@ src/
     statistics.ts      通算の成績の集計
     gameHistory.ts     過去のゲームの一覧と自己ベストの順位
     invariants.ts      52枚の一意性と、各山の並び・表裏の検証
+    practice.ts        練習の配札と、5つの手順の正しい手
   stores/
     game.ts            ゲーム状態、Undo / Redo、タイマー、自動完了の進行
     settings.ts        表示設定
@@ -293,7 +294,8 @@ src/
     settingsStorage.ts     表示設定
   composables/
     useDialogFocus.ts      モーダルと確認ダイアログのフォーカスとキー操作
-    useGuideLanguage.ts    How to PlayとAboutの言語
+    useGuideLanguage.ts    How to Play、About、練習の言語
+    usePracticeGame.ts     練習の盤面の進行（保存も成績もない）
     useGameSounds.ts       盤面の変化に合わせた効果音の再生
     useKeyboardShortcuts.ts  ショートカットを受け付ける条件の判定
     usePageColor.ts        選択中の背景に合わせた、画面の外側の色
@@ -314,7 +316,11 @@ src/
     menuItem.ts            2つのメニューで共有する項目の型
     SettingsModal.vue / SeedModal.vue / StatisticsModal.vue / HowToPlayModal.vue / AboutModal.vue
     DailyDealModal.vue     今日の配札の開始と連続日数
-    GuideDialog.vue        How to PlayとAboutの枠と、言語の切り替え
+    GuideDialog.vue        How to PlayとAboutの枠
+    LanguageSwitch.vue     英語と日本語の切り替え
+    PracticeView.vue       練習の画面、枠と札、動かし方を見せるカード
+    PracticePrompt.vue     練習の前の案内と、終わりの画面
+    boardGame.ts           盤面がゲームに求めるもの（本来のゲームと練習で共通）の型
     GameList.vue           Statisticsから開くゲームの一覧
     CopySeedButton.vue     seedのコピーボタンと、結果の通知
     RestartConfirm.vue     やり直しの確認ダイアログ
@@ -325,6 +331,7 @@ src/
   formatElapsed.ts     経過時間の表示形式
   howToPlayText.ts     遊び方の文章（英語と日本語）
   aboutText.ts         Aboutの文章（英語と日本語）
+  practiceText.ts      練習の文章（英語と日本語）
   privacy.css          プライバシーポリシーの見た目
   licenses.ts          使っている素材とライブラリのライセンス
   platform.ts          アプリ版かWeb版かの区別
@@ -476,7 +483,7 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 | `klondike-lab.statistics` | `{ wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves }`。最後の3つは、記録がなければ`null` |
 | `klondike-lab.gameHistory` | `{ wins: PlayedGame[], losses: PlayedGame[], best: { score, time, moves } }`。各配列は最大10件。`PlayedGame`は`{ result, endedAt, seed, score, seconds, moves }`、`best`の要素は`{ value, game: PlayedGame \| null }` |
 | `klondike-lab.dailyDeal` | `{ wonDays: string[] }`。今日の配札をクリアした日付（例: `2026-12-28`）を古い順に並べたもの。連続日数はここから計算する |
-| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null` |
+| `klondike-lab.settings` | `{ moveNavigationEnabled: boolean, deckOnRight: boolean, soundEnabled: boolean, soundVolume: number, keyboardShortcutsEnabled: boolean, cardDesign: 'simple' \| 'classic' \| 'saulspatz', cardBack: 'lattice' \| 'diamonds' \| 'dotted-lattice' \| 'chevrons', background: 'aurora' \| 'green' \| 'navy' \| 'burgundy' \| 'charcoal', guideLanguage: 'en' \| 'ja' \| null, practiceOffered: boolean }`。`soundVolume`は10〜100の10刻み。`guideLanguage`は、選ぶまで`null`。`practiceOffered`は、練習の案内に一度答えたかどうか |
 
 ### アプリ版の保存先
 
@@ -547,11 +554,11 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 
 ## 12. UI要件
 
-画面の表示文言と`aria-label`は英語とする。例外として、How to PlayとAboutの本文は日本語でも表示できる。
+画面の表示文言と`aria-label`は英語とする。例外として、How to PlayとAboutの本文と、練習の案内と画面は日本語でも表示できる（練習でも、`aria-label`は英語のままにする）。
 
 ### レイアウト
 
-画面幅600pxを境に操作部品の配置を切り替える。CSS変数はメディアクエリで使えないため、600pxという値は各ファイルに直接書いている。変更するときは、`src/style.css`、`GameToolbar`、`MobilePlayBar`、`AutoFinishButton`、`MobileSidebarMenu`をすべて揃えること。
+画面幅600pxを境に操作部品の配置を切り替える。CSS変数はメディアクエリで使えないため、600pxという値は各ファイルに直接書いている。変更するときは、`src/style.css`、`GameToolbar`、`MobilePlayBar`、`AutoFinishButton`、`MobileSidebarMenu`、`PracticeView`をすべて揃えること。
 
 | 操作 | PC（601px以上） | スマートフォン（600px以下） |
 | --- | --- | --- |
@@ -652,9 +659,24 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 配点は`domain/scoring.ts`の値を表示する。それ以外の文章は手書きなので、ルールや操作、画面の名称を変えるときは`howToPlayText.ts`の両方の言語を見直す
 - 見出し、言語の切り替え、閉じるボタンを固定し、本文だけをスクロールする。開いたら本文へフォーカスを移し、矢印キーですぐに読み進められるようにする
 
+### 練習（Practice）
+
+クロンダイクを知らない人が、5つの操作（山札をめくる、場札に置く、まとめて動かす、組札に置く、空いた列にKを置く）を、決まった1つの配札で順に試しながら覚える。
+
+- 入口は2つ。How to Playの一番上の「Start Practice」（練習を始める）と、最初に開いたときの案内。案内は1回だけ出し、どう答えても（`Esc`で閉じても）二度と出さない。進行中のゲーム、シード履歴、成績のどれかがある人と、保存データを復元できなかったときには出さない
+- 練習は別の盤面（`usePracticeGame.ts`）で行い、本来のゲーム、スコア、時間、成績、保存データを変えない。盤面の表示と操作には、本来のゲームと同じ`GameBoard`を使う。設定（カードのデザイン、背景、Deck on Right、Sound、Move Navigation）も同じものが効く
+- 受け付けるのは、その手順の正しい手だけとする。タップでもドラッグでもよい。違うカードを選んだときは、盤面を変えずに説明文で案内する。まとめて動かす手順で上の5だけを選んだときは、6を選ぶよう伝える
+- 1手ごとに結果の説明を出し、「Next」（次へ）を押すまで待つ。ボタンは、カードが着いてから出す
+- 次に触る場所を白い枠と札（「This card」など）で示す。正しいカードを選ぶかドラッグを始めると、枠は置き場所へ移る。盤面の選択中（黄色）と移動先（緑）の色とは区別する
+- 手順の始めに、半透明のカードが置き場所まで動くところを2回見せる。約6秒操作がないときと、違うカードを選んだときにも1回見せる。本物のカードは動かさない。画面に触れるとすぐに消す。タップだけの最初の手順では見せない
+- `prefers-reduced-motion`が有効なときは、半透明のカードを出さず、始めから置き場所にも枠を付ける
+- いつでも「Skip」か`Esc`でやめられる。終わったら、ゲームへ進むか、もう一度練習するかを選ぶ。やめたときも終わったときも、メニューを閉じて盤面を見せる
+- キーボードでは、手を終えると「Next」へ、その次は動かすカードへフォーカスを移す
+- 配札と手順は`domain/practice.ts`、文章は`practiceText.ts`にある。手順を変えるときは、両方の言語の文章をそろえて直す
+
 ### プライバシーとライセンス（About）
 
-メニューのAboutで、著作権、プライバシー、使っている素材とライブラリのライセンスを英語か日本語で説明する。画面の枠と言語の切り替えはHow to Playと共通の`GuideDialog.vue`で、選んだ言語も共通にする。
+メニューのAboutで、著作権、プライバシー、使っている素材とライブラリのライセンスを英語か日本語で説明する。画面の枠と言語の切り替えはHow to Playと共通で（`GuideDialog.vue`、`LanguageSwitch.vue`）、選んだ言語も共通にする。
 
 - プライバシーの説明は、実際の動作と一致させる。保存するデータの種類、通信先、Cookie、広告、解析、公開場所のどれかを変えるときは、`aboutText.ts`の両方の言語も同時に直す
 - アプリ版では、データの保存先の説明を変え、公開場所（GitHub Pages）の項目を出さない。ライセンスは、Workboxの代わりにCapacitorを載せる
@@ -681,18 +703,18 @@ Statisticsの項目を押すと、同じダイアログの中で一覧に切り�
 - 続けて2回タップしても画面を拡大しない。2本の指での拡大は妨げない。Safariは、`touch-action: manipulation`を指定していても、2回目のタップをclickとして受け取る要素がないと拡大し、再読込しても戻らないことがある（disabledのUndoや、1回目のタップでinertになるサイドバーを開くボタンなど）。そのため`doubleTapZoom.ts`で、アプリ全体が何もせずにclickを受け取る
 - 長押しやマウスのドラッグで文字を選択できないようにする（カードのマークやスコアが選択されるのを防ぐため）。コピーしたい人がいるseedの番号、How to PlayとAboutの本文、入力欄は選択できる。ほかにも選択できるようにする文字には、`selectable`クラスを付ける
 - PC用サイドバーを開くと、フォーカスをパネル内の閉じるボタンへ移す。閉じるとヘッダーの開くボタンへ戻す。ただし、すでに別の場所へフォーカスが移っていれば動かさない。サイドバーはモーダルではないため、Tabは内部に留めない
-- `prefers-reduced-motion`が有効なときは、カードの移動、サイドバーとスマートフォンのメニューの開閉、紙吹雪、Auto Finishボタン、設定のスイッチの動きを止める。カードは移動先へ直接切り替わる。入力制限の時間と、自動完了で1枚ずつ進む間隔は変わらない
+- `prefers-reduced-motion`が有効なときは、カードの移動、サイドバーとスマートフォンのメニューの開閉、紙吹雪、Auto Finishボタン、設定のスイッチ、練習の案内の動きを止める。カードは移動先へ直接切り替わる。入力制限の時間と、自動完了で1枚ずつ進む間隔は変わらない
 
 ## 13. テスト方針
 
-テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で58ファイル、957件がすべて成功している。
+テストは対象ファイルの隣に`*.test.ts`として置く。2026-12-28時点で61ファイル、995件がすべて成功している。
 
 | 対象 | 主な確認内容 |
 | --- | --- |
 | domain | 52枚の一意性、固定seedの期待順序、初期配置、合法手と不正手、配点、勝利判定、自動完了、選択、成績の集計、自己ベストの順位 |
 | stores | Undo / Redo、履歴の上限と破棄、タイマー、pause / resume、画面を離れたときとモーダルを開いたときの自動pause、自動完了の中断と再開、保存と復元、シード履歴、成績 |
 | persistence | 保存と読込の往復、破損データ、未知のversion |
-| components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、ショートカット、各ダイアログ、PCとスマートフォンの操作部品 |
+| components / views | 2クリックでの移動、ドラッグ、ハイライト、入力の制限、ショートカット、各ダイアログ、練習の進み方と本来のゲームへの影響がないこと、PCとスマートフォンの操作部品 |
 
 - 既定のテスト環境はnode。DOMを使うテストは、ファイル先頭の`@vitest-environment jsdom`で切り替える
 - jsdomでは実際のレイアウトやCSSのメディアクエリ、`:focus-visible`の判定を確認できない。見た目の変更は、PC幅と600px以下の両方をブラウザで確認する

@@ -16,6 +16,7 @@ Install it from the browser and it keeps working with no connection at all.
 - Restart — play the same deal again from the beginning, without counting it as a loss
 - Statistics — win rate, streaks, best time, high score, and fewest moves, kept on your device; a new record is marked when you win, and each result opens its last 10 games or your 10 best
 - How to Play — the rules, controls, and scoring, explained inside the app in English and Japanese
+- Practice — new to Klondike? Learn the five basic moves by making them yourself, on a board of its own; offered on the first visit, and always there in How to Play
 - About — what the game keeps on your device (nothing leaves it), and the licenses of the fonts, cards, sounds and libraries it uses, in English and Japanese
 - Deck on the left or the right, whichever hand you play with
 - Switchable card designs (Simple, Classic, Saul Spatz), with four backs to choose from for Simple and Classic, all previewed in Settings

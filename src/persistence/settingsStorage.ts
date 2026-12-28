@@ -46,6 +46,8 @@ export interface Settings {
   background: Background
   /** null until the player picks one: the device's own language decides. */
   guideLanguage: GuideLanguage | null
+  /** Whether a new player was asked once if they want to practice. */
+  practiceOffered: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardBack: 'dotted-lattice',
   background: 'aurora',
   guideLanguage: null,
+  practiceOffered: false,
 }
 
 function isCardDesign(value: unknown): value is CardDesign {
@@ -111,7 +114,14 @@ export function loadSettings(): Settings {
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_SETTINGS
 
     const saved = parsed as Record<string, unknown>
-    const flag = (key: 'moveNavigationEnabled' | 'deckOnRight' | 'soundEnabled' | 'keyboardShortcutsEnabled') => {
+    const flag = (
+      key:
+        | 'moveNavigationEnabled'
+        | 'deckOnRight'
+        | 'soundEnabled'
+        | 'keyboardShortcutsEnabled'
+        | 'practiceOffered',
+    ) => {
       const value = saved[key]
       return typeof value === 'boolean' ? value : DEFAULT_SETTINGS[key]
     }
@@ -125,6 +135,7 @@ export function loadSettings(): Settings {
       cardBack: isCardBack(saved.cardBack) ? saved.cardBack : DEFAULT_SETTINGS.cardBack,
       background: isBackground(saved.background) ? saved.background : DEFAULT_SETTINGS.background,
       guideLanguage: isGuideLanguage(saved.guideLanguage) ? saved.guideLanguage : DEFAULT_SETTINGS.guideLanguage,
+      practiceOffered: flag('practiceOffered'),
     }
   } catch {
     return DEFAULT_SETTINGS
