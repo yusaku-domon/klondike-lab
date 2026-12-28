@@ -77,10 +77,7 @@ watch(
   () => store.gameEpoch,
   () => {
     selection.value = null
-    if (dragState.value) {
-      endDrag()
-      dragState.value = null
-    }
+    endDrag()
   },
 )
 
@@ -103,10 +100,6 @@ interface DragState {
 }
 
 const dragState = ref<DragState | null>(null)
-// Set for exactly one tick after a real drag ends, so the click event the
-// browser still fires right after that pointerup doesn't also re-toggle
-// selection on whatever the finger happened to land on.
-let suppressNextClick = false
 
 // Comfortably above CardAnimationLayer's own ANIMATING_Z_OFFSET (1000) so a
 // dragged card always wins even in the split second where a drop also
@@ -114,6 +107,7 @@ let suppressNextClick = false
 const DRAGGING_Z_OFFSET = 2000
 
 function endDrag() {
+  dragState.value = null
   window.removeEventListener('pointermove', handlePointerMove)
   window.removeEventListener('pointerup', handlePointerUp)
   window.removeEventListener('pointercancel', handlePointerCancel)
@@ -164,24 +158,12 @@ function handlePointerUp(event: PointerEvent) {
   if (!drag || event.pointerId !== drag.pointerId) return
   endDrag()
 
-  if (!drag.startedDrag) {
-    // Movement never crossed the threshold — this was a tap, not a drag.
-    // Clear our own state and let the click event still coming handle
-    // selection, unchanged from before this feature existed.
-    dragState.value = null
-    return
-  }
+  // Movement never crossed the threshold — this was a tap, not a drag, and
+  // the click event still coming handles selection. That click also follows
+  // a drag released over the card it began on, and is left to select the
+  // card there too: it may well be a tap that slipped.
+  if (!drag.startedDrag) return
 
-  // Only the click event this SAME gesture is about to fire should be
-  // suppressed. A drop over background with no click handler at all (the
-  // top-row spacer, board padding) would otherwise leave this flag set
-  // indefinitely, silently swallowing some future, unrelated click —
-  // queueMicrotask clears it right after that immediate click has had its
-  // chance to run, whether or not anything actually consumed it.
-  suppressNextClick = true
-  queueMicrotask(() => {
-    suppressNextClick = false
-  })
   const boardRect = boardEl.value?.getBoundingClientRect()
   const to =
     boardRect && slotLayout.value
@@ -193,7 +175,6 @@ function handlePointerUp(event: PointerEvent) {
         )
       : null
 
-  dragState.value = null
   // store.move safely no-ops (returns false, no state change) for a
   // geometrically-hit but rules-illegal destination — same guarantee
   // click-based moves already rely on — so the dropped card's visual
@@ -209,7 +190,6 @@ function handlePointerCancel(event: PointerEvent) {
   const drag = dragState.value
   if (!drag || event.pointerId !== drag.pointerId) return
   endDrag()
-  dragState.value = null
 }
 
 // Live-measured slot positions, not fixed rem math: the board is centered
@@ -298,7 +278,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
-  if (dragState.value) endDrag()
+  endDrag()
 })
 
 const columnOffsets = computed(() =>
@@ -363,6 +343,9 @@ watch(
     // card the player never picked, so drop it. Clock ticks and
     // pause/resume move nothing and never get this far.
     selection.value = null
+    // So is what a drag holds. A second pointer can reach the stock or the
+    // Undo button meanwhile, and the drop would move that different card.
+    endDrag()
 
     animatingCardIds.value = moved
     const isStaggered = !store.isAutoCompleting && recycledCardCount(previous, next) > 0
@@ -578,13 +561,6 @@ function syncFocusedCard() {
 watch(() => store.state, syncFocusedCard, { flush: 'post' })
 
 function handleClick(target: ClickTarget) {
-  // The click that the browser fires right after a real drag's pointerup —
-  // suppressed so it can't also toggle selection on whatever the finger
-  // happened to land on.
-  if (suppressNextClick) {
-    suppressNextClick = false
-    return
-  }
   if (!store.isPlayable || store.isAnimating) return
 
   if (target.type === 'stock') {
@@ -623,8 +599,7 @@ function runShortcut(shortcut: Shortcut): boolean {
     return true
   }
 
-  // A drag remembers its cards by their place, which must not change
-  // underneath it.
+  // Moving cards would make the player lose the one they are holding.
   if (dragState.value) return true
 
   keepFocusOnBoard(() => {
