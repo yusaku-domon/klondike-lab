@@ -9,7 +9,7 @@ Install it from the browser and it keeps working with no connection at all.
 ## Features
 
 - Classic Klondike rules, playable by click/tap or drag-and-drop
-- Undo, pause/resume (it also pauses by itself when you leave the game), and auto-complete once the board is fully revealed
+- Undo, pause/resume (it also pauses by itself when you leave the game or open Settings and the like), and auto-complete once the board is fully revealed
 - Optional move-navigation hints highlighting legal destinations for the current selection
 - Daily Deal — a new deal every day, the same for everyone and always winnable, with a streak for the days in a row you clear it; works offline
 - Seed-based games — start a specific deal and see your last 5 results (win/lose)

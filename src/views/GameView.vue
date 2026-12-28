@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import AboutModal from '../components/AboutModal.vue'
 import AutoFinishButton from '../components/AutoFinishButton.vue'
 import GameBoard from '../components/GameBoard.vue'
@@ -36,6 +36,12 @@ const sidebarOpen = ref(false)
 // dialogs through the same code path — see each component's own @select
 // handler below.
 const activeModal = ref<MenuItem | null>(null)
+
+// Not for the question before a restart: it is about the cards on the board.
+watch(activeModal, (item) => {
+  if (item === null || item === 'restart') store.resumeAfterDialog()
+  else store.pauseForDialog()
+})
 
 function openSidebar() {
   store.refreshToday()
