@@ -84,7 +84,7 @@ describe('the daily deal', () => {
     store.playDailyDeal()
     expect(store.state.moveCount).toBe(1)
     expect(store.state.status).toBe('playing')
-    expect(store.statistics.losses).toBe(0)
+    expect(store.statistics[1].losses).toBe(0)
   })
 
   it('counts a win for its day, and in Statistics like any other', () => {
@@ -96,7 +96,7 @@ describe('the daily deal', () => {
     expect(loadWonDays()).toEqual(['2026-12-28'])
     expect(store.isDailyWon).toBe(true)
     expect(store.isPlayingDaily).toBe(false)
-    expect(store.statistics).toMatchObject({ wins: 1, fewestMoves: 91 })
+    expect(store.statistics[1]).toMatchObject({ wins: 1, fewestMoves: 91 })
   })
 
   it('does not count other wins', () => {

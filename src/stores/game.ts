@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS, stepAnimationMs } from '../animationTiming'
-import { autoCompleteSteps, canAutoComplete as canAutoCompleteState } from '../domain/autoComplete'
+import { autoCompleteSteps, createFinishCheck } from '../domain/autoComplete'
 import { SUITS } from '../domain/cards'
 import {
   addWonDay,
@@ -12,7 +12,7 @@ import {
   streakEndingOn,
   type Day,
 } from '../domain/dailyDeal'
-import { createInitialGameState, type GameState } from '../domain/deal'
+import { createInitialGameState, DRAW_COUNTS, drawCountOf, type DrawCount, type GameState } from '../domain/deal'
 import { applyMove, clickStock as clickStockMove, type MoveCommand } from '../domain/moves'
 import type { ShuffleSeed } from '../domain/shuffle'
 import { addGame, hasPlayed, type GameHistory } from '../domain/gameHistory'
@@ -20,7 +20,7 @@ import { randomWinnableSeed } from '../domain/winnableDeals'
 import { addLoss, addWin, newRecords as recordsBeatenBy, type RecordName, type Statistics } from '../domain/statistics'
 import { DAILY_DEAL_STORAGE_KEY, loadWonDays, saveWonDays } from '../persistence/dailyDealStorage'
 import { loadGame, readRawSave, saveGame, STORAGE_KEY } from '../persistence/gameStorage'
-import { GAME_HISTORY_STORAGE_KEY, loadGameHistory, saveGameHistory } from '../persistence/gameHistoryStorage'
+import { GAME_HISTORY_STORAGE_KEYS, loadGameHistory, saveGameHistory } from '../persistence/gameHistoryStorage'
 import {
   loadSeedHistory,
   recordSeedResult,
@@ -31,7 +31,7 @@ import {
 import {
   loadStatistics,
   saveStatistics,
-  STATISTICS_STORAGE_KEY,
+  STATISTICS_STORAGE_KEYS,
 } from '../persistence/statisticsStorage'
 import { useSettingsStore } from './settings'
 
@@ -53,13 +53,17 @@ function isSameBoard(a: GameState, b: GameState): boolean {
 export const useGameStore = defineStore('game', () => {
   const settings = useSettingsStore()
   const seedHistory = shallowRef<SeedHistoryEntry[]>(loadSeedHistory())
-  const statistics = shallowRef<Statistics>(loadStatistics())
-  const gameHistory = shallowRef<GameHistory>(loadGameHistory(statistics.value))
+  // One of each for drawing one card and for drawing three.
+  const statistics = shallowRef<Record<DrawCount, Statistics>>({ 1: loadStatistics(1), 3: loadStatistics(3) })
+  const gameHistory = shallowRef<Record<DrawCount, GameHistory>>({
+    1: loadGameHistory(1, statistics.value[1]),
+    3: loadGameHistory(3, statistics.value[3]),
+  })
 
   let lastSeenSave = readRawSave()
   const loaded = loadGame()
   const state = shallowRef<GameState>(
-    loaded.status === 'restored' ? loaded.state : createInitialGameState(unplayedSeed()),
+    loaded.status === 'restored' ? loaded.state : createInitialGameState(unplayedSeed(), chosenDrawCount()),
   )
   // A save existed but was unusable, so the game on screen is a fresh one
   // the player didn't ask for; RestoreErrorNotice.vue explains that.
@@ -122,14 +126,17 @@ export const useGameStore = defineStore('game', () => {
       !hasStarted.value &&
       !restoreFailed.value &&
       seedHistory.value.length === 0 &&
-      statistics.value.wins + statistics.value.losses === 0,
+      DRAW_COUNTS.every((count) => statistics.value[count].wins + statistics.value[count].losses === 0),
   )
 
   const canUndo = computed(() => history.value.length > 0 && state.value.status === 'playing')
   const canRedo = computed(() => redoHistory.value.length > 0 && state.value.status === 'playing')
   const isWon = computed(() => state.value.status === 'won')
   const isPlayable = computed(() => state.value.status === 'playing')
-  const canAutoComplete = computed(() => canAutoCompleteState(state.value))
+  const checkFinish = createFinishCheck()
+  /** Whether auto-complete could win from here, paused or not. */
+  const isFinishable = computed(() => checkFinish(state.value))
+  const canAutoComplete = computed(() => isPlayable.value && isFinishable.value)
 
   // UI-facing signal only: the click layer (GameBoard/GameToolbar) uses
   // this to ignore new input while a move's animation is still playing, so
@@ -297,22 +304,25 @@ export const useGameStore = defineStore('game', () => {
     seedHistory.value = recordSeedResult(state.value.seed, result)
     // From storage, not from this tab's copy: another tab may have added
     // results that this one, frozen in the background, never heard about.
-    const before = loadStatistics()
+    const drawCount = drawCountOf(state.value)
+    const before = loadStatistics(drawCount)
+    const after = result === 'win' ? addWin(before, state.value) : addLoss(before)
     newRecords.value = result === 'win' ? recordsBeatenBy(before, state.value) : []
-    statistics.value = result === 'win' ? addWin(before, state.value) : addLoss(before)
-    saveStatistics(statistics.value)
+    statistics.value = { ...statistics.value, [drawCount]: after }
+    saveStatistics(drawCount, after)
 
     const { seed, score, elapsedSeconds, moveCount, replayed, daily } = state.value
     if (result === 'win' && daily !== undefined) {
       wonDays.value = addWonDay(loadWonDays(), daily)
       saveWonDays(wonDays.value)
     }
-    gameHistory.value = addGame(
-      loadGameHistory(before),
+    const games = addGame(
+      loadGameHistory(drawCount, before),
       { result, endedAt: Date.now(), seed, score, seconds: elapsedSeconds, moves: moveCount },
       replayed === true,
     )
-    saveGameHistory(gameHistory.value)
+    gameHistory.value = { ...gameHistory.value, [drawCount]: games }
+    saveGameHistory(drawCount, games)
   }
 
   function applyIfChanged(next: GameState): boolean {
@@ -340,9 +350,9 @@ export const useGameStore = defineStore('game', () => {
     if (latest?.seed !== state.value.seed || latest.result !== 'win') recordResult('win')
   }
 
-  function deal(seed: ShuffleSeed, replayed: boolean, daily: Day | undefined) {
+  function deal(seed: ShuffleSeed, drawCount: DrawCount, replayed: boolean, daily: Day | undefined) {
     state.value = {
-      ...createInitialGameState(seed),
+      ...createInitialGameState(seed, drawCount),
       ...(replayed && { replayed }),
       ...(daily !== undefined && { daily }),
     }
@@ -359,8 +369,13 @@ export const useGameStore = defineStore('game', () => {
     gameEpoch.value += 1
   }
 
+  /** For the next game; the one on the board keeps its own. */
+  function chosenDrawCount(): DrawCount {
+    return settings.drawThree ? 3 : 1
+  }
+
   function newSeed(): ShuffleSeed {
-    return settings.winnableDeals ? randomWinnableSeed() : randomSeed()
+    return settings.winnableDeals ? randomWinnableSeed(chosenDrawCount()) : randomSeed()
   }
 
   /** The winnable deals are few enough for one to come up again. */
@@ -370,9 +385,13 @@ export const useGameStore = defineStore('game', () => {
     return seed
   }
 
-  /** Whether this deal is in one of the lists of games played. */
+  /** Whether this deal is in one of the lists of games played: the cards are
+   * the same however many are drawn at a time. */
   function isInLists(seed: ShuffleSeed): boolean {
-    return seedHistory.value.some((entry) => entry.seed === seed) || hasPlayed(gameHistory.value, seed)
+    return (
+      seedHistory.value.some((entry) => entry.seed === seed) ||
+      DRAW_COUNTS.some((count) => hasPlayed(gameHistory.value[count], seed))
+    )
   }
 
   function newGame(seed: ShuffleSeed = unplayedSeed(state.value.seed)) {
@@ -393,7 +412,8 @@ export const useGameStore = defineStore('game', () => {
     // picking a different deal.
     if (hasUnfinishedProgress.value) recordResult('lose')
     // Copied from one of the lists, most likely: a deal the player has seen.
-    deal(seed, isInLists(seed), daily)
+    // A daily deal is the same game for everyone, whatever the settings.
+    deal(seed, daily === undefined ? chosenDrawCount() : 1, isInLists(seed), daily)
   }
 
   /** The same deal from the beginning. Not a loss: the player is still
@@ -402,7 +422,7 @@ export const useGameStore = defineStore('game', () => {
   function restart() {
     recordMissedWin()
     const { seed, replayed, daily } = state.value
-    deal(seed, hasStarted.value || replayed === true, daily)
+    deal(seed, drawCountOf(state.value), hasStarted.value || replayed === true, daily)
   }
 
   function clickStock() {
@@ -598,9 +618,15 @@ export const useGameStore = defineStore('game', () => {
   function handleStorage(event: StorageEvent) {
     if (event.key === STORAGE_KEY) adoptNewerSave()
     if (event.key === SEED_HISTORY_STORAGE_KEY) seedHistory.value = loadSeedHistory()
-    if (event.key === STATISTICS_STORAGE_KEY) statistics.value = loadStatistics()
     if (event.key === DAILY_DEAL_STORAGE_KEY) wonDays.value = loadWonDays()
-    if (event.key === GAME_HISTORY_STORAGE_KEY) gameHistory.value = loadGameHistory(loadStatistics())
+    for (const count of DRAW_COUNTS) {
+      if (event.key === STATISTICS_STORAGE_KEYS[count]) {
+        statistics.value = { ...statistics.value, [count]: loadStatistics(count) }
+      }
+      if (event.key === GAME_HISTORY_STORAGE_KEYS[count]) {
+        gameHistory.value = { ...gameHistory.value, [count]: loadGameHistory(count, loadStatistics(count)) }
+      }
+    }
   }
 
   if (typeof document !== 'undefined') {
@@ -665,6 +691,7 @@ export const useGameStore = defineStore('game', () => {
     isWon,
     isPlayable,
     canAutoComplete,
+    isFinishable,
     isAnimating,
     isAutoCompleting,
     gameEpoch,

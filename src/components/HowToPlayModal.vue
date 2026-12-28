@@ -31,7 +31,8 @@ const scores = computed(() => [
   { label: text.value.score.fromDeckToColumn, points: scoreForMove('waste', 'tableau') },
   { label: text.value.score.turnedUp, points: TABLEAU_FLIP_BONUS },
   { label: text.value.score.backToColumn, points: scoreForMove('foundation', 'tableau') },
-  { label: text.value.score.deckTurnedOver, points: RECYCLE_WASTE_PENALTY },
+  { label: text.value.score.deckTurnedOver, points: RECYCLE_WASTE_PENALTY[1] },
+  { label: text.value.score.deckTurnedOverDrawThree, points: RECYCLE_WASTE_PENALTY[3] },
 ])
 
 const keys = computed(() => [

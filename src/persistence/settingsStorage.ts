@@ -28,6 +28,8 @@ export const SOUND_VOLUME = { min: 10, max: 100, step: 10 } as const
 export interface Settings {
   /** Deals only what is known to be winnable, from the next new game on. */
   winnableDeals: boolean
+  /** Turns over three cards at a time, from the next new game on. */
+  drawThree: boolean
   /** Highlights the current selection's legal destinations on the board. */
   moveNavigationEnabled: boolean
   /** Moves a card at the first tap when it has a single place to go. */
@@ -56,6 +58,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   winnableDeals: true,
+  drawThree: false,
   moveNavigationEnabled: true,
   oneTapMove: false,
   deckOnRight: false,
@@ -123,6 +126,7 @@ export function loadSettings(): Settings {
     const flag = (
       key:
         | 'winnableDeals'
+        | 'drawThree'
         | 'moveNavigationEnabled'
         | 'oneTapMove'
         | 'deckOnRight'
@@ -135,6 +139,7 @@ export function loadSettings(): Settings {
     }
     return {
       winnableDeals: flag('winnableDeals'),
+      drawThree: flag('drawThree'),
       moveNavigationEnabled: flag('moveNavigationEnabled'),
       oneTapMove: flag('oneTapMove'),
       deckOnRight: flag('deckOnRight'),

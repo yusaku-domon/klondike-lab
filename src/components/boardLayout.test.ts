@@ -9,6 +9,8 @@ import {
   exceedsDragThreshold,
   hitTestDropTarget,
   stackOffsets,
+  wasteFanSize,
+  wasteOffsets,
   type SlotLayout,
 } from './boardLayout'
 
@@ -37,12 +39,13 @@ const fakeSlots: SlotLayout = {
 const FACE_UP_GAP = 0.31
 const FACE_DOWN_GAP = 0.135
 
-const positionsOf = (state: GameState) =>
+const positionsOf = (state: GameState, deckOnRight = false) =>
   computeCardPositions(
     state,
     fakeSlots,
-    CARD_HEIGHT_PX,
+    { width: CARD_WIDTH_PX, height: CARD_HEIGHT_PX },
     state.tableau.map((column) => stackOffsets(column, Infinity)),
+    wasteOffsets(state, deckOnRight),
   )
 
 /** A column of face-down cards under a face-up run, like a real one. */
@@ -93,6 +96,49 @@ describe('stackOffsets', () => {
   it('handles empty and single-card columns', () => {
     expect(stackOffsets([], 0)).toEqual([])
     expect(stackOffsets(column(0, 1), 0)).toEqual([0])
+  })
+})
+
+describe('the waste when three cards are drawn at a time', () => {
+  const waste = (count: number) => RANKS.slice(0, count).map((rank) => createCard('clubs', rank, true))
+  const drawing3 = (count: number) => emptyState({ drawCount: 3, waste: waste(count) })
+
+  it.each([
+    [0, []],
+    [1, [0]],
+    [2, [0, 0.5]],
+    [3, [0, 0.5, 1]],
+    [6, [0, 0, 0, 0, 0.5, 1]],
+  ])('has the last of %i cards side by side, away from the deck', (count, expected) => {
+    expect(wasteOffsets(drawing3(count), false)).toEqual(expected)
+    expect(wasteFanSize(drawing3(count))).toBe(Math.min(3, count))
+  })
+
+  it.each([
+    [0, []],
+    [1, [0]],
+    [2, [-0.5, 0]],
+    [3, [-1, -0.5, 0]],
+    [6, [-1, -1, -1, -1, -0.5, 0]],
+  ])('keeps the top one of %i cards on the outside with the deck on the right', (count, expected) => {
+    expect(wasteOffsets(drawing3(count), true).map((offset) => offset + 0)).toEqual(expected)
+  })
+
+  it.each([false, true])('is drawn there, in order (deck on the right: %s)', (deckOnRight) => {
+    const positions = positionsOf(drawing3(4), deckOnRight)
+    const left = 84 - (deckOnRight ? CARD_WIDTH_PX : 0)
+    expect(waste(4).map(({ id }) => positions.get(id))).toEqual([
+      { x: left, y: 0, z: 0 },
+      { x: left, y: 0, z: 1 },
+      { x: left + CARD_WIDTH_PX / 2, y: 0, z: 2 },
+      { x: left + CARD_WIDTH_PX, y: 0, z: 3 },
+    ])
+  })
+
+  it.each([false, true])('stays one pile when cards are drawn one at a time (deck on the right: %s)', (deckOnRight) => {
+    const state = emptyState({ waste: waste(5) })
+    expect(wasteOffsets(state, deckOnRight).every((offset) => offset === 0)).toBe(true)
+    expect(wasteFanSize(state)).toBe(1)
   })
 })
 

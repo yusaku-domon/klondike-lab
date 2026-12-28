@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { createCardId, RANKS, SUITS, type Card } from '../domain/cards'
 import type { GameState } from '../domain/deal'
 import type { CardBack, CardDesign } from '../persistence/settingsStorage'
-import type { CardPosition, DestinationHighlightLevel } from './boardLayout'
+import { wasteFanSize, type CardPosition, type DestinationHighlightLevel } from './boardLayout'
 import PlayingCard from './PlayingCard.vue'
 
 const props = withDefaults(
@@ -73,12 +73,19 @@ const CANONICAL_CARD_ORDER: string[] = SUITS.flatMap((suit) =>
 
 // A pile's cards lie exactly on top of each other, and two dozen shadows on
 // the same spot add up to a black smudge. Only the bottom card, which stays
-// put, and the top one, which may be about to move, keep theirs.
+// put, and the top one, which may be about to move, keep theirs, as do the
+// cards that lie side by side.
 const buriedCardIds = computed<ReadonlySet<string>>(() => {
   const { stock, waste, foundations } = props.state
-  const piles = [stock, waste, ...SUITS.map((suit) => foundations[suit])]
+  const wastePile = waste.slice(0, waste.length - wasteFanSize(props.state) + 1)
+  const piles = [stock, wastePile, ...SUITS.map((suit) => foundations[suit])]
   return new Set(piles.flatMap((pile) => pile.slice(1, -1).map((card) => card.id)))
 })
+
+/** Those beside the top card of the waste, which covers half of each. */
+const halfCoveredIds = computed<ReadonlySet<string>>(
+  () => new Set(props.state.waste.slice(-wasteFanSize(props.state), -1).map((card) => card.id)),
+)
 
 const cardsById = computed<Map<string, Card>>(() => {
   const map = new Map<string, Card>()
@@ -112,6 +119,7 @@ const cardsById = computed<Map<string, Card>>(() => {
         v-if="cardsById.get(id)"
         :card="cardsById.get(id)!"
         :selected="selectedCardIds.has(id)"
+        :half-covered="halfCoveredIds.has(id)"
         :focused="focusedCardId === id"
         :class="[destinationHighlightClass(id), { buried: buriedCardIds.has(id), refused: refusedCardIds.has(id) }]"
         :card-design="cardDesign"

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
 import { createCard } from '../domain/cards'
+import { drawCountOf } from '../domain/deal'
 import {
   BACKGROUNDS,
   CARD_BACKS,
@@ -12,11 +13,15 @@ import {
   type CardDesign,
 } from '../persistence/settingsStorage'
 import { playSound } from '../soundPlayer'
+import { useGameStore } from '../stores/game'
 import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
 import PlayingCard from './PlayingCard.vue'
 
 const settings = useSettingsStore()
+const game = useGameStore()
+/** Nothing changes on the board yet, which would look like a broken switch. */
+const isDrawPending = computed(() => settings.drawThree !== (drawCountOf(game.state) === 3))
 const emit = defineEmits<{ close: [] }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
@@ -77,6 +82,19 @@ const samplePicture = createCard('spades', 12, true)
             class="toggle"
             :checked="settings.winnableDeals"
             @change="settings.setWinnableDeals(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+
+        <label class="setting-row">
+          <span>
+            Draw 3 Cards
+            <span v-if="isDrawPending" class="setting-note">From the next New Game</span>
+          </span>
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="settings.drawThree"
+            @change="settings.setDrawThree(($event.target as HTMLInputElement).checked)"
           />
         </label>
 
@@ -264,6 +282,14 @@ const samplePicture = createCard('spades', 12, true)
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.setting-note {
+  display: block;
+  color: var(--color-text-on-dark-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 .choice-row {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../testFixtures'
-import { autoCompleteSteps } from './autoComplete'
+import { autoCompleteSteps, canFinish } from './autoComplete'
 import { planAutoComplete } from './autoCompletePlan'
 import { createCard, RANKS, type Card, type Rank, type Suit } from './cards'
 import type { GameState } from './deal'
@@ -87,6 +87,13 @@ describe('auto-complete takes the shortest way to finish', () => {
     expect(steps).toHaveLength(6)
   })
 
+  it('draws three cards at a time in a game that does', () => {
+    // hearts 11 comes up on top, then the 12 and the 13 under it.
+    const start: GameState = { ...board([], '', 'h11 h12 h13'), drawCount: 3 }
+    expect(planAutoComplete(start)).toHaveLength(4)
+    expect(autoCompleteSteps(start).at(-1)?.status).toBe('won')
+  })
+
   it('always gives the same plan for the same board', () => {
     expect(planAutoComplete(buriedFour())).toEqual(planAutoComplete(buriedFour()))
   })
@@ -95,6 +102,27 @@ describe('auto-complete takes the shortest way to finish', () => {
 describe('when no plan is found', () => {
   it('gives up at the effort limit', () => {
     expect(planAutoComplete(buriedFour(), 1)).toBeNull()
+  })
+
+  it('sends up what it can instead, if that is enough', () => {
+    const start: GameState = {
+      ...board(
+        [
+          'c13 d12 c11 h10 c9 h8 c7 d6 s5 d4',
+          's10 h9 c8 h7 s6 d5 s4',
+          'h13 c12 d11 c10 d9',
+          'd13 s12',
+          'h5',
+          's13 h12 s11 d10 s9',
+          'h11',
+        ],
+        'c5 h6 d2 s8 s3 d7 c4 d8 c3 c6 s7 d3',
+      ),
+      drawCount: 3,
+    }
+    expect(planAutoComplete(start)).toBeNull()
+    expect(canFinish(start)).toBe(true)
+    expect(autoCompleteSteps(start).at(-1)!.status).toBe('won')
   })
 
   it('returns null for a board that cannot be finished', () => {

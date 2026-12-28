@@ -1,5 +1,5 @@
 import { SUITS, type Card, type Suit } from '../domain/cards'
-import type { GameState } from '../domain/deal'
+import { drawCountOf, type GameState } from '../domain/deal'
 import type { MoveCommand } from '../domain/moves'
 
 // How much of each covered tableau card shows, in card heights, so stacking
@@ -37,6 +37,30 @@ export function stackOffsets(column: readonly Card[], room: number): number[] {
     const own = top
     top += card.faceUp ? faceUpGap : faceDownGap
     return own
+  })
+}
+
+// Enough of each card to read its rank and suit, in card widths. Three cards
+// then take up the slot of the waste and the free one beside it.
+const WASTE_FAN_GAP = 0.5
+const WASTE_FAN_SIZE = 3
+
+/** How many cards of the waste lie side by side, the top one included. */
+export const wasteFanSize = (state: GameState): number =>
+  drawCountOf(state) === 1 ? 1 : Math.min(WASTE_FAN_SIZE, state.waste.length)
+
+/**
+ * Left of each waste card, in card widths from its slot. Drawing three cards,
+ * the last ones lie side by side, always with the top one furthest right: on
+ * the left edge is what tells the cards apart. With the deck on the right,
+ * the free slot is on the other side, so there the top one stays in place.
+ */
+export function wasteOffsets(state: GameState, deckOnRight: boolean): number[] {
+  const size = wasteFanSize(state)
+  const first = state.waste.length - size
+  return state.waste.map((_, index) => {
+    const place = Math.max(0, index - first)
+    return WASTE_FAN_GAP * (deckOnRight ? place - (size - 1) : place)
   })
 }
 
@@ -78,32 +102,36 @@ export type DestinationHighlightLevel = Exclude<HighlightLevel, 'none'>
 export function computeCardPositions(
   state: GameState,
   slots: SlotLayout,
-  cardHeightPx: number,
+  card: { width: number; height: number },
   /** stackOffsets() of each tableau column. */
   columnOffsets: readonly (readonly number[])[],
+  /** wasteOffsets(). */
+  wasteOffsets: readonly number[],
 ): Map<string, CardPosition> {
   const positions = new Map<string, CardPosition>()
 
-  state.stock.forEach((card, index) => {
-    positions.set(card.id, { x: slots.stock.x, y: slots.stock.y, z: index })
+  state.stock.forEach(({ id }, index) => {
+    positions.set(id, { x: slots.stock.x, y: slots.stock.y, z: index })
   })
 
-  state.waste.forEach((card, index) => {
-    positions.set(card.id, { x: slots.waste.x, y: slots.waste.y, z: index })
+  state.waste.forEach(({ id }, index) => {
+    const x = slots.waste.x + (wasteOffsets[index] ?? 0) * card.width
+    positions.set(id, { x, y: slots.waste.y, z: index })
   })
 
   SUITS.forEach((suit) => {
     const slot = slots.foundations[suit]
-    state.foundations[suit].forEach((card, index) => {
-      positions.set(card.id, { x: slot.x, y: slot.y, z: index })
+    state.foundations[suit].forEach(({ id }, index) => {
+      positions.set(id, { x: slot.x, y: slot.y, z: index })
     })
   })
 
   state.tableau.forEach((column, columnIndex) => {
     const slot = slots.tableau[columnIndex]
     if (!slot) return
-    column.forEach((card, index) => {
-      positions.set(card.id, { x: slot.x, y: slot.y + (columnOffsets[columnIndex]?.[index] ?? 0) * cardHeightPx, z: index })
+    column.forEach(({ id }, index) => {
+      const y = slot.y + (columnOffsets[columnIndex]?.[index] ?? 0) * card.height
+      positions.set(id, { x: slot.x, y, z: index })
     })
   })
 

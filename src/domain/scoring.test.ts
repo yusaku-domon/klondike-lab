@@ -33,7 +33,7 @@ describe('scoreForMove', () => {
 
 describe('constants', () => {
   it('exposes the recycle penalty and flip bonus from the spec', () => {
-    expect(RECYCLE_WASTE_PENALTY).toBe(-100)
+    expect(RECYCLE_WASTE_PENALTY).toEqual({ 1: -100, 3: -20 })
     expect(TABLEAU_FLIP_BONUS).toBe(5)
   })
 })
@@ -48,7 +48,7 @@ describe('applyScoreDelta', () => {
   })
 
   it('never drops the score below 0', () => {
-    expect(applyScoreDelta(50, RECYCLE_WASTE_PENALTY)).toBe(0)
+    expect(applyScoreDelta(50, RECYCLE_WASTE_PENALTY[1])).toBe(0)
     expect(applyScoreDelta(0, -15)).toBe(0)
   })
 })

@@ -7,7 +7,7 @@ import {
   RECYCLE_STAGGER_MS,
 } from '../animationTiming'
 import { emptyState } from '../testFixtures'
-import { createCard, RANKS, type Suit } from '../domain/cards'
+import { createCard, RANKS, type Rank, type Suit } from '../domain/cards'
 import { createInitialGameState, type GameState } from '../domain/deal'
 import { isCompleteUniqueDeck } from '../domain/invariants'
 import type { MoveCommand } from '../domain/moves'
@@ -15,9 +15,9 @@ import { EMPTY_GAME_HISTORY } from '../domain/gameHistory'
 import { EMPTY_STATISTICS } from '../domain/statistics'
 import { FIRST_SEED, isListedAsWinnable, SEED_COUNT } from '../domain/winnableDeals'
 import { loadGame, STORAGE_KEY } from '../persistence/gameStorage'
-import { GAME_HISTORY_STORAGE_KEY, saveGameHistory } from '../persistence/gameHistoryStorage'
+import { GAME_HISTORY_STORAGE_KEYS, saveGameHistory } from '../persistence/gameHistoryStorage'
 import { SEED_HISTORY_STORAGE_KEY } from '../persistence/seedHistoryStorage'
-import { saveStatistics, STATISTICS_STORAGE_KEY } from '../persistence/statisticsStorage'
+import { saveStatistics, STATISTICS_STORAGE_KEYS } from '../persistence/statisticsStorage'
 import { useGameStore } from './game'
 import { useSettingsStore } from './settings'
 
@@ -58,6 +58,25 @@ afterEach(() => {
   vi.clearAllTimers()
   vi.useRealTimers()
 })
+
+function oneMoveFromWinning(): GameState {
+  const full = (suit: Suit) => RANKS.map((rank) => createCard(suit, rank, true))
+  return emptyState({
+    seed: 111,
+    moveCount: 40,
+    foundations: {
+      clubs: full('clubs'),
+      diamonds: full('diamonds'),
+      hearts: full('hearts').slice(0, 12),
+      spades: full('spades'),
+    },
+    tableau: [[createCard('hearts', 13, true)], [], [], [], [], [], []],
+  })
+}
+const winningMove: MoveCommand = {
+  from: { type: 'tableau', column: 0, cardIndex: 0 },
+  to: { type: 'foundation', suit: 'hearts' },
+}
 
 describe('useGameStore', () => {
   it('starts with a fresh, valid playing game and no undo history', () => {
@@ -209,25 +228,6 @@ describe('useGameStore', () => {
       expect(store.seedHistory).toEqual([{ seed: 111, result: 'lose' }])
     })
 
-    function oneMoveFromWinning(): GameState {
-      const full = (suit: Suit) => RANKS.map((rank) => createCard(suit, rank, true))
-      return emptyState({
-        seed: 111,
-        moveCount: 40,
-        foundations: {
-          clubs: full('clubs'),
-          diamonds: full('diamonds'),
-          hearts: full('hearts').slice(0, 12),
-          spades: full('spades'),
-        },
-        tableau: [[createCard('hearts', 13, true)], [], [], [], [], [], []],
-      })
-    }
-    const winningMove: MoveCommand = {
-      from: { type: 'tableau', column: 0, cardIndex: 0 },
-      to: { type: 'foundation', suit: 'hearts' },
-    }
-
     it('records a win the moment the game is won, and only once', () => {
       const store = useGameStore()
       store.state = oneMoveFromWinning()
@@ -342,10 +342,10 @@ describe('useGameStore', () => {
           highScore: 610,
           fewestMoves: store.state.moveCount,
         }
-        expect(store.statistics).toEqual(expected)
+        expect(store.statistics[1]).toEqual(expected)
 
         store.newGame(222)
-        expect(store.statistics).toEqual(expected)
+        expect(store.statistics[1]).toEqual(expected)
       })
 
       it('counts a win by auto-complete', async () => {
@@ -356,14 +356,14 @@ describe('useGameStore', () => {
         await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
         await done
 
-        expect(store.statistics).toMatchObject({ wins: 1, bestSeconds: 240 })
+        expect(store.statistics[1]).toMatchObject({ wins: 1, bestSeconds: 240 })
       })
 
       describe('new records', () => {
         const beatable = { ...EMPTY_STATISTICS, wins: 1, bestSeconds: 300, highScore: 900, fewestMoves: 0 }
 
         it('names what a win has beaten, until the next deal', () => {
-          saveStatistics(beatable)
+          saveStatistics(1, beatable)
           const store = useGameStore()
           expect(store.newRecords).toEqual([])
           winNow(store, { elapsedSeconds: 240, score: 600 })
@@ -374,7 +374,7 @@ describe('useGameStore', () => {
         })
 
         it('does so for a win by auto-complete as well', async () => {
-          saveStatistics(beatable)
+          saveStatistics(1, beatable)
           const store = useGameStore()
           store.state = { ...oneMoveFromWinning(), elapsedSeconds: 240 }
 
@@ -387,7 +387,7 @@ describe('useGameStore', () => {
 
         it('compares with a record set in another tab', () => {
           const store = useGameStore()
-          saveStatistics({ ...beatable, bestSeconds: 200 })
+          saveStatistics(1, { ...beatable, bestSeconds: 200 })
           winNow(store, { elapsedSeconds: 240, score: 600 })
           expect(store.newRecords).toEqual([])
         })
@@ -398,14 +398,14 @@ describe('useGameStore', () => {
         store.newGame(1)
         store.clickStock()
         store.restart()
-        expect(store.statistics.losses).toBe(0)
+        expect(store.statistics[1].losses).toBe(0)
 
         store.newGame(2)
-        expect(store.statistics.losses).toBe(0)
+        expect(store.statistics[1].losses).toBe(0)
 
         store.clickStock()
         store.newGame(3)
-        expect(store.statistics.losses).toBe(1)
+        expect(store.statistics[1].losses).toBe(1)
       })
 
       it('survives a reload', () => {
@@ -414,7 +414,7 @@ describe('useGameStore', () => {
         store.newGame(2)
 
         openPage()
-        expect(useGameStore().statistics.losses).toBe(1)
+        expect(useGameStore().statistics[1].losses).toBe(1)
       })
 
       it('counts more games than the seed history keeps', () => {
@@ -423,18 +423,18 @@ describe('useGameStore', () => {
           store.clickStock()
           store.newGame(seed)
         }
-        expect(store.statistics.losses).toBe(8)
+        expect(store.statistics[1].losses).toBe(8)
       })
 
       it('follows results recorded in another tab', () => {
         const store = useGameStore()
-        saveStatistics({ ...EMPTY_STATISTICS, losses: 4 })
-        window.dispatchEvent(new StorageEvent('storage', { key: STATISTICS_STORAGE_KEY }))
-        expect(store.statistics.losses).toBe(4)
+        saveStatistics(1, { ...EMPTY_STATISTICS, losses: 4 })
+        window.dispatchEvent(new StorageEvent('storage', { key: STATISTICS_STORAGE_KEYS[1] }))
+        expect(store.statistics[1].losses).toBe(4)
 
         store.clickStock()
         store.newGame(2)
-        expect(store.statistics.losses).toBe(5)
+        expect(store.statistics[1].losses).toBe(5)
       })
     })
 
@@ -452,14 +452,14 @@ describe('useGameStore', () => {
           seconds: 240,
           moves: store.state.moveCount,
         }
-        expect(store.gameHistory.wins).toEqual([win])
-        expect(store.gameHistory.best.time).toEqual([{ value: 240, game: win }])
+        expect(store.gameHistory[1].wins).toEqual([win])
+        expect(store.gameHistory[1].best.time).toEqual([{ value: 240, game: win }])
 
         store.newGame(222)
         store.clickStock()
         store.newGame(333)
-        expect(store.gameHistory.wins).toHaveLength(1)
-        expect(store.gameHistory.losses).toMatchObject([{ result: 'lose', seed: 222, moves: 1 }])
+        expect(store.gameHistory[1].wins).toHaveLength(1)
+        expect(store.gameHistory[1].losses).toMatchObject([{ result: 'lose', seed: 222, moves: 1 }])
 
         const before = store.gameHistory
         openPage()
@@ -470,29 +470,29 @@ describe('useGameStore', () => {
         const store = useGameStore()
         store.state = { ...oneMoveFromWinning(), replayed: true }
         store.move(winningMove)
-        expect(store.gameHistory.wins).toHaveLength(1)
-        expect(store.gameHistory.best.time).toEqual([])
+        expect(store.gameHistory[1].wins).toHaveLength(1)
+        expect(store.gameHistory[1].best.time).toEqual([])
       })
 
       it('starts from the records set before there was a history', () => {
-        saveStatistics({ ...EMPTY_STATISTICS, wins: 1, bestSeconds: 200, highScore: 900, fewestMoves: 0 })
+        saveStatistics(1, { ...EMPTY_STATISTICS, wins: 1, bestSeconds: 200, highScore: 900, fewestMoves: 0 })
         const store = useGameStore()
-        expect(store.gameHistory.best.time).toEqual([{ value: 200, game: null }])
+        expect(store.gameHistory[1].best.time).toEqual([{ value: 200, game: null }])
         store.state = { ...oneMoveFromWinning(), elapsedSeconds: 150 }
         store.move(winningMove)
-        expect(store.gameHistory.best.time.map((entry) => entry.value)).toEqual([150, 200])
+        expect(store.gameHistory[1].best.time.map((entry) => entry.value)).toEqual([150, 200])
       })
 
       it('follows a game finished in another tab', () => {
         const store = useGameStore()
         const game = { result: 'lose', endedAt: 1, seed: 5, score: 0, seconds: 3, moves: 2 } as const
-        saveGameHistory({ ...EMPTY_GAME_HISTORY, losses: [game] })
-        window.dispatchEvent(new StorageEvent('storage', { key: GAME_HISTORY_STORAGE_KEY }))
-        expect(store.gameHistory.losses).toEqual([game])
+        saveGameHistory(1, { ...EMPTY_GAME_HISTORY, losses: [game] })
+        window.dispatchEvent(new StorageEvent('storage', { key: GAME_HISTORY_STORAGE_KEYS[1] }))
+        expect(store.gameHistory[1].losses).toEqual([game])
 
         store.clickStock()
         store.newGame(2)
-        expect(store.gameHistory.losses).toHaveLength(2)
+        expect(store.gameHistory[1].losses).toHaveLength(2)
       })
     })
 
@@ -573,7 +573,7 @@ describe('useGameStore', () => {
         const store = useGameStore()
         store.state = { ...oneMoveFromWinning(), replayed: true, elapsedSeconds: 5 }
         store.move(winningMove)
-        expect(store.statistics).toMatchObject({ wins: 1, bestSeconds: null, highScore: null })
+        expect(store.statistics[1]).toMatchObject({ wins: 1, bestSeconds: null, highScore: null })
       })
     })
 
@@ -1089,9 +1089,10 @@ describe('useGameStore', () => {
   })
 
   describe('which deals come up', () => {
+    const isWinnable = (seed: number) => isListedAsWinnable(seed, 1)
     // What Math.random() has to give for this seed to be picked.
-    const chanceOf = (seed: number) => (seed - FIRST_SEED + 0.5) / SEED_COUNT
-    const winnable = Array.from({ length: 100 }, (_, index) => FIRST_SEED + index).filter(isListedAsWinnable)
+    const chanceOf = (seed: number) => (seed - FIRST_SEED[1] + 0.5) / SEED_COUNT
+    const winnable = Array.from({ length: 100 }, (_, index) => FIRST_SEED[1] + index).filter(isWinnable)
 
     function pickNext(...seeds: number[]) {
       const random = vi.spyOn(Math, 'random')
@@ -1110,14 +1111,14 @@ describe('useGameStore', () => {
     it('are winnable ones unless the player wants any', () => {
       const store = useGameStore()
 
-      expect(isListedAsWinnable(store.state.seed)).toBe(true)
-      expect(dealMany(store).every(isListedAsWinnable)).toBe(true)
+      expect(isWinnable(store.state.seed)).toBe(true)
+      expect(dealMany(store).every(isWinnable)).toBe(true)
 
       const onBoard = store.state
       useSettingsStore().setWinnableDeals(false)
       expect(store.state).toBe(onBoard)
       const seeds = dealMany(store)
-      expect(seeds.filter(isListedAsWinnable).length).toBeLessThan(5)
+      expect(seeds.filter(isWinnable).length).toBeLessThan(5)
       expect(Math.max(...seeds)).toBeGreaterThan(0x80000000)
     })
 
@@ -1127,7 +1128,7 @@ describe('useGameStore', () => {
       store.newGame()
       useSettingsStore().setWinnableDeals(true)
 
-      expect(dealMany(store).every(isListedAsWinnable)).toBe(true)
+      expect(dealMany(store).every(isWinnable)).toBe(true)
     })
 
     it('follow the setting from the first one on', () => {
@@ -1138,7 +1139,7 @@ describe('useGameStore', () => {
         return useGameStore().state.seed
       })
 
-      expect(seeds.filter(isListedAsWinnable).length).toBeLessThan(3)
+      expect(seeds.filter(isWinnable).length).toBeLessThan(3)
     })
 
     it('are the ones asked for, winnable or not', () => {
@@ -1149,7 +1150,7 @@ describe('useGameStore', () => {
       store.restart()
       expect(store.state.seed).toBe(5)
       store.playDailyDeal()
-      expect(store.state.seed).toBeLessThan(FIRST_SEED)
+      expect(store.state.seed).toBeLessThan(FIRST_SEED[1])
       expect(store.state.daily).toBeDefined()
     })
 
@@ -1170,11 +1171,183 @@ describe('useGameStore', () => {
     it('are not one that only the best results still know', () => {
       const [first, second] = winnable
       const game = { result: 'win' as const, endedAt: 1, seed: first, score: 1, seconds: 1, moves: 1 }
-      saveGameHistory({ ...EMPTY_GAME_HISTORY, best: { ...EMPTY_GAME_HISTORY.best, score: [{ value: 1, game }] } })
+      saveGameHistory(1, { ...EMPTY_GAME_HISTORY, best: { ...EMPTY_GAME_HISTORY.best, score: [{ value: 1, game }] } })
 
       pickNext(first, second)
       // The very first deal too.
       expect(useGameStore().state.seed).toBe(second)
+    })
+  })
+
+  describe('drawing three cards at a time', () => {
+    const drawThree = (value = true) => useSettingsStore().setDrawThree(value)
+
+    it('starts with the next new game, not on the board', () => {
+      const store = useGameStore()
+      const onBoard = store.state
+      drawThree()
+      expect(store.state).toBe(onBoard)
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(1)
+
+      store.newGame()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(3)
+
+      drawThree(false)
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(6)
+      store.newGame()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(1)
+    })
+
+    it('goes for the very first deal and for a chosen seed too', () => {
+      drawThree()
+      const store = useGameStore()
+      expect(store.state.drawCount).toBe(3)
+      store.newGame(5)
+      expect(store.state).toMatchObject({ seed: 5, drawCount: 3 })
+    })
+
+    it('deals what can be won that way', () => {
+      drawThree()
+      const store = useGameStore()
+      for (let i = 0; i < 100; i++) {
+        expect(isListedAsWinnable(store.state.seed, 3), String(store.state.seed)).toBe(true)
+        store.newGame()
+      }
+    })
+
+    it('stays as it is on a restart, an undo and a reload', () => {
+      const store = useGameStore()
+      drawThree()
+      store.newGame()
+      drawThree(false)
+      store.clickStock()
+      store.undo()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(3)
+      store.restart()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(3)
+
+      openPage()
+      const reloaded = useGameStore()
+      reloaded.clickStock()
+      expect(reloaded.state.waste).toHaveLength(6)
+    })
+
+    it('never changes a daily deal, also when that is restarted', () => {
+      drawThree()
+      const store = useGameStore()
+      store.playDailyDeal()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(1)
+      store.restart()
+      store.clickStock()
+      expect(store.state.waste).toHaveLength(1)
+    })
+
+    it('keeps its results apart', () => {
+      saveStatistics(1, { ...EMPTY_STATISTICS, wins: 4, currentStreak: 4, bestStreak: 4, highScore: 9000, fewestMoves: 1 })
+      const store = useGameStore()
+      const [statisticsOf1, historyOf1] = [store.statistics[1], store.gameHistory[1]]
+
+      store.state = { ...oneMoveFromWinning(), drawCount: 3, seed: 77 }
+      store.move(winningMove)
+      // The first win: there is nothing to beat yet.
+      expect(store.newRecords).toEqual([])
+      expect(store.statistics[3]).toMatchObject({ wins: 1, bestStreak: 1 })
+      expect(store.gameHistory[3].wins).toMatchObject([{ seed: 77 }])
+      expect(store.statistics[1]).toEqual(statisticsOf1)
+      expect(store.gameHistory[1]).toEqual(historyOf1)
+
+      drawThree()
+      store.newGame()
+      store.clickStock()
+      drawThree(false)
+      store.newGame()
+      expect(store.statistics[3].losses).toBe(1)
+      expect(store.statistics[1].losses).toBe(0)
+
+      const saved = [store.statistics, store.gameHistory]
+      openPage()
+      expect([useGameStore().statistics, useGameStore().gameHistory]).toEqual(saved)
+    })
+
+    it('knows a deal that was played with one card, and the other way round', () => {
+      const store = useGameStore()
+      store.newGame(5)
+      store.clickStock()
+      for (let seed = 100; seed < 107; seed++) {
+        store.newGame(seed)
+        store.clickStock()
+      }
+      drawThree()
+      store.newGame(5) // off the list of recent seeds by now
+      expect(store.state.replayed).toBe(true)
+      store.newGame(6)
+      store.clickStock()
+      drawThree(false)
+      for (let seed = 200; seed < 207; seed++) {
+        store.newGame(seed)
+        store.clickStock()
+      }
+      store.newGame(6)
+      expect(store.state.replayed).toBe(true)
+    })
+
+    it('is no longer a new player who has only played like this', () => {
+      saveStatistics(3, { ...EMPTY_STATISTICS, losses: 1 })
+      expect(useGameStore().isNewPlayer).toBe(false)
+    })
+
+    it('follows the results of another tab', () => {
+      const store = useGameStore()
+      const game = { result: 'lose', endedAt: 1, seed: 5, score: 0, seconds: 3, moves: 2 } as const
+      saveStatistics(3, { ...EMPTY_STATISTICS, losses: 4 })
+      saveGameHistory(3, { ...EMPTY_GAME_HISTORY, losses: [game] })
+      window.dispatchEvent(new StorageEvent('storage', { key: STATISTICS_STORAGE_KEYS[3] }))
+      window.dispatchEvent(new StorageEvent('storage', { key: GAME_HISTORY_STORAGE_KEYS[3] }))
+      expect(store.statistics[3].losses).toBe(4)
+      expect(store.gameHistory[3].losses).toEqual([game])
+      expect(store.statistics[1].losses).toBe(0)
+      expect(store.gameHistory[1].losses).toEqual([])
+    })
+
+    it('only offers Auto on a board that it can win', async () => {
+      const spades = (...ranks: Rank[]) => ranks.map((rank) => createCard('spades', rank, false))
+      const complete = (suit: Suit) => RANKS.map((rank) => createCard(suit, rank, true))
+      const foundations = { clubs: complete('clubs'), diamonds: complete('diamonds'), hearts: complete('hearts') }
+      const board = (ranks: Rank[]) =>
+        emptyState({
+          drawCount: 3,
+          stock: spades(...ranks),
+          foundations: { ...foundations, spades: RANKS.slice(0, 13 - ranks.length).map((rank) => createCard('spades', rank, true)) },
+        })
+      const store = useGameStore()
+
+      // From the top: jack, king, queen. No column takes the queen off them.
+      store.state = board([12, 13, 11])
+      expect(store.canAutoComplete).toBe(false)
+      const before = store.state
+      await store.autoComplete()
+      expect(store.state).toBe(before)
+
+      // From the top: king, queen, jack.
+      store.state = board([11, 12, 13])
+      expect(store.canAutoComplete).toBe(true)
+      store.pause()
+      expect(store.canAutoComplete).toBe(false)
+      expect(store.isFinishable).toBe(true)
+      store.resume()
+
+      const done = store.autoComplete()
+      await vi.advanceTimersByTimeAsync(10 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS)
+      await done
+      expect(store.isWon).toBe(true)
+      expect(store.statistics[3].wins).toBe(1)
     })
   })
 
@@ -1417,7 +1590,7 @@ describe('useGameStore', () => {
       const seconds = elapsedBefore + Math.floor((51 * AUTO_COMPLETE_CARD_MOVE_ANIMATION_MS) / 1000)
       expect(store.isWon).toBe(true)
       expect(store.state.elapsedSeconds).toBe(seconds)
-      expect(store.statistics.bestSeconds).toBe(seconds)
+      expect(store.statistics[1].bestSeconds).toBe(seconds)
 
       // Stays stopped after a win, same as a manual winning move already does.
       vi.advanceTimersByTime(5000)

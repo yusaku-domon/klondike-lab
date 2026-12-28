@@ -33,7 +33,7 @@ describe('HowToPlayModal', () => {
     const points = mountModal()
       .findAll('.score-row')
       .map((row) => row.get('dd').text())
-    expect(points).toEqual(['+10', '+5', '+5', '−15', '−100'])
+    expect(points).toEqual(['+10', '+5', '+5', '−15', '−100', '−20'])
   })
 
   it('lists the keys that really work', () => {

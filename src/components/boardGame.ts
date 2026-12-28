@@ -10,6 +10,7 @@ export type BoardGame = Pick<
   | 'isAutoCompleting'
   | 'isPlayable'
   | 'isWon'
+  | 'isFinishable'
   | 'newRecords'
   | 'wonDailyStreak'
   | 'canUndo'

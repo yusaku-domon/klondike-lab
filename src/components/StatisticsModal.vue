@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useDialogFocus } from '../composables/useDialogFocus'
+import { DRAW_COUNTS, drawCountOf, type DrawCount } from '../domain/deal'
 import { GAME_HISTORY_LENGTH, recentGames, type PlayedGame } from '../domain/gameHistory'
 import { winRatePercent, type RecordName } from '../domain/statistics'
 import { formatElapsed } from '../formatElapsed'
 import { useGameStore } from '../stores/game'
+import { useSettingsStore } from '../stores/settings'
 import AppIcon from './AppIcon.vue'
+import ChoiceSwitch from './ChoiceSwitch.vue'
 import GameList from './GameList.vue'
 
 const store = useGameStore()
+const settings = useSettingsStore()
 const emit = defineEmits<{ close: [] }>()
 
 const dialogEl = ref<HTMLElement | null>(null)
@@ -39,9 +43,22 @@ async function closeList() {
 
 const NONE = '–'
 
+/** The results of these games are shown: first, of those like the one on the
+ * board. */
+const drawCount = ref<DrawCount>(drawCountOf(store.state))
+const DRAW_CHOICES = DRAW_COUNTS.map((value) => ({ value, label: `Draw ${value}` }))
+const statistics = computed(() => store.statistics[drawCount.value])
+const gameHistory = computed(() => store.gameHistory[drawCount.value])
+
+/** Of no use to those who have only ever drawn one card. */
+const isDrawCountShown = computed(() => {
+  const { wins, losses } = store.statistics[3]
+  return settings.drawThree || drawCountOf(store.state) === 3 || wins + losses > 0
+})
+
 const results = computed<{ label: string; value: string | number; list?: ListName }[]>(() => {
-  const { wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves } = store.statistics
-  const winRate = winRatePercent(store.statistics)
+  const { wins, losses, currentStreak, bestStreak, bestSeconds, highScore, fewestMoves } = statistics.value
+  const winRate = winRatePercent(statistics.value)
   return [
     { label: 'Played', value: wins + losses, list: 'played' },
     { label: 'Win rate', value: winRate === null ? NONE : `${winRate}%` },
@@ -56,7 +73,7 @@ const results = computed<{ label: string; value: string | number; list?: ListNam
 })
 
 const list = computed(() => {
-  const { wins, losses, best } = store.gameHistory
+  const { wins, losses, best } = gameHistory.value
   const recent = (title: string, games: PlayedGame[], total: number) => ({
     title,
     rankedBy: null,
@@ -69,11 +86,11 @@ const list = computed(() => {
     rows: best[rankedBy].map(({ value, game }) => ({ headline: format(value), game })),
     note: 'Only the first try at a deal counts.',
   })
-  const { wins: winCount, losses: lossCount } = store.statistics
+  const { wins: winCount, losses: lossCount } = statistics.value
 
   switch (openList.value) {
     case 'played':
-      return recent('Last 10 Games', recentGames(store.gameHistory), winCount + lossCount)
+      return recent('Last 10 Games', recentGames(gameHistory.value), winCount + lossCount)
     case 'wins':
       return recent('Last 10 Wins', wins, winCount)
     case 'losses':
@@ -120,8 +137,16 @@ const list = computed(() => {
       </template>
 
       <template v-else>
-        <div class="modal-header">
+        <div class="modal-header results-header">
           <h2 class="modal-title">Statistics</h2>
+          <ChoiceSwitch
+            v-if="isDrawCountShown"
+            legend="Cards drawn at a time"
+            name="statistics-draw-count"
+            :choices="DRAW_CHOICES"
+            :chosen="drawCount"
+            @choose="(count) => (drawCount = count)"
+          />
         </div>
         <div class="modal-body">
           <dl class="statistics">
@@ -147,6 +172,14 @@ const list = computed(() => {
 <style scoped>
 .modal-card {
   width: 24rem;
+}
+
+/* As in GuideDialog.vue: the switch goes under the title where there is no
+   room beside it. */
+.results-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
 }
 
 .statistics {

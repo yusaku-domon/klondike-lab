@@ -22,6 +22,8 @@ import {
   exceedsDragThreshold,
   hitTestDropTarget,
   stackOffsets,
+  wasteFanSize,
+  wasteOffsets,
   type CardPosition,
   type DestinationHighlightLevel,
   type HighlightLevel,
@@ -299,9 +301,12 @@ const columnOffsets = computed(() =>
   store.state.tableau.map((column) => stackOffsets(column, columnRoom.value)),
 )
 
+const wasteCardOffsets = computed(() => wasteOffsets(store.state, settings.deckOnRight))
+
 const cardPositions = computed(() => {
   if (!slotLayout.value) return new Map()
-  return computeCardPositions(store.state, slotLayout.value, cardHeightPx.value, columnOffsets.value)
+  const card = { width: cardWidthPx.value, height: cardHeightPx.value }
+  return computeCardPositions(store.state, slotLayout.value, card, columnOffsets.value, wasteCardOffsets.value)
 })
 
 const draggingCardIds = computed<ReadonlySet<string>>(() =>
@@ -448,20 +453,23 @@ let cardToRefocus: string | null = null
 const autoCompletePromptEl = ref<HTMLElement | null>(null)
 useDialogFocus(autoCompletePromptEl, dismissAutoCompletePrompt)
 
-// Prompt once, right when the board newly becomes fully revealed — not on
-// every re-render, and not again just because the player paused/resumed.
-// `immediate: true` also covers a game restored from localStorage that was
-// *already* fully revealed the moment it loads (e.g. the player quit right
-// after revealing the last card): without it, a lazy watch only fires on a
-// false→true transition, and there is no such transition to observe here —
-// the board is revealed from its very first tick, so the prompt would
-// otherwise never appear even though the manual button is already enabled.
-// On the immediate call `wasRevealed` is `undefined`, so `!wasRevealed` is
-// `true` and this correctly reduces to just `revealed`.
+// Prompt once, right when auto-complete newly becomes able to finish the
+// board — not on every re-render, and not again just because the player
+// paused/resumed. `immediate: true` also covers a game restored from
+// localStorage that was *already* that far the moment it loads (e.g. the
+// player quit right after revealing the last card): without it, a lazy watch
+// only fires on a false→true transition, and there is no such transition to
+// observe here, so the prompt would otherwise never appear even though the
+// manual button is already enabled.
+// With three cards at a time, a revealed board can go back and forth between
+// the two. Whoever has said no isn't asked again until a card is face down.
+let wasAsked = false
 watch(
-  () => isFullyRevealed(store.state),
-  (revealed, wasRevealed) => {
-    showAutoCompletePrompt.value = revealed && !wasRevealed
+  [() => isFullyRevealed(store.state), () => store.isFinishable],
+  ([isRevealed, isFinishable]) => {
+    if (!isRevealed) wasAsked = false
+    showAutoCompletePrompt.value = isFinishable && !wasAsked
+    if (isFinishable) wasAsked = true
     cardToRefocus = null
   },
   { immediate: true },
@@ -754,6 +762,8 @@ defineExpose({ held })
           <div ref="wasteSlotEl" class="pile-slot waste-slot">
             <WastePile
               :waste="store.state.waste"
+              :fan-size="wasteFanSize(store.state)"
+              :offset="wasteCardOffsets.at(-1)"
               :selected="isSelected({ type: 'waste' })"
               :card-design="settings.cardDesign"
               @click="handleClick({ type: 'waste' })"

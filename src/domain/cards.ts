@@ -24,6 +24,13 @@ export const SUIT_NAMES: Record<Suit, string> = {
   spades: 'Spades',
 }
 
+const RANK_LABELS: Partial<Record<Rank, string>> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }
+
+export const rankLabel = (rank: Rank): string => RANK_LABELS[rank] ?? String(rank)
+
+export const cardName = ({ rank, suit }: Pick<Card, 'rank' | 'suit'>): string =>
+  `${rankLabel(rank)} of ${SUIT_NAMES[suit]}`
+
 export function getCardColor(suit: Suit): CardColor {
   return suit === 'diamonds' || suit === 'hearts' ? 'red' : 'black'
 }

@@ -149,10 +149,12 @@ describe('useSettingsStore', () => {
     store.setMoveNavigationEnabled(false)
     store.setWinnableDeals(false)
     store.setOneTapMove(true)
+    store.setDrawThree(true)
 
     expect(store.deckOnRight).toBe(true)
     expect(loadSettings()).toEqual({
       winnableDeals: false,
+      drawThree: true,
       moveNavigationEnabled: false,
       oneTapMove: true,
       deckOnRight: true,
@@ -168,7 +170,7 @@ describe('useSettingsStore', () => {
   })
 
   describe('with another tab open', () => {
-    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false, oneTapMove: true })
+    const changeInOtherTab = () => saveSettings({ ...loadSettings(), soundEnabled: true, deckOnRight: true, winnableDeals: false, oneTapMove: true, drawThree: true })
 
     it('shows what was changed there', () => {
       const store = useSettingsStore()
@@ -179,6 +181,7 @@ describe('useSettingsStore', () => {
       expect(store.soundEnabled).toBe(true)
       expect(store.winnableDeals).toBe(false)
       expect(store.oneTapMove).toBe(true)
+      expect(store.drawThree).toBe(true)
       expect(store.deckOnRight).toBe(true)
     })
 

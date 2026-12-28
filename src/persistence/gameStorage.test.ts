@@ -93,6 +93,17 @@ describe('loadGame', () => {
     expect(loadGame()).toEqual({ status: 'invalid' })
   })
 
+  it('brings back a game with three cards at a time', () => {
+    const state = clickStock(createInitialGameState(1, 3))
+    saveGame(state)
+    expect(loadGame()).toEqual({ status: 'restored', state })
+  })
+
+  it.each([1, 2, 0, '3', null, true])('reports invalid for a drawCount of %j', (drawCount) => {
+    saveGame({ ...createInitialGameState(1), drawCount: drawCount as unknown as 3 })
+    expect(loadGame()).toEqual({ status: 'invalid' })
+  })
+
   it.each([true, false, undefined])('accepts replayed: %s', (replayed) => {
     saveGame({ ...createInitialGameState(1), replayed })
     expect(loadGame().status).toBe('restored')

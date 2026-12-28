@@ -1,5 +1,5 @@
 import { SUITS, type Card } from '../src/domain/cards'
-import { createInitialGameState, type GameState } from '../src/domain/deal'
+import { createInitialGameState, type DrawCount, type GameState } from '../src/domain/deal'
 import { applyMove, clickStock, type MoveCommand } from '../src/domain/moves'
 
 /** A card is suit * 13 + rank - 1; clubs, diamonds, hearts, spades. */
@@ -17,12 +17,18 @@ interface Step {
 }
 
 /**
- * One turned card at a time and no limit on turning the waste over: every
- * card in the deck can be brought to the top whenever it is needed. So the
- * order of the deck doesn't matter, which leaves far fewer positions.
+ * The waste can be turned back over without limit. So one card at a time,
+ * every card in the deck can be brought to the top whenever it is needed; of
+ * three at a time, only some (see cardsInReach).
  */
 interface Position {
+  drawCount: DrawCount
+  /** The stock from its bottom up, then the waste from its top down: the
+   * reverse of the order in which the cards turn up. */
   deck: CardNumber[]
+  /** How many cards of the deck are in the waste. Always 0 when that makes no
+   * difference to what is in reach, which leaves far fewer positions. */
+  turned: number
   columns: CardNumber[][]
   /** How many cards of each column are still face down. */
   hidden: number[]
@@ -30,10 +36,10 @@ interface Position {
   done: number[]
 }
 
-function keyOf({ columns, hidden, done }: Position): string {
-  // Not the deck: it is whatever the rest doesn't have.
+function keyOf({ turned, columns, hidden, done }: Position): string {
+  // Not the deck: it is whatever the rest doesn't have, in the same order.
   const parts = columns.map((column, i) => String.fromCharCode(65 + hidden[i]!, ...column.map((card) => 200 + card)))
-  return parts.sort().join() + done.join()
+  return parts.sort().join() + done.join() + (turned && `,${turned}`)
 }
 
 const fits = (card: CardNumber, on: CardNumber | undefined) =>
@@ -45,12 +51,24 @@ function isSafeToPutAway(card: CardNumber, done: number[]): boolean {
   return rankOf(card) <= Math.min(...others) + 1
 }
 
+/** The cards that can come to the top of the waste without playing another. */
+function cardsInReach({ drawCount, deck, turned }: Position): CardNumber[] {
+  if (drawCount === 1) return deck
+  return deck.filter((_, index) => {
+    const nth = deck.length - index // to turn up, from 1
+    const endsTurn = (after: number) => nth > after && (nth - after) % drawCount === 0
+    return nth === turned || nth === deck.length || endsTurn(turned) || endsTurn(0)
+  })
+}
+
 function apply(position: Position, { card, from, to }: Step): Position {
   const columns = [...position.columns]
-  let { deck, hidden, done } = position
+  let { deck, turned, hidden, done } = position
   let moving = [card]
   if (from === -1) {
+    turned = deck.length - 1 - deck.indexOf(card)
     deck = deck.filter((other) => other !== card)
+    if (turned % position.drawCount === 0 || turned === deck.length) turned = 0
   } else {
     const column = columns[from]!
     const at = column.indexOf(card)
@@ -60,12 +78,13 @@ function apply(position: Position, { card, from, to }: Step): Position {
   }
   if (to === -1) done = done.map((count, suit) => (suit === suitOf(card) ? count + 1 : count))
   else columns[to] = [...columns[to]!, ...moving]
-  return { deck, columns, hidden, done }
+  return { ...position, deck, turned, columns, hidden, done }
 }
 
 /** The moves worth trying, the most promising first. */
 function stepsFrom(position: Position): Step[] {
-  const { deck, columns, hidden, done } = position
+  const { drawCount, columns, hidden, done } = position
+  const deck = cardsInReach(position)
   const found: [number, Step][] = []
   const canPutAway = (card: CardNumber) => done[suitOf(card)] === rankOf(card)
 
@@ -79,7 +98,8 @@ function stepsFrom(position: Position): Step[] {
   for (const card of deck) {
     if (!canPutAway(card)) continue
     const step = { card, from: -1, to: -1 }
-    if (isSafeToPutAway(card, done)) return [step]
+    // Three at a time, taking a card changes which others are in reach.
+    if (isSafeToPutAway(card, done) && drawCount === 1) return [step]
     found.push([55, step])
   }
 
@@ -162,11 +182,13 @@ function play(start: GameState, steps: Step[]): GameState {
  * game itself, playing it, ended in a win. `false` can also mean that the
  * search gave up.
  */
-export function isProvenWinnable(seed: number, maxPositions = 10_000): boolean {
-  const dealt = createInitialGameState(seed)
+export function isProvenWinnable(seed: number, maxPositions = 10_000, drawCount: DrawCount = 1): boolean {
+  const dealt = createInitialGameState(seed, drawCount)
   const steps = search(
     {
+      drawCount,
       deck: dealt.stock.map(numberOf),
+      turned: 0,
       columns: dealt.tableau.map((column) => column.map(numberOf)),
       hidden: dealt.tableau.map((column) => column.length - 1),
       done: [0, 0, 0, 0],

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { emptyState } from '../testFixtures'
 import { createCard, RANKS, type Rank } from './cards'
 import type { GameState } from './deal'
-import { autoCompleteSteps, canAutoComplete } from './autoComplete'
+import { clickStock } from './moves'
+import { autoCompleteSteps, canFinish, createFinishCheck } from './autoComplete'
 
 // King-to-Ace order so index0 (bottom) is King and the last index (top) is
 // Ace — exposing exactly the next rank each suit's foundation needs.
@@ -12,24 +13,19 @@ function finalState(state: GameState): GameState {
   return autoCompleteSteps(state).at(-1) ?? state
 }
 
-describe('canAutoComplete', () => {
+describe('canFinish', () => {
   it('is false while any tableau card is face down', () => {
     const state = emptyState({
       tableau: [[createCard('clubs', 5, false), createCard('clubs', 4, true)], [], [], [], [], [], []],
     })
-    expect(canAutoComplete(state)).toBe(false)
-  })
-
-  it('is false when not playing', () => {
-    const state = emptyState({ status: 'paused' })
-    expect(canAutoComplete(state)).toBe(false)
+    expect(canFinish(state)).toBe(false)
   })
 
   it('is true once every tableau card is face up', () => {
     const state = emptyState({
       tableau: [[createCard('clubs', 5, true), createCard('hearts', 4, true)], [], [], [], [], [], []],
     })
-    expect(canAutoComplete(state)).toBe(true)
+    expect(canFinish(state)).toBe(true)
   })
 
   it('is true with every tableau card face up even while the stock still has cards', () => {
@@ -37,7 +33,7 @@ describe('canAutoComplete', () => {
       stock: [createCard('spades', 1, false), createCard('spades', 2, false)],
       tableau: [[createCard('clubs', 5, true)], [], [], [], [], [], []],
     })
-    expect(canAutoComplete(state)).toBe(true)
+    expect(canFinish(state)).toBe(true)
   })
 
   it('is true with every tableau card face up even while the waste still has cards', () => {
@@ -45,7 +41,7 @@ describe('canAutoComplete', () => {
       waste: [createCard('spades', 1, true)],
       tableau: [[createCard('clubs', 5, true)], [], [], [], [], [], []],
     })
-    expect(canAutoComplete(state)).toBe(true)
+    expect(canFinish(state)).toBe(true)
   })
 
   it('is true with every tableau card face up regardless of stock and waste contents combined', () => {
@@ -54,12 +50,97 @@ describe('canAutoComplete', () => {
       waste: [createCard('spades', 1, true), createCard('spades', 2, true)],
       tableau: [[createCard('clubs', 5, true)], [], [], [], [], [], []],
     })
-    expect(canAutoComplete(state)).toBe(true)
+    expect(canFinish(state)).toBe(true)
   })
 
   it('is true for a fully empty tableau (vacuously no face-down card), regardless of stock/waste', () => {
     const state = emptyState({ stock: [createCard('clubs', 1, false)] })
-    expect(canAutoComplete(state)).toBe(true)
+    expect(canFinish(state)).toBe(true)
+  })
+})
+
+describe('with three cards at a time', () => {
+  const complete = (suit: 'clubs' | 'diamonds' | 'hearts') => RANKS.map((rank) => createCard(suit, rank, true))
+  /** Spades are left, in the order in which they come up. */
+  function left(order: Rank[], overrides: Partial<GameState> = {}): GameState {
+    const isOut = (rank: Rank) => order.includes(rank) || overrides.tableau?.flat().some((card) => card.rank === rank)
+    return emptyState({
+      drawCount: 3,
+      stock: [...order].reverse().map((rank) => createCard('spades', rank, false)),
+      foundations: {
+        clubs: complete('clubs'),
+        diamonds: complete('diamonds'),
+        hearts: complete('hearts'),
+        spades: RANKS.filter((rank) => !isOut(rank)).map((rank) => createCard('spades', rank, true)),
+      },
+      ...overrides,
+    })
+  }
+
+  it('is not offered when the next card never comes up on top', () => {
+    const state = left([11, 12, 13])
+    expect(canFinish(state)).toBe(false)
+    expect(canFinish({ ...state, drawCount: undefined })).toBe(true)
+  })
+
+  it('is offered, and wins, when it does', () => {
+    const state = left([13, 12, 11])
+    expect(canFinish(state)).toBe(true)
+    const steps = autoCompleteSteps(state)
+    expect(steps).toHaveLength(4) // one draw, three cards
+    expect(steps.at(-1)!.status).toBe('won')
+  })
+
+  it('finds a way that takes a stop in a column', () => {
+    // The king has an empty column to go to.
+    const state = left([11, 12, 13], { tableau: [[], [], [], [], [], [], []] })
+    expect(canFinish(state)).toBe(false) // jack and queen are the same color
+    const withRed = {
+      ...left([11, 13]),
+      foundations: { ...left([11, 13]).foundations, spades: left([11, 12, 13]).foundations.spades },
+      tableau: [[createCard('spades', 12, true)], [], [], [], [], [], []] as GameState['tableau'],
+    }
+    expect(canFinish(withRed)).toBe(true)
+    expect(finalState(withRed).status).toBe('won')
+  })
+
+  it('needs every card face up all the same', () => {
+    const tableau: GameState['tableau'] = [[createCard('spades', 13, false), createCard('spades', 12, true)], [], [], [], [], [], []]
+    expect(canFinish(left([11], { tableau }))).toBe(false)
+  })
+
+  it('is certain of a board that is won already', () => {
+    expect(canFinish(left([], { status: 'won' }))).toBe(true)
+  })
+
+  it('takes the penalty of this game when the waste goes back', () => {
+    const state = { ...left([12, 13, 11]), score: 500 }
+    // jack up, then king into a column, queen up, king up: no lap needed.
+    expect(finalState(state)).toMatchObject({ status: 'won', score: 500 + 10 + 5 + 10 + 10 })
+  })
+
+  describe('createFinishCheck', () => {
+    it('gives the same answers, move after move', () => {
+      const check = createFinishCheck()
+      let state = left([11, 12, 13])
+      expect(check(state)).toBe(false)
+      for (let i = 0; i < 4; i++) {
+        state = clickStock(state)
+        expect(check(state)).toBe(canFinish(state))
+      }
+      const other = left([13, 12, 11])
+      expect(check(other)).toBe(true)
+      expect(check({ ...other, elapsedSeconds: 9 })).toBe(true)
+      expect(check(state)).toBe(false)
+    })
+
+    it('notices when a draw buries the card that was needed', () => {
+      const check = createFinishCheck()
+      const complete = left([11, 13, 12])
+      const state: GameState = { ...complete, stock: complete.stock.slice(0, 2), waste: [createCard('spades', 11, true)] }
+      expect(check(state)).toBe(true)
+      expect(check(clickStock(state))).toBe(false)
+    })
   })
 })
 
